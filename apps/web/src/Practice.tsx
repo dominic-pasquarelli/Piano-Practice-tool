@@ -16,15 +16,19 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 export interface PracticeProps {
   keyName: string;
   onKey: (k: string) => void;
+  /** Drill and hand chosen in the library (or on the skill map); a session item overrides both. */
+  drillId: string;
+  onDrill: (id: string) => void;
+  handPref: HandChoice;
+  onHand: (h: HandChoice) => void;
   session: SessionControls;
   /** Go to the next drill of the session (or finish it after the last one). */
   onSessionNext: () => void;
   onSessionEnd: () => void;
 }
 
-export function Practice({ keyName, onKey, session, onSessionNext, onSessionEnd }: PracticeProps): ReactElement {
-  const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
-  const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
+export function Practice(props: PracticeProps): ReactElement {
+  const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand } = props;
   const [mode, setMode] = usePersistent<Mode>('ppt.mode', 'wait');
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);

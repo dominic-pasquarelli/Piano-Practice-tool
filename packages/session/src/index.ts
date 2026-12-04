@@ -4,6 +4,9 @@
  */
 import { SKILL_ORDER, type SkillRef, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, type SkillRecord, dueAt, isDue, masteryOf } from '@ppt/progress';
+import { isLearned } from './map';
+
+export * from './map';
 
 /** Why an item is in the session. */
 export type Reason = 'review' | 'new' | 'practice';
@@ -22,8 +25,6 @@ export interface PlanOptions {
 }
 
 export const SESSION_SIZE = 5;
-
-const learned = (m: Mastery): boolean => m === 'solid' || m === 'stale';
 
 /**
  * Plan a session, in playing order:
@@ -50,7 +51,7 @@ export function planSession(progress: ProgressView, { now, size = SESSION_SIZE }
 
   known.filter((x) => isDue(x.r, now)).sort(byDue).slice(0, size - 1).forEach((x) => add(x.ref, 'review'));
 
-  const fresh = firstNew((p) => learned(mastery(p)));
+  const fresh = firstNew((p) => isLearned(mastery(p)));
   if (fresh) add(fresh, 'new');
 
   known.filter((x) => mastery(x.r.skill) === 'learning').sort((a, b) => a.r.lastPlayed - b.r.lastPlayed).forEach((x) => add(x.ref, 'practice'));
@@ -59,7 +60,7 @@ export function planSession(progress: ProgressView, { now, size = SESSION_SIZE }
     add(extra, 'new');
   }
 
-  known.filter((x) => learned(mastery(x.r.skill))).sort(byDue).forEach((x) => add(x.ref, 'practice'));
+  known.filter((x) => isLearned(mastery(x.r.skill))).sort(byDue).forEach((x) => add(x.ref, 'practice'));
   return plan;
 }
 

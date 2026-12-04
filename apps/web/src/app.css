@@ -86,3 +86,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .moved .mastery { vertical-align: -1px; }
 .session-done h2 { margin-bottom: 4px; }
 .library .actions { margin-top: 4px; }
+.legend-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; margin: 8px 0; }
+.legend-row .sm-chip { display: inline-block; text-align: center; margin-left: 8px; }
+.legend-row .sm-chip:first-child { margin-left: 0; }
+.map-scroll { overflow-x: auto; }

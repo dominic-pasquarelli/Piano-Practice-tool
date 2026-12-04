@@ -44,7 +44,7 @@ function Summary({ last, onExplore }: { last: SessionSummary; onExplore: () => v
 }
 
 /** Home: one click to start practising, the last session's result, and overall progress. */
-export function Home({ session, onPlay, onExplore }: { session: SessionControls; onPlay: () => void; onExplore: () => void }): ReactElement {
+export function Home({ session, onPlay, onExplore, onMap }: { session: SessionControls; onPlay: () => void; onExplore: () => void; onMap: () => void }): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,6 +94,7 @@ export function Home({ session, onPlay, onExplore }: { session: SessionControls;
             <div><span className="mastery new" /> <b>{counts.total - counts.new}</b> of {counts.total} started</div>
           </div>
           <p className="muted">{counts.due ? `${plural(counts.due, 'skill')} due for review now.` : 'Nothing due for review right now.'}</p>
+          <div className="actions"><button className="btn" onClick={onMap}>Open the skill map</button></div>
         </section>
       </div>
     </main>

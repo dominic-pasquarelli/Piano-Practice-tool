@@ -1,18 +1,22 @@
 import { type ReactElement, useEffect } from 'react';
+import { type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
 import { Explore } from './Explore';
 import { Home } from './Home';
 import { Practice } from './Practice';
+import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { useSession } from './useSession';
 
-type Screen = 'home' | 'practice' | 'explore';
-const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['explore', 'Explore']];
+type Screen = 'home' | 'practice' | 'skills' | 'explore';
+const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore']];
 
 export function App(): ReactElement {
   const [screen, setScreen] = usePersistent<Screen>('ppt.screen', 'home');
   const session = useSession();
   const [key, setKey] = usePersistent('ppt.key', 'C');
+  const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
+  const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
   const [muted, setMuted] = usePersistent('ppt.muted', false);
   const [theme, cycleTheme] = useTheme();
   const status = useMidiStatus();
@@ -33,6 +37,16 @@ export function App(): ReactElement {
     if (lastItem) setScreen('home');
   };
   const endSession = (): void => { session.finish(); setScreen('home'); };
+  const drill = drillById(drillId);
+  const currentSkill = drill ? skillId(drill.id, key, drill.hands.includes(handPref) ? handPref : drill.hands[0]) : '';
+  /** Open one skill in Practice, outside any session. */
+  const openSkill = (skill: string): void => {
+    const ref = parseSkill(skill);
+    if (!ref) return;
+    if (session.active) session.finish();
+    setDrillId(ref.drill); setKey(ref.key); setHand(ref.hand);
+    setScreen('practice');
+  };
 
   const device = status.devices.length ? status.devices[0]
     : !status.supported ? 'No MIDI in this browser · using mouse'
@@ -52,8 +66,12 @@ export function App(): ReactElement {
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} />
-        : screen === 'practice' ? <Practice keyName={key} onKey={setKey} session={session} onSessionNext={nextInSession} onSessionEnd={endSession} />
+      {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onMap={() => setScreen('skills')} />
+        : screen === 'practice' ? (
+          <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
+            session={session} onSessionNext={nextInSession} onSessionEnd={endSession} />
+        )
+        : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} />
         : <Explore keyName={key} onKey={setKey} />}
     </div>
   );
