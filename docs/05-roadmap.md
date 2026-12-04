@@ -6,7 +6,7 @@ Each phase ends with something playable. Phases are small enough to stop after a
 - pnpm workspace, TypeScript, Vite + React app, Electron shell that loads it.
 - `input`: Web MIDI source, pointer source, computer-keyboard source behind `NoteSource`.
 - `audio`: sampled piano behind `Instrument`.
-- `ui`: Keyboard primitive (P1), device status pill (P7).
+- `ui`: design tokens with light / dark / auto theme, Keyboard primitive (P1), device status pill (P7).
 - **Exit**: Launchkey key press lights the on-screen key and sounds, in the browser and in Electron.
   Latency measured on the real machine and written down.
 
@@ -14,7 +14,9 @@ Each phase ends with something playable. Phases are small enough to stop after a
 - `theory`: notes, intervals, major and minor scales, triads.
 - `fingering`: scale table and triad rules from the curriculum doc.
 - `exercise-engine`: wait mode, step evaluator, results.
-- `ui`: prompt card (P3), hand diagram (P2), progression strip (P4), feedback (P6), label toggles (P9).
+- `fingering`: `motionBetween` for hold / move / lift / thumb-under.
+- `ui`: prompt card (P3) with staff (P13), hand diagram with motion cues (P2), progression strip (P4),
+  waterfall in step-advance form (P12), feedback (P6), label toggles (P9).
 - Content: stages 0 and 1.
 - **Exit**: complete a five-finger drill and a C major scale drill end to end, with finger numbers shown.
 
@@ -28,7 +30,7 @@ Each phase ends with something playable. Phases are small enough to stop after a
 ## Phase 3 · Time
 - `audio`: metronome on the audio clock, count-in.
 - `exercise-engine`: tempo mode, timing judgement; recall mode.
-- `ui`: transport (P5).
+- `ui`: transport (P5); waterfall scrolling on the audio clock with beat lines and count-in.
 - Content: stage 5.
 - **Exit**: play I–V–vi–IV in three keys in tempo mode and get a timing report.
 
@@ -48,7 +50,7 @@ Each phase ends with something playable. Phases are small enough to stop after a
 - Webcam finger verification through `FingerObserver`.
 - Launchkey pads: navigation (again / next) and LED feedback.
 - MIDI-thru to an external synth or DAW.
-- Staff notation as an optional label.
+- Bass clef and grand staff for two-hand drills.
 - Custom drills and progressions authored in the app.
 
 ## Testing approach

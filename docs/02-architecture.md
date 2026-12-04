@@ -8,6 +8,8 @@
 | UI | React + Vite | Component model maps directly to the UI primitives; fast dev loop. |
 | MIDI | Web MIDI API | Same code in browser and Electron. No native module. |
 | Audio | Web Audio API, sampled piano (Tone.js `Sampler` or `smplr`) | Standalone sound, no native module. |
+| Notation | VexFlow, wrapped by one `ui` primitive | Staff rendering is a solved problem; keep it behind our own props so it can be swapped. |
+| Styling | CSS custom properties as design tokens; `data-theme` on the root | Light, dark and auto themes without touching components. |
 | Desktop | Electron, as a thin shell around the web build | Installed app; grants MIDI permission without a prompt; works offline. |
 | Storage | IndexedDB behind a small repository interface | Works in both targets; swappable later. |
 | Tests | Vitest for core packages, Playwright for the practice screen | Core logic is pure and cheap to test. |
@@ -32,7 +34,7 @@ packages/
   input/              NoteSource adapters: Web MIDI, computer keyboard, on-screen clicks
   audio/              Instrument (sampler), metronome, audio clock
   progress/           per-skill mastery, session history, persistence
-  ui/                 presentational primitives (Keyboard, HandDiagram, ...); no app state
+  ui/                 presentational primitives (Keyboard, HandDiagram, Waterfall, Staff, ...); no app state
 ```
 
 ```
@@ -115,6 +117,29 @@ interface Instrument {
   noteOff(midi: number): void;
 }
 ```
+
+### Hand motion
+
+The hand diagram shows how to get from the previous step to the current one. That is derived, not authored:
+
+```ts
+type FingerMove = 'hold' | 'left' | 'right' | 'place' | 'lift';
+type HandMotion = {
+  hand: Hand;
+  fingers: Partial<Record<Finger, FingerMove>>;
+  gesture?: 'thumb-under' | 'cross-over' | 'shift' | 'stretch';
+  caption: string;                      // '1 moves down to B · 5 holds G'
+};
+
+// fingering package
+function motionBetween(prev: Step | null, next: Step): HandMotion[];
+```
+
+### One clock for waterfall and judging
+
+The waterfall and the evaluator read the same `playhead` (in beats). In Wait mode the playhead jumps to the
+current step; in Tempo mode it follows the audio clock. The waterfall is therefore a pure function of
+`(exercise, playhead, results)` and has no timing logic of its own.
 
 ### The webcam opening
 

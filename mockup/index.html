@@ -6,15 +6,20 @@
 <title>Piano Practice Tool · practice screen mockup</title>
 <style>
   :root {
-    --bg: #f4f2ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #dcd8cf;
-    --rh: #2f6fde; --rh-soft: #dbe7fb; --lh: #d9772b; --lh-soft: #fbe8d7;
-    --ok: #2e9e63; --bad: #d64545; --white-key: #fdfdfb; --black-key: #23262e;
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #dcd8cf; --lane: #faf9f6;
+    --rh: #2f6fde; --rh-soft: #dbe7fb; --lh: #d9772b; --lh-soft: #fbe8d7; --skin: #eeeae2;
+    --ok: #2e9e63; --bad: #d64545; --white-key: #fdfdfb; --key-edge: #b9b5ab; --black-key: #23262e;
+  }
+  :root[data-theme="dark"] {
+    --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
+    --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
+    --ok: #4cc487; --bad: #ef6b6b; --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #15181e; --panel: #1e222b; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745;
-      --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220;
-      --ok: #4cc487; --bad: #ef6b6b; --white-key: #e9e7e1; --black-key: #0c0d10;
+    :root:not([data-theme="light"]) {
+      --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
+      --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
+      --ok: #4cc487; --bad: #ef6b6b; --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f;
     }
   }
   * { box-sizing: border-box; }
@@ -35,62 +40,101 @@
   .tabs, .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
   .tabs button, .seg button { border: 0; background: none; padding: 6px 14px; }
   .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-  .seg button:disabled { color: var(--muted); cursor: not-allowed; }
+  .seg button:disabled { color: var(--muted); opacity: .55; cursor: not-allowed; }
 
-  .top { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.4fr); gap: 16px; margin-bottom: 16px; }
-  @media (max-width: 760px) { .top { grid-template-columns: 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 820px) { .top { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
   .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
-  .prompt .name { font-size: 56px; font-weight: 700; line-height: 1.05; margin: 6px 0 2px; }
-  .prompt .fn { font-size: 17px; color: var(--muted); }
-  .prompt .cue { margin-top: 10px; display: inline-block; padding: 3px 10px; border-radius: 6px;
-    background: var(--rh-soft); color: var(--rh); font-weight: 600; min-height: 26px; }
-  .prompt .cue:empty { visibility: hidden; }
+  .prompt .row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .prompt .name { font-size: 46px; font-weight: 700; line-height: 1.1; }
+  .prompt .fn { font-size: 16px; color: var(--muted); }
+  .prompt .cue { padding: 2px 10px; border-radius: 6px; background: var(--rh-soft); color: var(--rh); font-weight: 600; }
+  .prompt .cue:empty { display: none; }
 
-  .strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { min-width: 54px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); text-align: center; }
-  .chip small { display: block; color: var(--muted); font-size: 12px; }
-  .chip b { font-size: 17px; }
+  /* Staff (P13) */
+  .staff { display: block; width: 100%; max-width: 480px; height: auto; margin-top: 4px; }
+  .staff .ln { stroke: var(--muted); stroke-width: 1; }
+  .staff .clef { fill: var(--ink); font-size: 74px; font-family: "Noto Music", "Bravura", "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif; }
+  .staff g.n { color: var(--ink); }
+  .staff g.n.now { color: var(--rh); }
+  .staff g.n.hit { color: var(--ok); }
+  .staff g.n.miss { color: var(--bad); }
+  .staff .head { fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
+  .staff .head.open { fill: var(--panel); }
+  .staff .stem, .staff .ledger { stroke: currentColor; stroke-width: 1.5; }
+  .staff text.lab { fill: currentColor; font-size: 13px; font-weight: 700; text-anchor: middle; }
+  .staff rect.cur { fill: var(--rh-soft); }
+
+  .strip { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { min-width: 46px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); text-align: center; }
+  .chip small { display: block; color: var(--muted); font-size: 11px; }
+  .chip b { font-size: 16px; }
   .chip.now { border-color: var(--rh); box-shadow: 0 0 0 2px var(--rh) inset; }
-  .chip.done { border-color: var(--ok); color: var(--ok); }
-  .chip.done small { color: var(--ok); }
+  .chip.hit { border-color: var(--ok); color: var(--ok); }
+  .chip.miss { border-color: var(--bad); color: var(--bad); }
+  .chip.hit small, .chip.miss small { color: inherit; }
 
-  .hands { display: flex; gap: 28px; justify-content: center; align-items: flex-end; margin-top: 14px; }
+  /* Hand diagram (P2) */
+  .hands { display: flex; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 8px; }
   .hand { text-align: center; }
   .hand.idle { opacity: .35; }
-  .hand svg { display: block; width: 150px; height: 120px; }
-  .hand .f { fill: none; stroke: var(--muted); stroke-width: 2; }
-  .hand .palm { fill: none; stroke: var(--muted); stroke-width: 2; }
-  .hand text { font-size: 15px; font-weight: 700; text-anchor: middle; fill: var(--muted); }
-  .hand.R .f.use { fill: var(--rh); stroke: var(--rh); }
-  .hand.L .f.use { fill: var(--lh); stroke: var(--lh); }
+  .hand svg { display: block; width: 150px; height: 143px; }
+  .hand .f, .hand .palm { fill: var(--skin); stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
+  .hand .f.lift { stroke-dasharray: 4 3; fill: none; }
+  .hand text { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
+  .hand.R { --hc: var(--rh); } .hand.L { --hc: var(--lh); }
+  .hand .f.use { fill: var(--hc); stroke: var(--hc); }
   .hand text.use { fill: #fff; }
-  .hand .cap { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hand .mk { fill: var(--hc); }
+  .hand .mk-ring { fill: var(--panel); stroke: var(--hc); stroke-width: 2.5; }
+  .hand .path { fill: none; stroke: var(--hc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
+  .hand .cap { font-size: 12px; color: var(--muted); }
+  .motion { text-align: center; font-size: 13px; margin-top: 4px; min-height: 20px; }
+  .legend { text-align: center; font-size: 11px; color: var(--muted); }
 
   .kb-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .kb-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .kb-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .toggle { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
   .toggle[aria-pressed="true"] { background: var(--rh-soft); border-color: var(--rh); color: var(--rh); }
   .stats { color: var(--muted); font-size: 13px; }
 
-  .kb { position: relative; height: 190px; display: flex; user-select: none; touch-action: none; }
+  /* Waterfall (P12) */
+  .lane { position: relative; height: 200px; overflow: hidden; background: var(--lane);
+    border: 1px solid var(--line); border-bottom: 3px solid var(--rh); border-radius: 8px 8px 0 0; }
+  .lane.hidden { display: none; }
+  .fall { position: absolute; left: 0; right: 0; bottom: 0; height: 0; will-change: transform; }
+  .beat { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+  .beat.bar { height: 2px; }
+  .oct { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .blk { position: absolute; margin-left: 1px; border-radius: 6px; background: var(--rh); opacity: .5;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+    color: #fff; font-size: 12px; font-weight: 700; }
+  .blk.now { opacity: 1; }
+  .blk.hit { background: var(--ok); opacity: .9; }
+  .blk.miss { background: var(--bad); opacity: .45; }
+  .countin { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 64px; font-weight: 700; color: var(--muted); pointer-events: none; }
+  .countin.small { font-size: 18px; font-weight: 500; }
+
+  .kb { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
   .key { position: relative; cursor: pointer; }
-  .key.w { flex: 1; background: var(--white-key); border: 1px solid #b9b5ab; border-radius: 0 0 5px 5px; margin-right: -1px; }
+  .key.w { flex: 1; background: var(--white-key); border: 1px solid var(--key-edge); border-radius: 0 0 5px 5px; margin-right: -1px; }
   .key.b { position: absolute; top: 0; height: 60%; background: var(--black-key); border-radius: 0 0 4px 4px; z-index: 2; }
-  .key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: #8a8a86; pointer-events: none; }
+  .key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: #7d7d79; pointer-events: none; }
   .key.b .nm { color: #9aa0ad; bottom: 3px; font-size: 9px; }
-  .key .fg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; width: 22px; height: 22px;
+  .key .fg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20px; width: 22px; height: 22px;
     border-radius: 50%; display: none; align-items: center; justify-content: center;
     font-size: 13px; font-weight: 700; pointer-events: none; }
-  .key.b .fg { bottom: 18px; width: 18px; height: 18px; font-size: 11px; }
+  .key.b .fg { bottom: 16px; width: 18px; height: 18px; font-size: 11px; }
   .key.upcoming .fg { display: flex; border: 2px solid var(--rh); color: var(--rh); background: var(--white-key); opacity: .7; }
-  .key.target { background: var(--rh-soft); }
+  .key.w.target { background: var(--rh-soft); }
   .key.b.target { background: var(--rh); }
   .key.target .fg { display: flex; background: var(--rh); color: #fff; }
   .key.b.target .fg { background: #fff; color: var(--rh); }
-  .key.correct { background: var(--ok) !important; }
-  .key.correct .fg { display: flex; background: #fff; color: var(--ok); }
+  .key.held, .key.flash { background: var(--ok) !important; }
+  .key.held .fg { display: flex; background: #fff; color: var(--ok); }
   .key.wrong { background: var(--bad) !important; animation: shake .18s; }
   .key.midc::after { content: ""; position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px;
     border-radius: 50%; background: var(--muted); }
@@ -99,9 +143,12 @@
   @media (prefers-reduced-motion: reduce) { .key.wrong { animation: none; } }
 
   .transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
-  .transport label { color: var(--muted); font-size: 13px; }
   .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 14px; }
   .btn.primary { background: var(--rh); border-color: var(--rh); color: #fff; }
+  .tempo { display: none; align-items: center; gap: 6px; }
+  .tempo.show { display: inline-flex; }
+  .tempo .btn { padding: 4px 10px; }
+  .tempo output { min-width: 62px; text-align: center; font-variant-numeric: tabular-nums; }
 
   .summary { display: none; margin-top: 16px; text-align: center; }
   .summary.show { display: block; }
@@ -121,15 +168,19 @@
       <button data-drill="prog" aria-pressed="true">Progression</button>
       <button data-drill="scale" aria-pressed="false">Scale</button>
     </div>
+    <button class="pill" id="theme" title="Switch theme">Theme: Auto</button>
     <button class="pill" id="device" title="Device status (P7)"><span class="dot" id="dot"></span><span id="devname">No keyboard · using mouse</span></button>
   </header>
 
   <div class="top">
-    <section class="card prompt" aria-live="polite">
+    <section class="card prompt">
       <div class="eyebrow">Play now</div>
-      <div class="name" id="pname"></div>
-      <div class="fn" id="pfn"></div>
-      <div class="cue" id="pcue"></div>
+      <div class="row" aria-live="polite">
+        <span class="name" id="pname"></span>
+        <span class="fn" id="pfn"></span>
+        <span class="cue" id="pcue"></span>
+      </div>
+      <div id="staff"></div>
     </section>
     <section class="card">
       <div class="eyebrow" id="striplabel">Progression</div>
@@ -138,26 +189,38 @@
         <div class="hand L idle" id="handL"></div>
         <div class="hand R" id="handR"></div>
       </div>
+      <div class="motion" id="motion"></div>
+      <div class="legend">Ring = keep holding · Arrow = move that way · Dashed finger = lift</div>
     </section>
   </div>
 
   <section class="kb-wrap">
     <div class="kb-tools">
+      <button class="toggle" id="tFall" aria-pressed="true">Waterfall</button>
       <button class="toggle" id="tNames" aria-pressed="true">Note names</button>
       <button class="toggle" id="tFingers" aria-pressed="true">Finger numbers</button>
       <span class="spacer"></span>
       <span class="stats" id="stats"></span>
     </div>
+    <div class="lane" id="lane">
+      <div class="fall" id="fall"></div>
+      <div class="countin" id="countin"></div>
+    </div>
     <div class="kb" id="kb" aria-label="49-key keyboard"></div>
     <div class="transport">
       <div class="seg" role="group" aria-label="Mode">
-        <button aria-pressed="true">Wait</button>
-        <button disabled title="Planned for phase 3">Tempo</button>
+        <button data-mode="wait" aria-pressed="true">Wait</button>
+        <button data-mode="tempo" aria-pressed="false">Tempo</button>
       </div>
       <div class="seg" role="group" aria-label="Hand">
         <button disabled title="Planned">L</button>
         <button aria-pressed="true">R</button>
         <button disabled title="Planned">Both</button>
+      </div>
+      <div class="tempo" id="tempo">
+        <button class="btn" id="slower" aria-label="Slower">−</button>
+        <output id="bpm">60 bpm</output>
+        <button class="btn" id="faster" aria-label="Faster">+</button>
       </div>
       <span class="spacer"></span>
       <button class="btn" id="restart">Restart</button>
@@ -172,7 +235,8 @@
 
   <p class="note">Mockup only. Click keys, or use <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> for C4 to C5
     and <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys. A MIDI keyboard works in Chrome or Edge.
-    Clicked keys stay down until the step completes so chords can be built with a mouse.</p>
+    In Wait mode clicked keys stay down until the step completes, so chords can be built with a mouse.
+    In Tempo mode press <kbd>Space</kbd> or Start, then play each block as it reaches the line.</p>
 </div>
 
 <script>
@@ -182,155 +246,299 @@ const DRILLS = {
   prog: {
     crumb: 'Stage 5 · Progressions', stripLabel: 'I – V – vi – IV in C major · right hand · closest voicings',
     steps: [
-      { name: 'C',    roman: 'I',  fn: 'I · root position',    notes: [N(60,1), N(64,3), N(67,5)] },
-      { name: 'G/B',  roman: 'V',  fn: 'V · first inversion',  notes: [N(59,1), N(62,2), N(67,5)], cue: 'Keep 5 on G' },
-      { name: 'Am/C', roman: 'vi', fn: 'vi · first inversion', notes: [N(60,1), N(64,2), N(69,5)] },
-      { name: 'F/C',  roman: 'IV', fn: 'IV · second inversion', notes: [N(60,1), N(65,3), N(69,5)], cue: 'Keep 1 on C and 5 on A' },
+      { name: 'C',    roman: 'I',  fn: 'I · root position',     dur: 2, notes: [N(60,1), N(64,3), N(67,5)] },
+      { name: 'G/B',  roman: 'V',  fn: 'V · first inversion',   dur: 2, notes: [N(59,1), N(62,2), N(67,5)] },
+      { name: 'Am/C', roman: 'vi', fn: 'vi · first inversion',  dur: 2, notes: [N(60,1), N(64,2), N(69,5)] },
+      { name: 'F/C',  roman: 'IV', fn: 'IV · second inversion', dur: 2, notes: [N(60,1), N(65,3), N(69,5)] },
     ],
   },
   scale: {
     crumb: 'Stage 2 · Scales', stripLabel: 'C major scale · right hand · one octave up', path: true,
     steps: [[60,1,'C'],[62,2,'D'],[64,3,'E'],[65,1,'F','Thumb under'],[67,2,'G'],[69,3,'A'],[71,4,'B'],[72,5,'C']]
-      .map(([m, f, name, cue], i) => ({ name, roman: String(i === 7 ? 1 : i + 1), fn: 'Scale degree ' + (i === 7 ? 1 : i + 1), notes: [N(m, f)], cue })),
+      .map(([m, f, name, cue], i) => ({ name, roman: String(i === 7 ? 1 : i + 1), fn: 'Scale degree ' + (i === 7 ? 1 : i + 1), dur: 1, notes: [N(m, f)], cue })),
   },
 };
+Object.values(DRILLS).forEach(d => { let t = 0; d.t = d.steps.map(s => { const at = t; t += s.dur; return at; }); d.total = t; });
 
 // ---- State ----
-const LO = 36, HI = 84;
+const LO = 36, HI = 84, COUNT_IN = 4, PPB = 46;        // PPB = waterfall pixels per beat
 const NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const isBlack = m => [1,3,6,8,10].includes(m % 12);
-const state = { drill: 'prog', step: 0, down: new Set(), latched: new Set(), misses: 0, clean: 0, stepDirty: false, done: false };
+const nm = m => NAMES[m % 12];
+const state = { drill: 'prog', mode: 'wait', bpm: 60, step: 0, status: [], down: new Set(), latched: new Set(),
+  misses: 0, stepDirty: false, finished: false, running: false, startAt: 0, playhead: 0, lastBeat: null, offsets: [], lastOff: null };
 const $ = id => document.getElementById(id);
 const keyEl = new Map();
+const drill = () => DRILLS[state.drill];
+const beatMs = () => 60000 / state.bpm;
+
+// ---- Shared key geometry: keyboard and waterfall use the same columns ----
+const whites = []; for (let m = LO; m <= HI; m++) if (!isBlack(m)) whites.push(m);
+const W = 100 / whites.length;
+function geom(m) {
+  if (isBlack(m)) return { left: whites.filter(w => w < m).length * W - W * 0.31, width: W * 0.62 };
+  return { left: whites.indexOf(m) * W, width: W };
+}
 
 // ---- Keyboard primitive (P1) ----
 function buildKeyboard() {
   const kb = $('kb');
-  const whites = []; for (let m = LO; m <= HI; m++) if (!isBlack(m)) whites.push(m);
-  const W = 100 / whites.length;
   const make = (m, cls) => {
     const el = document.createElement('div');
     el.className = 'key ' + cls + (m === 60 ? ' midc' : '');
-    el.innerHTML = '<span class="fg"></span><span class="nm">' + NAMES[m % 12] + (m % 12 === 0 ? Math.floor(m / 12) - 1 : '') + '</span>';
+    el.innerHTML = '<span class="fg"></span><span class="nm">' + nm(m) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : '') + '</span>';
     el.addEventListener('pointerdown', e => { e.preventDefault(); noteOn(m, true); });
     keyEl.set(m, el); return el;
   };
   whites.forEach(m => kb.appendChild(make(m, 'w')));
   for (let m = LO; m <= HI; m++) if (isBlack(m)) {
-    const el = make(m, 'b');
-    const before = whites.filter(w => w < m).length;
-    el.style.width = (W * 0.62) + '%';
-    el.style.left = (before * W - W * 0.31) + '%';
+    const el = make(m, 'b'), g = geom(m);
+    el.style.width = g.width + '%'; el.style.left = g.left + '%';
     kb.appendChild(el);
   }
 }
 
-// ---- Hand diagram primitive (P2) ----
-function handSvg(side, used) {
-  // finger x-positions for a right hand seen from above: thumb (1) on the left
-  const xs = [18, 48, 72, 96, 120], tops = [58, 22, 10, 18, 36];
-  let s = '<svg viewBox="0 0 150 120" aria-hidden="true"><rect class="palm" x="38" y="78" width="96" height="36" rx="14"/>';
-  for (let f = 1; f <= 5; f++) {
-    const i = side === 'R' ? f - 1 : 5 - f;
-    const x = side === 'R' ? xs[f - 1] : 150 - xs[f - 1] - 0;
-    const top = tops[f - 1], use = used.includes(f) ? ' use' : '';
-    s += '<rect class="f' + use + '" x="' + (x - 10) + '" y="' + top + '" width="20" height="' + (84 - top) + '" rx="10"/>';
-    s += '<text class="' + use.trim() + '" x="' + x + '" y="' + (top + 20) + '">' + f + '</text>';
+// ---- Waterfall primitive (P12) ----
+function buildFall() {
+  const d = drill(); let html = '';
+  for (let m = LO; m <= HI; m += 12) html += '<div class="oct" style="left:' + geom(m).left + '%"></div>';
+  $('lane').querySelectorAll('.oct').forEach(e => e.remove());
+  $('lane').insertAdjacentHTML('afterbegin', html);
+  html = '';
+  for (let b = -COUNT_IN; b <= d.total + 4; b++)
+    html += '<div class="beat' + (b % 4 === 0 ? ' bar' : '') + '" style="bottom:' + b * PPB + 'px"></div>';
+  d.steps.forEach((s, i) => s.notes.forEach(n => {
+    const g = geom(n.midi);
+    html += '<div class="blk" data-i="' + i + '" style="left:' + g.left + '%;width:calc(' + g.width + '% - 2px);bottom:' +
+      d.t[i] * PPB + 'px;height:' + (s.dur * PPB - 4) + 'px">' + n.finger + '</div>';
+  }));
+  $('fall').innerHTML = html;
+}
+
+// ---- Staff primitive (P13): the whole drill in notation, current step highlighted ----
+const LETTER = [0,0,1,2,2,3,3,4,5,5,6,6], ACC = ['','♯','','♭','','','♯','','♭','','♭',''];
+function staffSvg(d) {
+  const Wd = 460, x0 = 64, dx = (Wd - x0 - 10) / d.steps.length, bottom = 102, g = 10;
+  const pos = m => (Math.floor(m / 12) - 1) * 7 + LETTER[m % 12] - 30;       // 0 = E4, the bottom line
+  const y = p => bottom - p * g / 2;
+  let s = '<svg class="staff" viewBox="0 0 ' + Wd + ' 136" role="img" aria-label="Staff notation for this drill">';
+  d.steps.forEach((st, i) => { if (i === state.step && !state.finished)
+    s += '<rect class="cur" x="' + (x0 + dx * i + 2) + '" y="14" width="' + (dx - 4) + '" height="118" rx="8"/>'; });
+  for (let l = 0; l < 5; l++) s += '<line class="ln" x1="4" x2="' + (Wd - 4) + '" y1="' + (bottom - l * g) + '" y2="' + (bottom - l * g) + '"/>';
+  s += '<line class="ln" x1="4" x2="4" y1="62" y2="102"/><line class="ln" x1="' + (Wd - 4) + '" x2="' + (Wd - 4) + '" y1="62" y2="102" style="stroke-width:3"/>';
+  s += '<text class="clef" x="10" y="103">\u{1D11E}</text>';
+  d.steps.forEach((st, i) => {
+    const x = x0 + dx * (i + 0.5), ps = st.notes.map(n => pos(n.midi)), lo = Math.min(...ps), hi = Math.max(...ps);
+    const cls = state.status[i] || (i === state.step && !state.finished ? 'now' : '');
+    s += '<g class="n ' + cls + '">';
+    for (let q = -2; q >= lo; q -= 2) s += '<line class="ledger" x1="' + (x - 11) + '" x2="' + (x + 11) + '" y1="' + y(q) + '" y2="' + y(q) + '"/>';
+    for (let q = 10; q <= hi; q += 2) s += '<line class="ledger" x1="' + (x - 11) + '" x2="' + (x + 11) + '" y1="' + y(q) + '" y2="' + y(q) + '"/>';
+    st.notes.forEach(n => {
+      const yy = y(pos(n.midi));
+      s += '<ellipse class="head' + (st.dur >= 2 ? ' open' : '') + '" cx="' + x + '" cy="' + yy + '" rx="6" ry="4.3" transform="rotate(-20 ' + x + ' ' + yy + ')"/>';
+      if (ACC[n.midi % 12]) s += '<text class="lab" x="' + (x - 15) + '" y="' + (yy + 5) + '">' + ACC[n.midi % 12] + '</text>';
+    });
+    s += (lo + hi) / 2 < 4
+      ? '<line class="stem" x1="' + (x + 5.8) + '" x2="' + (x + 5.8) + '" y1="' + (y(lo) - 1) + '" y2="' + (y(hi) - 30) + '"/>'
+      : '<line class="stem" x1="' + (x - 5.8) + '" x2="' + (x - 5.8) + '" y1="' + (y(hi) + 1) + '" y2="' + (y(lo) + 30) + '"/>';
+    s += '<text class="lab" x="' + x + '" y="30">' + (d.path ? st.notes[0].finger : st.name) + '</text></g>';
+  });
+  return s + '</svg>';
+}
+
+// ---- Hand motion: how to get from the previous step to this one ----
+function motion(d, i) {
+  const cur = d.steps[i].notes, prev = i > 0 ? d.steps[i - 1].notes : null, out = { f: {}, lift: [], under: false, cap: '' };
+  if (!prev) { out.cap = 'Place ' + cur.map(n => n.finger + ' on ' + nm(n.midi)).join(' · '); return out; }
+  if (d.path) {
+    const p = prev[0], c = cur[0];
+    if (c.finger === 1 && p.finger >= 3 && c.midi > p.midi) {
+      out.under = true; out.f[1] = 'right';
+      out.cap = 'Thumb passes under finger ' + p.finger + ' to ' + nm(c.midi) + ' · hand follows to the right';
+    } else out.cap = 'Finger ' + c.finger + ' on ' + nm(c.midi);
+    return out;
   }
-  if (side === 'L') s = s.replace('x="38" y="78"', 'x="16" y="78"');
+  const parts = [];
+  cur.forEach(n => {
+    const pv = prev.find(q => q.finger === n.finger);
+    if (!pv) parts.push(n.finger + ' onto ' + nm(n.midi));
+    else if (pv.midi === n.midi) { out.f[n.finger] = 'hold'; parts.push(n.finger + ' holds ' + nm(n.midi)); }
+    else { out.f[n.finger] = n.midi < pv.midi ? 'left' : 'right'; parts.push(n.finger + ' moves ' + (n.midi < pv.midi ? 'down' : 'up') + ' to ' + nm(n.midi)); }
+  });
+  prev.forEach(q => { if (!cur.some(n => n.finger === q.finger)) { out.lift.push(q.finger); parts.push(q.finger + ' lifts'); } });
+  out.cap = parts.join(' · ');
+  return out;
+}
+
+// ---- Hand diagram primitive (P2): back of the hand, as the player sees it ----
+const FINGERS = [ // right hand: [baseX, baseY, length, width, angle]
+  [46, 116, 44, 22, -55], [60, 90, 60, 19, -9], [82, 86, 68, 19, -2], [103, 88, 62, 18, 6], [122, 96, 46, 16, 16]];
+function handSvg(side, used, mv) {
+  const mx = x => side === 'R' ? x : 160 - x, sg = side === 'R' ? 1 : -1;
+  const at = (f, r) => { const [bx, by, , , a] = FINGERS[f - 1], rad = a * Math.PI / 180;
+    return [mx(bx + Math.sin(rad) * r), by - Math.cos(rad) * r]; };
+  let s = '<svg viewBox="-8 0 176 168" aria-hidden="true">';
+  for (let f = 1; f <= 5; f++) {
+    const [bx, by, len, w, a] = FINGERS[f - 1];
+    const cls = used.includes(f) ? ' use' : mv.lift.includes(f) ? ' lift' : '';
+    s += '<rect class="f' + cls + '" x="' + (mx(bx) - w / 2) + '" y="' + (by - len) + '" width="' + w + '" height="' + (len + 12) +
+      '" rx="' + w / 2 + '" transform="rotate(' + a * sg + ' ' + mx(bx) + ' ' + by + ')"/>';
+  }
+  const palm = [[50,100],[50,90,56,86,64,86],[118,90],[130,92,134,100,132,112],[126,150],[125,158,118,162,110,162],[74,162],[66,162,60,158,57,150]];
+  s += '<path class="palm" d="' + palm.map((p, i) => (i === 0 ? 'M' : p.length > 2 ? 'C' : 'L') +
+    p.map((v, k) => k % 2 === 0 ? mx(v) : v).join(' ')).join(' ') + ' Z"/>';
+  for (let f = 1; f <= 5; f++) {
+    const len = FINGERS[f - 1][2], w = FINGERS[f - 1][3], [tx, ty] = at(f, len - w / 2 - 1), [qx, qy] = at(f, len + 10);
+    s += '<text class="' + (used.includes(f) ? 'use' : '') + '" x="' + tx + '" y="' + ty + '">' + f + '</text>';
+    const m = mv.f[f];
+    if (m === 'hold') s += '<circle class="mk-ring" cx="' + qx + '" cy="' + qy + '" r="5"/>';
+    if ((m === 'left' || m === 'right') && !mv.under) { const k = m === 'left' ? -1 : 1;
+      s += '<path class="mk" d="M' + (qx - 8 * k) + ' ' + (qy - 2) + 'h' + 8 * k + 'v-5l' + 9 * k + ' 7l' + -9 * k + ' 7v-5h' + -8 * k + 'z"/>'; }
+  }
+  if (mv.under) { const [tx, ty] = at(1, 30);
+    s += '<path class="path" d="M' + tx + ' ' + (ty + 6) + ' C' + mx(34) + ' 150 ' + mx(84) + ' 150 ' + mx(100) + ' 118"/>' +
+      '<path class="mk" d="M' + mx(100) + ' 106l8 13l-15 1z"/>' +
+      '<path class="mk" d="M' + mx(118) + ' 138h14v-5l10 7l-10 7v-5h-14z"/>'; }
   return s + '</svg><div class="cap">' + (side === 'R' ? 'Right hand' : 'Left hand') + '</div>';
 }
 
-// ---- Evaluator (stand-in for exercise-engine, wait mode) ----
-const drill = () => DRILLS[state.drill];
-const step = () => drill().steps[state.step];
-
+// ---- Evaluator (stand-in for exercise-engine) ----
 function noteOn(m, latch) {
   beep(m);
-  if (state.done) return;
-  const targets = step().notes.map(n => n.midi);
-  if (targets.includes(m)) {
-    (latch ? state.latched : state.down).add(m);
-    if (targets.every(t => state.down.has(t) || state.latched.has(t))) completeStep();
-    else render();
-  } else {
+  if (!latch) state.down.add(m);
+  if (state.finished) return;
+  const d = drill(), targets = d.steps[state.step].notes.map(n => n.midi);
+  const live = state.mode === 'wait' || (state.running && state.playhead >= d.t[state.step] - 0.5);
+  if (targets.includes(m)) { if (latch && state.mode === 'wait') state.latched.add(m); evaluate(); render(); }
+  else if (live) {
     state.misses++; state.stepDirty = true;
     const el = keyEl.get(m);
     if (el) { el.classList.add('wrong'); setTimeout(() => el.classList.remove('wrong'), 260); }
     render();
   }
 }
-function noteOff(m) { state.down.delete(m); if (!state.done) render(); }
+function noteOff(m) { state.down.delete(m); render(); }
 
-function completeStep() {
-  if (!state.stepDirty) state.clean++;
-  const hit = step().notes.map(n => n.midi);
-  hit.forEach(m => keyEl.get(m).classList.add('correct'));
-  state.done = true;                       // lock input during the brief "correct" flash
-  setTimeout(() => {
-    hit.forEach(m => keyEl.get(m).classList.remove('correct'));
-    state.latched.clear(); state.stepDirty = false;
-    if (state.step + 1 < drill().steps.length) { state.step++; state.done = false; }
-    else $('summary').classList.add('show');
-    render();
-  }, 380);
+function evaluate() {
+  if (state.finished) return;
+  const d = drill(), i = state.step;
+  if (!d.steps[i].notes.every(n => state.down.has(n.midi) || state.latched.has(n.midi))) return;
+  if (state.mode === 'wait') judge('hit');
+  else if (state.running && state.playhead >= d.t[i] - 0.5) judge('hit', (state.playhead - d.t[i]) * beatMs());
+}
+
+function judge(result, offsetMs) {
+  const d = drill(), i = state.step;
+  state.status[i] = result;
+  if (result === 'hit') {
+    if (offsetMs != null) { state.offsets.push(offsetMs); state.lastOff = offsetMs; }
+    d.steps[i].notes.forEach(n => { const el = keyEl.get(n.midi); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 300); });
+  } else state.lastOff = null;
+  state.clean += result === 'hit' && !state.stepDirty ? 1 : 0;
+  state.latched.clear(); state.stepDirty = false;
+  if (i + 1 < d.steps.length) state.step++;
+  else { state.finished = true; state.running = false; $('summary').classList.add('show'); }
+  render();
 }
 
 function reset(id) {
-  Object.assign(state, { drill: id || state.drill, step: 0, misses: 0, clean: 0, stepDirty: false, done: false });
+  Object.assign(state, { drill: id || state.drill, step: 0, status: [], misses: 0, clean: 0, stepDirty: false, finished: false,
+    running: false, lastBeat: null, offsets: [], lastOff: null, playhead: state.mode === 'tempo' ? -COUNT_IN : 0 });
   state.latched.clear(); $('summary').classList.remove('show');
   document.querySelectorAll('[data-drill]').forEach(b => b.setAttribute('aria-pressed', b.dataset.drill === state.drill));
-  render();
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+  $('tempo').classList.toggle('show', state.mode === 'tempo');
+  $('bpm').textContent = state.bpm + ' bpm';
+  buildFall(); render();
+}
+function start() { beep(0, true); reset(); state.running = true; state.startAt = performance.now(); render(); }
+
+// ---- Clock: scrolls the waterfall; in tempo mode also runs the metronome and the miss deadline ----
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now) {
+  const d = drill();
+  if (state.mode === 'tempo') {
+    if (state.running) {
+      state.playhead = (now - state.startAt) / beatMs() - COUNT_IN;
+      const b = Math.floor(state.playhead);
+      if (b !== state.lastBeat) { state.lastBeat = b; click(b % 4 === 0); }
+      evaluate();
+      if (!state.finished && state.playhead > d.t[state.step] + 0.6) judge('miss');
+    }
+  } else {
+    const target = state.finished ? d.total : d.t[state.step];
+    state.playhead = reduceMotion ? target : state.playhead + (target - state.playhead) * 0.2;
+  }
+  $('fall').style.transform = 'translateY(' + state.playhead * PPB + 'px)';
+  const ci = $('countin'), waiting = state.mode === 'tempo' && !state.running && !state.finished;
+  const txt = waiting ? 'Press Start or Space' : state.mode === 'tempo' && state.running && state.playhead < 0 ? String(Math.ceil(-state.playhead)) : '';
+  if (ci.textContent !== txt) { ci.textContent = txt; ci.classList.toggle('small', waiting); }
+  requestAnimationFrame(frame);
 }
 
 // ---- Render ----
 function render() {
-  const d = drill(), s = step(), finished = $('summary').classList.contains('show');
+  const d = drill(), s = d.steps[state.step], fin = state.finished, total = d.steps.length;
+  const mv = fin ? { f: {}, lift: [], under: false, cap: '' } : motion(d, state.step);
   $('crumb').textContent = '· ' + d.crumb;
   $('striplabel').textContent = d.stripLabel;
-  $('pname').textContent = finished ? '✓' : s.name;
-  $('pfn').textContent = finished ? 'All steps played' : s.fn;
-  $('pcue').textContent = finished ? '' : (s.cue || '');
+  $('pname').textContent = fin ? '✓' : s.name;
+  $('pfn').textContent = fin ? 'All steps played' : s.fn;
+  $('pcue').textContent = fin ? '' : (s.cue || '');
+  $('staff').innerHTML = staffSvg(d);
+  $('strip').innerHTML = d.steps.map((st, i) =>
+    '<div class="chip ' + (state.status[i] || (i === state.step && !fin ? 'now' : '')) + '"><small>' + st.roman + '</small><b>' + st.name + '</b></div>').join('');
 
-  $('strip').innerHTML = d.steps.map((st, i) => {
-    const cls = finished || i < state.step ? 'done' : i === state.step ? 'now' : '';
-    return '<div class="chip ' + cls + '"><small>' + st.roman + '</small><b>' + st.name + '</b></div>';
-  }).join('');
-
-  keyEl.forEach(el => { el.classList.remove('target', 'upcoming'); el.querySelector('.fg').textContent = ''; });
-  if (!finished) {
+  keyEl.forEach(el => { el.classList.remove('target', 'upcoming', 'held'); el.querySelector('.fg').textContent = ''; });
+  if (!fin) {
     if (d.path) d.steps.slice(state.step + 1).forEach(st => st.notes.forEach(n => {
-      const el = keyEl.get(n.midi); el.classList.add('upcoming'); el.querySelector('.fg').textContent = n.finger;
-    }));
+      const el = keyEl.get(n.midi); el.classList.add('upcoming'); el.querySelector('.fg').textContent = n.finger; }));
     s.notes.forEach(n => {
       const el = keyEl.get(n.midi); el.classList.remove('upcoming'); el.classList.add('target');
       el.querySelector('.fg').textContent = n.finger;
-      if (state.latched.has(n.midi) || state.down.has(n.midi)) el.classList.add('correct'); else el.classList.remove('correct');
+      if (state.latched.has(n.midi) || state.down.has(n.midi)) el.classList.add('held');
     });
   }
-  $('handR').innerHTML = handSvg('R', finished ? [] : s.notes.map(n => n.finger));
-  $('handL').innerHTML = handSvg('L', []);
+  $('fall').querySelectorAll('.blk').forEach(b => { const i = +b.dataset.i;
+    b.className = 'blk ' + (state.status[i] || (i === state.step && !fin ? 'now' : '')); });
 
-  const total = d.steps.length;
-  $('stats').textContent = 'Step ' + Math.min(state.step + 1, total) + ' of ' + total + ' · ' + state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
-  $('sumtext').textContent = state.clean + ' of ' + total + ' steps clean · ' + state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
+  $('handR').innerHTML = handSvg('R', fin ? [] : s.notes.map(n => n.finger), mv);
+  $('handL').innerHTML = handSvg('L', [], { f: {}, lift: [], under: false });
+  $('motion').textContent = mv.cap;
+
+  const wrong = state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
+  const off = state.lastOff == null ? '' : ' · last: ' + (Math.abs(state.lastOff) < 40 ? 'on the beat' : Math.round(Math.abs(state.lastOff)) + ' ms ' + (state.lastOff < 0 ? 'early' : 'late'));
+  $('stats').textContent = 'Step ' + Math.min(state.step + 1, total) + ' of ' + total + ' · ' + wrong + off;
+  if (state.mode === 'tempo') {
+    const hits = state.status.filter(x => x === 'hit').length;
+    const avg = state.offsets.length ? Math.round(state.offsets.reduce((a, v) => a + Math.abs(v), 0) / state.offsets.length) : 0;
+    $('sumtext').textContent = hits + ' of ' + total + ' steps in time · average ' + avg + ' ms off the beat · ' + wrong;
+  } else $('sumtext').textContent = state.clean + ' of ' + total + ' steps clean · ' + wrong;
+  $('restart').textContent = state.mode === 'tempo' && !state.running ? 'Start' : 'Restart';
+  $('restart').classList.toggle('primary', state.mode === 'tempo' && !state.running && !fin);
 }
 
-// ---- Audio stand-in (real app: sampled piano) ----
+// ---- Audio stand-in (real app: sampled piano + metronome on the audio clock) ----
 let ctx;
-function beep(m) {
+function tone(freq, gain, len, type) {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
-    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
-    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.95);
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len + 0.05);
   } catch (e) { /* no audio available */ }
 }
+const beep = (m, silent) => tone(440 * Math.pow(2, (m - 69) / 12), silent ? 0.0001 : 0.22, 0.9, 'triangle');
+const click = accent => tone(accent ? 1600 : 1100, 0.12, 0.05, 'square');
 
 // ---- Input sources: computer keyboard and Web MIDI ----
 const KEYMAP = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72 };
-addEventListener('keydown', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m && !e.repeat && !e.metaKey && !e.ctrlKey) noteOn(m, false); });
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey) return;
+  if (e.code === 'Space' && state.mode === 'tempo') { e.preventDefault(); start(); return; }
+  const m = KEYMAP[e.key.toLowerCase()]; if (m) noteOn(m, false);
+});
 addEventListener('keyup', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m) noteOff(m); });
 
 function connectMidi() {
@@ -350,19 +558,34 @@ function connectMidi() {
   }).catch(() => {});
 }
 
+// ---- Theme (auto follows the system; choice is remembered) ----
+const THEMES = ['auto', 'light', 'dark'];
+function setTheme(t) {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  $('theme').textContent = 'Theme: ' + t[0].toUpperCase() + t.slice(1);
+  $('theme').dataset.t = t;
+  try { localStorage.setItem('ppt-theme', t); } catch (e) { /* storage unavailable */ }
+}
+let saved = 'auto'; try { saved = localStorage.getItem('ppt-theme') || 'auto'; } catch (e) { /* storage unavailable */ }
+
 // ---- Wiring ----
 document.querySelectorAll('[data-drill]').forEach(b => b.addEventListener('click', () => reset(b.dataset.drill)));
-$('restart').addEventListener('click', () => reset());
-$('again').addEventListener('click', () => reset());
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.mode; reset(); }));
+$('restart').addEventListener('click', () => state.mode === 'tempo' ? start() : reset());
+$('again').addEventListener('click', () => state.mode === 'tempo' ? start() : reset());
 $('next').addEventListener('click', () => reset(state.drill === 'prog' ? 'scale' : 'prog'));
+$('slower').addEventListener('click', () => { state.bpm = Math.max(40, state.bpm - 10); reset(); });
+$('faster').addEventListener('click', () => { state.bpm = Math.min(140, state.bpm + 10); reset(); });
 $('device').addEventListener('click', connectMidi);
-const toggle = (btn, cls) => $(btn).addEventListener('click', () => {
-  const on = $(btn).getAttribute('aria-pressed') !== 'true';
-  $(btn).setAttribute('aria-pressed', on); $('kb').classList.toggle(cls, !on);
-});
-toggle('tNames', 'no-names'); toggle('tFingers', 'no-fingers');
+$('theme').addEventListener('click', () => setTheme(THEMES[(THEMES.indexOf($('theme').dataset.t) + 1) % 3]));
+const toggle = (btn, fn) => $(btn).addEventListener('click', () => {
+  const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', on); fn(on); });
+toggle('tNames', on => $('kb').classList.toggle('no-names', !on));
+toggle('tFingers', on => $('kb').classList.toggle('no-fingers', !on));
+toggle('tFall', on => $('lane').classList.toggle('hidden', !on));
 
-buildKeyboard(); reset('prog'); connectMidi();
+setTheme(THEMES.includes(saved) ? saved : 'auto');
+buildKeyboard(); reset('prog'); connectMidi(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # 03 · UI / UX primitives
 
 Every primitive lives in `packages/ui`, is driven only by props, and has no knowledge of the engine.
-Screens in `apps/web` compose them. The mockup in `mockup/index.html` shows P1 to P6 together.
+Screens in `apps/web` compose them. The mockup in `mockup/index.html` shows P1 to P7, P9, P12 and P13 together.
 
 ## Visual language
 
@@ -14,6 +14,9 @@ Screens in `apps/web` compose them. The mockup in `mockup/index.html` shows P1 t
 | Upcoming | Outline in hand colour, badge dimmed |
 | Correct | Green fill |
 | Wrong | Red fill with a short shake; clears on release |
+
+**Themes.** Light and dark, following the system setting by default, with a manual override that is remembered.
+Every colour is a token; no component hard-codes one. Both themes must pass contrast checks for key labels and finger badges.
 
 Colour is always paired with a number, letter or shape so the display stays readable with colour-vision differences.
 
@@ -29,15 +32,21 @@ The centre of every screen.
 - Clickable and playable from the computer keyboard, so the app is usable without the controller.
 
 ### P2 · Hand diagram
-Two stylised hands, fingers numbered 1 to 5.
+Two hands drawn from above, as the player sees their own, fingers numbered 1 to 5.
 
-- Fingers used in the current step are filled; the rest are outlines.
-- Shows movement cues that a keyboard picture cannot: **thumb under**, **cross over**, **shift position**, **stretch**.
+- Fingers used in the current step are filled in the hand colour.
+- **Movement from the previous step** is drawn on the hand:
+  - ring above a finger = keep holding that key
+  - arrow above a finger = that finger moves left or right
+  - dashed finger = lift
+  - curved arrow under the palm = thumb under (mirrored for cross over), with a hand-shift arrow
+- A one-line caption states the same thing in words: `1 moves down to B · 2 onto D · 5 holds G · 3 lifts`.
 - An idle hand is dimmed, so "right hand only" is obvious at a glance.
+- Later gestures to add: shift position, stretch, cross over.
 
 ### P3 · Prompt card
-The single instruction: a large name (`G/B`), a function (`V`, first inversion) and an optional cue line (`thumb under`).
-Only one prompt card is ever visible.
+The single instruction: a large name (`G/B`), a function (`V · first inversion`) and an optional cue (`Thumb under`).
+Below it sits the staff (P13). Only one prompt card is ever visible.
 
 ### P4 · Progression strip
 A row of chord chips, each with Roman numeral above and chord name below. Current chip highlighted, completed chips ticked.
@@ -72,12 +81,28 @@ Replaces a linear lesson list, because freestyle needs breadth across keys.
 ### P11 · Theory card
 A short explanation (two or three sentences plus one diagram) shown **after** the player has just played the thing it explains.
 
+### P12 · Waterfall
+A lane directly above the keyboard, sharing its key columns. Each expected note is a block that falls toward its key;
+the bottom edge of the lane is the "play now" line.
+
+- Block height is the note's length; the finger number sits at the bottom of the block, where it meets the key.
+- Hand colour as elsewhere; current step is solid, upcoming steps are dimmed, hit turns green, missed turns red.
+- **Wait mode**: the lane steps forward when the current step is played correctly. It is a preview of what comes next, with no time pressure.
+- **Tempo mode**: the lane scrolls on the beat after a count-in; beat and bar lines are drawn across it. Each step is judged early / on the beat / late.
+- Can be hidden with a label toggle (P9) for recall drills.
+- Props: `exercise`, `playhead` (beats), `results`, `range`. No internal clock.
+
+### P13 · Staff
+The current drill in standard notation inside the prompt card: treble and/or bass clef, the whole drill laid out left to right,
+current step highlighted, completed steps in green. Chord symbols above chords, finger numbers above scale notes,
+as printed music does. Read-only; it exists so notation becomes familiar by association, not as something to sight-read.
+
 ## Screens
 
 | Screen | Composition | Purpose |
 | --- | --- | --- |
 | Home | "Start today's session" button, P10 summary, P7 | One click to start practising |
-| Practice | P3, P4, P1, P2, P5, P6, P9, P7 | All guided drills |
+| Practice | P3 + P13, P4, P2, P12, P1, P5, P6, P9, P7 | All guided drills |
 | Explore | P1, P2, P8, live chord-name readout | Play anything; the app names the chord or scale and shows fitting notes |
 | Jam | P4 (looping), P1 with scale tones lit and chord tones emphasised, P5 | Guided freestyle over a backing progression |
 | Skill map | P10, P11 | Choose what to practise; see progress |
@@ -88,7 +113,7 @@ A short explanation (two or three sentences plus one diagram) shown **after** th
 | Mode | Advances when | Used for |
 | --- | --- | --- |
 | **Wait** | The expected notes are down | Default. Learning shapes and fingerings. |
-| **Tempo** | The beat arrives | Fluency once a shape is known. |
+| **Tempo** | The beat arrives (waterfall scrolls, metronome clicks) | Timing and fluency once a shape is known. |
 | **Recall** | Expected notes are down, with labels hidden | "Play D minor, first inversion" with nothing lit. |
 | **Explore** | Never; nothing is expected | Naming what is played, building the ear to hand link. |
 | **Jam** | The backing loop moves on | Freestyle with guard rails that are removed over time. |

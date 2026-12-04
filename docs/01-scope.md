@@ -17,8 +17,8 @@ with fingering that does not have to be unlearned later.
 
 ## Non-goals (for now)
 
-- Learning songs, a song library, or falling-note "rhythm game" play.
-- Sheet-music sight reading. Notation may appear as a secondary label, never as the main prompt.
+- Learning songs or a song library. (The waterfall display is used for drills, not songs.)
+- Sheet-music sight reading as a skill in its own right. Notation is shown alongside every prompt so it becomes familiar, but it is never the only prompt.
 - Accounts, cloud sync, social features.
 - Mobile / tablet layouts.
 - Recording, DAW features, MIDI file export.
@@ -32,6 +32,9 @@ with fingering that does not have to be unlearned later.
 | Sound | Built into the app (sampled piano via Web Audio). | App works standalone. Audio latency becomes our problem (see risks). |
 | Starting level | Near beginner. | Curriculum starts at keyboard geography and finger numbers. |
 | Target hardware | Launchkey 49 (49 keys). | On-screen keyboard defaults to a 49-key range. Any class-compliant MIDI keyboard also works. |
+| Waterfall | Falling-note lane above the keyboard, in every guided drill. Steps advance on correct notes in Wait mode and scroll on the beat in Tempo mode. | Timing and "what comes next" are taught by the same display. Can be hidden. |
+| Notation | The prompt card shows the current drill on a staff, current step highlighted. | Needs a notation renderer (VexFlow) and correct enharmonic spelling from `theory`. |
+| Theme | Light and dark, following the system by default with a manual override. | All colours are design tokens from phase 0. |
 | Delivery | One web app, wrapped by Electron for the installed version. | Single codebase. Browser version needs Chrome, Edge or Firefox (Safari has no Web MIDI). |
 
 ## Design principles

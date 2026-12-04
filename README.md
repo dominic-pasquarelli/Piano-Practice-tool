@@ -18,5 +18,7 @@ Status: **planning**. No application code yet.
 ## Trying the mockup
 
 Open `mockup/index.html` in Chrome or Edge. It is a single self-contained file.
+It shows the prompt with staff notation, hand diagram with movement cues, waterfall and keyboard,
+in Wait and Tempo modes, with a light / dark / auto theme switch.
 Click the on-screen keys, use the computer keyboard (`A S D F G H J K` = C4 to C5,
 `W E T Y U` = black keys), or plug in the Launchkey and allow MIDI access.
