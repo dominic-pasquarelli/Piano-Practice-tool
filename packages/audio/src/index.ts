@@ -65,7 +65,15 @@ export class AudioEngine implements Instrument {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private instrument: Instrument | null = null;
+  private accompaniment: Instrument | null = null;
   private _muted = false;
+
+  /** A second, quieter voice for accompaniment (Jam backing), so the player's notes never cut its notes off. */
+  readonly backing: Instrument = {
+    noteOn: (midi, velocity) => { this.resume(); this.accompaniment?.noteOn(midi, velocity); },
+    noteOff: (midi) => this.accompaniment?.noteOff(midi),
+    allOff: () => this.accompaniment?.allOff(),
+  };
 
   /** Create or resume the context. Must be called from a user gesture at least once. */
   resume(): void {
@@ -77,6 +85,10 @@ export class AudioEngine implements Instrument {
       this.master.gain.value = this._muted ? 0 : 0.9;
       this.master.connect(limiter).connect(this.ctx.destination);
       this.instrument = new SynthPiano(this.ctx, this.master);
+      const backingGain = this.ctx.createGain();
+      backingGain.gain.value = 0.55;
+      backingGain.connect(this.master);
+      this.accompaniment = new SynthPiano(this.ctx, backingGain);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }

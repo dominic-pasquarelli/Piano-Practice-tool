@@ -2,14 +2,15 @@ import { type ReactElement, useEffect } from 'react';
 import { type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
 import { Explore } from './Explore';
 import { Home } from './Home';
+import { Jam } from './Jam';
 import { Practice } from './Practice';
 import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { useSession } from './useSession';
 
-type Screen = 'home' | 'practice' | 'skills' | 'explore';
-const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore']];
+type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam';
+const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore'], ['jam', 'Jam']];
 
 export function App(): ReactElement {
   const [screen, setScreen] = usePersistent<Screen>('ppt.screen', 'home');
@@ -66,12 +67,13 @@ export function App(): ReactElement {
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onMap={() => setScreen('skills')} />
+      {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
             session={session} onSessionNext={nextInSession} onSessionEnd={endSession} />
         )
         : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} />
+        : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
         : <Explore keyName={key} onKey={setKey} />}
     </div>
   );

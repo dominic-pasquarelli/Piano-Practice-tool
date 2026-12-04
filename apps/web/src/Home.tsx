@@ -20,7 +20,7 @@ function headline(items: SessionItem[]): string {
   ].filter(Boolean).join(' · ');
 }
 
-function Summary({ last, onExplore }: { last: SessionSummary; onExplore: () => void }): ReactElement {
+function Summary({ last, onExplore, onJam }: { last: SessionSummary; onExplore: () => void; onJam: () => void }): ReactElement {
   const played = last.results.filter((r) => r != null) as number[];
   const avg = played.length ? Math.round((played.reduce((a, b) => a + b, 0) / played.length) * 100) : 0;
   const moved = last.items.map((it, i) => ({ it, before: it.before, after: last.after[i] })).filter((m) => m.before !== m.after);
@@ -38,13 +38,24 @@ function Summary({ last, onExplore }: { last: SessionSummary; onExplore: () => v
         </ul>
       ) : <p className="muted">No skill changed level this time. Mastery needs three good runs in a row.</p>}
       <p className="muted">{last.dueSoon ? `${plural(last.dueSoon, 'skill')} due for review by this time tomorrow.` : 'Nothing due for review by tomorrow.'}</p>
-      <div className="actions"><button className="btn" onClick={onExplore}>Free play in Explore</button></div>
+      <div className="actions">
+        <button className="btn" onClick={onJam}>Jam over a progression</button>
+        <button className="btn" onClick={onExplore}>Free play in Explore</button>
+      </div>
     </section>
   );
 }
 
 /** Home: one click to start practising, the last session's result, and overall progress. */
-export function Home({ session, onPlay, onExplore, onMap }: { session: SessionControls; onPlay: () => void; onExplore: () => void; onMap: () => void }): ReactElement {
+export interface HomeProps {
+  session: SessionControls;
+  onPlay: () => void;
+  onExplore: () => void;
+  onJam: () => void;
+  onMap: () => void;
+}
+
+export function Home({ session, onPlay, onExplore, onJam, onMap }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,7 +95,7 @@ export function Home({ session, onPlay, onExplore, onMap }: { session: SessionCo
         )}
       </section>
       <div className="home-side">
-        {recent && !active ? <Summary last={recent} onExplore={onExplore} /> : null}
+        {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} /> : null}
         <section className="card" aria-label="Progress">
           <div className="eyebrow">Progress</div>
           <div className="counts">

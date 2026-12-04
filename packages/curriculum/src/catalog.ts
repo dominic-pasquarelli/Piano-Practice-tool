@@ -1,3 +1,4 @@
+import type { JamTemplate } from './jam';
 import type { DrillTemplate, HandChoice } from './recipes';
 
 export interface Stage {
@@ -37,3 +38,12 @@ export const DRILLS: DrillTemplate[] = [
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);
+
+/** Backing progressions for Jam mode. Each works in all 12 major keys. */
+export const JAMS: JamTemplate[] = [
+  { id: 'jam.1564', title: 'I – V – vi – IV', numerals: ['I', 'V', 'vi', 'IV'], beats: 4 },
+  { id: 'jam.1451', title: 'I – IV – V – I', numerals: ['I', 'IV', 'V', 'I'], beats: 4 },
+  { id: 'jam.6415', title: 'vi – IV – I – V', numerals: ['vi', 'IV', 'I', 'V'], beats: 4 },
+  { id: 'jam.251', title: 'ii – V – I', numerals: ['ii', 'V', 'I', 'I'], beats: 4 },
+  { id: 'jam.1645', title: 'I – vi – IV – V', numerals: ['I', 'vi', 'IV', 'V'], beats: 4 },
+];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAJOR_KEYS, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, diatonicChords, midiOf,
-  noteName, parseNote, pcOf, recogniseChord, scaleMidi, scaleNotes, spellMidi, staffStep,
+  noteName, parseNote, pcOf, recogniseChord, scaleMidi, scaleNotes, spellMidi, staffStep, voicingsWithin,
 } from './index';
 
 const names = (tonic: string, type: Parameters<typeof scaleNotes>[1] = 'major') => scaleNotes(tonic, type).map(noteName).join(' ');
@@ -83,5 +83,14 @@ describe('voicing', () => {
     const out = [prev.midis];
     for (const p of pcs.slice(1)) { prev = closestVoicing(p, prev.midis); out.push(prev.midis); }
     expect(out).toEqual([[60, 64, 67], [59, 62, 67], [60, 64, 69], [60, 65, 69]]);
+  });
+});
+
+describe('voicings within a range', () => {
+  it('lists every close voicing that fits and keeps closest voicing inside the range', () => {
+    expect(voicingsWithin([0, 4, 7], 48, 59).map((v) => v.midis)).toEqual([[48, 52, 55]]);
+    expect(voicingsWithin([7, 11, 2], 48, 59).map((v) => v.midis)).toEqual([[50, 55, 59]]);
+    const v = closestVoicing([0, 4, 7], [55, 59, 62], { lo: 48, hi: 59 });
+    expect(v.midis).toEqual([48, 52, 55]);
   });
 });

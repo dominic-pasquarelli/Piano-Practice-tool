@@ -42,7 +42,7 @@ pnpm --filter @ppt/web exec playwright install chromium
 ## Layout
 
 ```
-apps/web           React app: Home, Practice, Skill map and Explore screens
+apps/web           React app: Home, Practice, Skill map, Explore and Jam screens
 apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)

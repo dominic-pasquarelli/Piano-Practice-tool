@@ -42,9 +42,9 @@ export class App {
   }
 
   /** Switch screen from the header. Waits for the screen to be drawn, since input listeners attach after render. */
-  async screen(name: 'Home' | 'Practice' | 'Explore'): Promise<void> {
+  async screen(name: 'Home' | 'Practice' | 'Skill map' | 'Explore' | 'Jam'): Promise<void> {
     await this.page.getByRole('navigation', { name: 'Screen' }).getByRole('button', { name, exact: true }).click();
-    await expect(this.page.locator(name === 'Home' ? '.home' : '.kb .key').first()).toBeVisible();
+    await expect(this.page.locator(name === 'Home' ? '.home' : name === 'Skill map' ? '.skill-map' : '.kb .key').first()).toBeVisible();
   }
 
   /** Replace saved progress (ProgressStore's storage format) and reload. */

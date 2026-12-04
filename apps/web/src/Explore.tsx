@@ -2,7 +2,7 @@ import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import {
   type ScaleType, SCALE_LABEL, chordSymbol, diatonicChords, mod, noteName, numeralFor, pcOf, recogniseChord, scaleNotes, spellMidi,
 } from '@ppt/theory';
-import { type KeyMark, Keyboard, RANGE_49 } from '@ppt/ui';
+import { Keyboard, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { useNotes } from './hooks';
 import { keyboard, pointer } from './services';
@@ -22,14 +22,7 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
   const chords = useMemo(() => diatonicChords(keyName, minorish ? 'minor' : 'major'), [keyName, minorish]);
   const strong = focus == null ? [tones[0]] : chords[focus].tones.map(pcOf);
 
-  const marks = useMemo(() => {
-    const m = new Map<number, KeyMark>();
-    for (let k = RANGE_49.lo; k <= RANGE_49.hi; k++) {
-      const pc = mod(k, 12);
-      if (tones.includes(pc) || strong.includes(pc)) m.set(k, { state: 'tone', hand: 'R', strong: strong.includes(pc) });
-    }
-    return m;
-  }, [tones, strong]);
+  const marks = useMemo(() => toneMarks(tones, strong), [tones, strong]);
 
   const held = [...down].sort((a, b) => a - b);
   const names = held.map((m) => noteName(spellMidi(m, context)));
