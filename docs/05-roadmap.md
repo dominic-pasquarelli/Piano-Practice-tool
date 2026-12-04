@@ -2,7 +2,8 @@
 
 Each phase ends with something playable. Phases are small enough to stop after any one of them.
 
-**Status:** phases 0, 1 and 3 are built, plus the chords, progress store and Explore screen from phases 2 and 4.
+**Status:** phases 0 to 4 are built in the browser (home screen, session builder, skill map, Jam, recall, range loop, auto tempo-up),
+plus part of stage 8's content (harmonic minor scales, seventh chords). Hardware checks in phase 0's exit are still open.
 See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.
 
 ## Phase 0 · Vertical slice: press a key, see it, hear it

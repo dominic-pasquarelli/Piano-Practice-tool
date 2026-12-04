@@ -33,7 +33,8 @@ packages/
   curriculum/         lessons and exercises as data; unlock graph                         (pure data)
   input/              NoteSource adapters: Web MIDI, computer keyboard, on-screen clicks
   audio/              Instrument (sampler), metronome, audio clock
-  progress/           per-skill mastery, session history, persistence
+  progress/           per-skill mastery, review schedule, persistence
+  session/            today's session plan and the skill map, from progress + curriculum  (pure)
   ui/                 presentational primitives (Keyboard, HandDiagram, Waterfall, Staff, ...); no app state
 ```
 
@@ -61,6 +62,7 @@ packages/
 | `input` | Turning devices into one normalised event stream. Device profiles (key range, pads). | Exercises. |
 | `audio` | Making sound with low latency; metronome scheduling. | Exercises, UI. |
 | `progress` | What the player has mastered; what is due for review. | UI. |
+| `session` | Which skills to practise today (due reviews, one new skill, top-up) and each skill's map state (locked / open / mastery). | UI, storage: it reads a `ProgressView`. |
 | `ui` | Drawing. Every primitive is driven entirely by props. | Engine internals, storage. |
 
 ## Core contracts
