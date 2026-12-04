@@ -4,7 +4,51 @@ A desktop/browser trainer for learning to play piano **freely** rather than lear
 finger position first, then scales, chords and chord progressions, built around a
 Novation Launchkey 49.
 
-Status: **planning**. No application code yet.
+Status: **working first version**. Guided drills in all 12 major keys, Wait / Tempo / Loop,
+an Explore screen, and saved progress. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
+
+## Run it
+
+Needs Node 22+ and pnpm 10+.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+Then open http://localhost:5173 in Chrome or Edge (Web MIDI is not available in Safari).
+Plug in the keyboard and allow MIDI access; without one, click the on-screen keys or use
+`A S D F G H J K` (white keys) and `W E T Y U` (black keys).
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Web app with hot reload |
+| `pnpm build` | Production build into `apps/web/dist` |
+| `pnpm test` | Unit tests for the core packages |
+| `pnpm typecheck` | TypeScript check across the workspace |
+| `pnpm desktop` | Build the web app and open it in Electron |
+| `pnpm desktop:dev` | Open Electron against the running dev server |
+
+## Layout
+
+```
+apps/web           React app: Practice and Explore screens
+apps/desktop       Electron shell around the web build
+packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
+packages/fingering         fingering tables, hand-motion derivation               (pure)
+packages/exercise-engine   drill state machine: wait, tempo, loop                 (pure)
+packages/curriculum        drill recipes and the catalogue                        (pure)
+packages/input             Web MIDI, computer keyboard, on-screen keys
+packages/audio             synth instrument and metronome
+packages/progress          per-skill mastery, persisted locally
+packages/ui                Keyboard, Waterfall, Staff, HandDiagram + design tokens
+mockup/            the original single-file design mockup (reference only)
+```
+
+## Docs
 
 | Doc | What it covers |
 | --- | --- |
@@ -13,12 +57,4 @@ Status: **planning**. No application code yet.
 | [docs/03-ui-primitives.md](docs/03-ui-primitives.md) | UI/UX primitives, screens, practice modes |
 | [docs/04-curriculum.md](docs/04-curriculum.md) | Learning path from near-beginner to freestyle |
 | [docs/05-roadmap.md](docs/05-roadmap.md) | Phased build plan with exit criteria |
-| [mockup/index.html](mockup/index.html) | Clickable mockup of the core practice screen |
-
-## Trying the mockup
-
-Open `mockup/index.html` in Chrome or Edge. It is a single self-contained file.
-It shows the prompt with staff notation, hand diagram with movement cues, waterfall and keyboard,
-in Wait and Tempo modes, with a light / dark / auto theme switch.
-Click the on-screen keys, use the computer keyboard (`A S D F G H J K` = C4 to C5,
-`W E T Y U` = black keys), or plug in the Launchkey and allow MIDI access.
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, known gaps, next steps |

@@ -2,6 +2,9 @@
 
 Each phase ends with something playable. Phases are small enough to stop after any one of them.
 
+**Status:** phases 0, 1 and 3 are built, plus the chords, progress store and Explore screen from phases 2 and 4.
+See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.
+
 ## Phase 0 · Vertical slice: press a key, see it, hear it
 - pnpm workspace, TypeScript, Vite + React app, Electron shell that loads it.
 - `input`: Web MIDI source, pointer source, computer-keyboard source behind `NoteSource`.
