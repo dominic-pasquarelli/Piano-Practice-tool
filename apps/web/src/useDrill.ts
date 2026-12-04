@@ -1,0 +1,101 @@
+import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { DrillRun, type Exercise, type Mode, type RunEvent } from '@ppt/exercise-engine';
+import type { WaterfallHandle } from '@ppt/ui';
+import { useNotes } from './hooks';
+import { audio } from './services';
+
+export interface DrillOptions {
+  mode: Mode;
+  bpm: number;
+  loop: boolean;
+}
+
+export interface DrillView {
+  run: DrillRun;
+  /** Keys physically held right now. */
+  down: Set<number>;
+  flash: Map<number, 'hit' | 'wrong'>;
+  /** Count-in number or start hint to show over the waterfall. */
+  overlay: string;
+  /** Tempo mode: restart and begin the count-in. */
+  start(): void;
+  /** Back to the first step, stopped. */
+  reset(): void;
+}
+
+const FLASH_MS = 300;
+const reduceMotion = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Wires a DrillRun to input, audio, the animation clock and the waterfall.
+ * `onAttempt` is called with accuracy (0-1) each time a pass of the drill is completed.
+ */
+export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefObject<WaterfallHandle | null>, onAttempt: (accuracy: number) => void): DrillView {
+  const { mode, bpm, loop } = opts;
+  const [nonce, setNonce] = useState(0);
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const [flash, setFlash] = useState<Map<number, 'hit' | 'wrong'>>(() => new Map());
+  const [overlay, setOverlay] = useState('');
+  const pendingStart = useRef(false);
+  const attempt = useRef(onAttempt);
+  attempt.current = onAttempt;
+
+  // A new run whenever the drill, mode or tempo changes, or on restart. Loop can change mid-run.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useMemo(() => new DrillRun(exercise, { mode, bpm, loop }), [exercise, mode, bpm, nonce]);
+  run.loop = loop;
+
+  const flashKey = useCallback((midi: number, kind: 'hit' | 'wrong') => {
+    setFlash((prev) => new Map(prev).set(midi, kind));
+    setTimeout(() => setFlash((prev) => {
+      if (prev.get(midi) !== kind) return prev;
+      const next = new Map(prev);
+      next.delete(midi);
+      return next;
+    }), FLASH_MS);
+  }, []);
+
+  const handle = useCallback((events: RunEvent[]) => {
+    let changed = false;
+    for (const e of events) {
+      if (e.type === 'beat') { audio.click(e.accent); continue; }
+      changed = true;
+      if (e.type === 'wrong') flashKey(e.midi, 'wrong');
+      else if (e.type === 'step' && e.result.status === 'hit') e.notes.forEach((m) => flashKey(m, 'hit'));
+      else if (e.type === 'pass') attempt.current(e.clean / run.exercise.steps.length);
+      else if (e.type === 'finish') attempt.current(run.passClean / run.exercise.steps.length);
+    }
+    if (changed) bump();
+  }, [run, flashKey]);
+
+  const down = useNotes((e) => {
+    if (e.kind === 'on') handle(run.noteOn(e.midi, e.time, !!e.latch));
+    else run.noteOff(e.midi);
+    bump();
+  });
+
+  useEffect(() => {
+    if (pendingStart.current) {
+      pendingStart.current = false;
+      run.start(performance.now());
+      bump();
+    }
+    let raf = 0, shown = '', playhead = run.playhead;
+    const still = reduceMotion();
+    const frame = (now: number): void => {
+      handle(run.tick(now));
+      if (run.mode === 'tempo') playhead = run.playhead;
+      else playhead = still ? run.restPlayhead : playhead + (run.restPlayhead - playhead) * 0.2;
+      waterfall.current?.setPlayhead(playhead);
+      const text = run.mode !== 'tempo' || run.finished ? '' : !run.running ? 'Press Start or Space' : run.playhead < 0 ? String(Math.ceil(-run.playhead)) : '';
+      if (text !== shown) { shown = text; setOverlay(text); }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [run, handle, waterfall]);
+
+  const start = useCallback(() => { audio.resume(); pendingStart.current = true; setNonce((n) => n + 1); }, []);
+  const reset = useCallback(() => setNonce((n) => n + 1), []);
+  return { run, down, flash, overlay, start, reset };
+}

@@ -8,10 +8,17 @@
     "preview": "pnpm --filter @ppt/web preview",
     "desktop": "pnpm --filter @ppt/desktop start",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "desktop:dev": "pnpm --filter @ppt/desktop dev"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
   }
 }

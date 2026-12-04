@@ -1,0 +1,71 @@
+import { type ReactElement, type Ref, memo, useImperativeHandle, useMemo, useRef } from 'react';
+import type { Step, StepStatus } from '@ppt/exercise-engine';
+import { type KeyRange, RANGE_49, layoutKeys } from './geometry';
+
+export interface WaterfallHandle {
+  /** Move the lane so that `beats` sits on the play line. Call from the app's animation frame. */
+  setPlayhead(beats: number): void;
+}
+
+export interface WaterfallProps {
+  ref?: Ref<WaterfallHandle>;
+  range?: KeyRange;
+  steps: Step[];
+  /** Start beat of each step within one pass. */
+  starts: number[];
+  total: number;
+  /** Beat at which the current pass starts. */
+  base: number;
+  /** Also draw the next pass so the loop point is visible. */
+  loop: boolean;
+  countIn: number;
+  status: (StepStatus | undefined)[];
+  /** Index of the step to play now, or null when finished. */
+  current: number | null;
+  /** Large text over the lane (count-in numbers, "Press Start"). */
+  overlay?: string;
+  pixelsPerBeat?: number;
+}
+
+/** P12: falling-note lane. A pure function of its props plus the playhead; it has no clock of its own. */
+export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactElement {
+  const { range = RANGE_49, steps, starts, total, base, loop, countIn, status, current, overlay, pixelsPerBeat: ppb = 46, ref } = props;
+  const layout = useMemo(() => layoutKeys(range), [range]);
+  const fall = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => ({
+    setPlayhead(beats) { if (fall.current) fall.current.style.transform = `translateY(${beats * ppb}px)`; },
+  }), [ppb]);
+
+  const copies = loop ? 2 : 1;
+  const beats: ReactElement[] = [];
+  for (let b = base - countIn; b <= base + total * copies + 4; b++) {
+    beats.push(<div key={b} className={`beat${b % 4 === 0 ? ' bar' : ''}`} style={{ bottom: b * ppb }} />);
+  }
+  const blocks: ReactElement[] = [];
+  for (let k = 0; k < copies; k++) {
+    steps.forEach((s, i) => s.expect.forEach((n) => {
+      if (n.midi < range.lo || n.midi > range.hi) return;
+      const col = layout.column(n.midi);
+      const state = k > 0 ? '' : status[i] ?? (i === current ? 'now' : '');
+      blocks.push(
+        <div
+          key={`${k}-${i}-${n.midi}`}
+          className={`blk h-${n.hand} ${state}`}
+          style={{ left: `${col.left}%`, width: `calc(${col.width}% - 2px)`, bottom: (base + k * total + starts[i]) * ppb, height: s.dur * ppb - 4 }}
+        >
+          {n.finger}
+        </div>,
+      );
+    }));
+  }
+  const octaves: ReactElement[] = [];
+  for (let m = range.lo; m <= range.hi; m += 12) octaves.push(<div key={m} className="oct" style={{ left: `${layout.column(m).left}%` }} />);
+
+  return (
+    <div className="lane" aria-hidden="true">
+      {octaves}
+      <div className="fall" ref={fall}>{beats}{blocks}</div>
+      {overlay ? <div className={`lane-overlay${overlay.length > 2 ? ' small' : ''}`}>{overlay}</div> : null}
+    </div>
+  );
+});

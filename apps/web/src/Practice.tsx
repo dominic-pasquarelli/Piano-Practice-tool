@@ -1,0 +1,190 @@
+import { type ReactElement, useCallback, useEffect, useMemo, useRef } from 'react';
+import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
+import type { Mode } from '@ppt/exercise-engine';
+import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
+import { noteName, spellMidi } from '@ppt/theory';
+import { HandDiagram, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle } from '@ppt/ui';
+import { KeyPicker } from './KeyPicker';
+import { usePersistent, useProgressVersion } from './hooks';
+import { keyboard, pointer, progress } from './services';
+import { useDrill } from './useDrill';
+
+const HAND_BUTTONS: [HandChoice, string][] = [['L', 'L'], ['R', 'R'], ['B', 'Both']];
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: string) => void }): ReactElement {
+  const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
+  const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
+  const [mode, setMode] = usePersistent<Mode>('ppt.mode', 'wait');
+  const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
+  const [loop, setLoop] = usePersistent('ppt.loop', false);
+  const [show, setShow] = usePersistent('ppt.show', { fall: true, names: true, fingers: true });
+  const progressVersion = useProgressVersion();
+
+  const template = drillById(drillId) ?? DRILLS[0];
+  const hand = template.hands.includes(handPref) ? handPref : template.hands[0];
+  const exercise = useMemo(() => expand(template, keyName, hand), [template, keyName, hand]);
+  const waterfall = useRef<WaterfallHandle>(null);
+  const onAttempt = useCallback((accuracy: number) => {
+    progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now() });
+  }, [exercise, mode, bpm]);
+  const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode, bpm, loop }, waterfall, onAttempt);
+
+  const steps = exercise.steps, total = steps.length, fin = run.finished;
+  const step = steps[run.step];
+  const nameOf = useCallback((m: number) => noteName(spellMidi(m, exercise.context)), [exercise]);
+  const keyLabel = useCallback((m: number) => nameOf(m) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), [nameOf]);
+
+  // Computer-keyboard input covers one octave: park it on the C that reaches the most notes of this drill.
+  const keysBase = useMemo(() => {
+    const all = steps.flatMap((s) => s.expect.map((n) => n.midi));
+    let best = 60, covered = -1;
+    for (let c = 36; c <= 72; c += 12) {
+      const n = all.filter((m) => m >= c && m <= c + 12).length;
+      if (n > covered) { best = c; covered = n; }
+    }
+    return best;
+  }, [steps]);
+  useEffect(() => { keyboard.base = keysBase; }, [keysBase]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.repeat || e.metaKey || e.ctrlKey || (e.target as HTMLElement).tagName === 'INPUT') return;
+      if (e.code === 'Space') { e.preventDefault(); if (mode === 'tempo') start(); else reset(); }
+      else if (e.key.toLowerCase() === 'l') setLoop((v) => !v);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, start, reset, setLoop]);
+
+  const prev = fin ? null : run.step > 0 ? steps[run.step - 1] : run.pass > 0 ? steps[total - 1] : null;
+  const motions = useMemo(() => (fin ? [] : motionBetween(prev?.expect ?? null, step.expect, nameOf)), [fin, prev, step, nameOf]);
+  const cue = motions.map((m) => (m.gesture && m.gesture !== 'shift' ? GESTURE_LABEL[m.gesture] : '')).filter(Boolean)[0];
+
+  const marks = new Map<number, KeyMark>();
+  if (!fin) {
+    if (exercise.kind === 'sequence') {
+      for (const s of steps.slice(run.step + 1, run.step + 4)) for (const n of s.expect) {
+        if (!marks.has(n.midi)) marks.set(n.midi, { state: 'upcoming', hand: n.hand, finger: n.finger });
+      }
+    }
+    for (const n of step.expect) marks.set(n.midi, { state: 'target', hand: n.hand, finger: n.finger, held: run.isHeld(n.midi) });
+  }
+
+  const wrong = plural(run.wrong, 'wrong note');
+  const off = run.lastOffsetMs == null ? '' : ' · last: ' + (Math.abs(run.lastOffsetMs) < 40 ? 'on the beat' : `${Math.round(Math.abs(run.lastOffsetMs))} ms ${run.lastOffsetMs < 0 ? 'early' : 'late'}`);
+  const passText = loop || run.pass ? `Pass ${run.pass + 1}${run.lastPassClean == null ? '' : ` (last: ${run.lastPassClean}/${total} clean)`} · ` : '';
+  const passes = run.pass ? ` over ${run.pass + 1} passes` : '';
+  const summary = mode === 'tempo'
+    ? `${run.hits} of ${run.judged} steps in time${passes} · average ${Math.round(run.averageOffsetMs)} ms off the beat · ${wrong}`
+    : `${run.clean} of ${run.judged} steps clean${passes} · ${wrong}`;
+  const usedBy = (h: Hand): Finger[] => (fin ? [] : step.expect.filter((n) => n.hand === h).map((n) => n.finger));
+  const nextDrill = DRILLS[(DRILLS.indexOf(template) + 1) % DRILLS.length];
+  const waiting = mode === 'tempo' && !run.running;
+
+  const library = useMemo(() => STAGES.map((stage) => (
+    <section key={stage.n}>
+      <h3 title={stage.blurb}>{stage.n} · {stage.title}</h3>
+      {DRILLS.filter((d) => d.stage === stage.n).map((d) => {
+        const h = d.hands.includes(handPref) ? handPref : d.hands[0];
+        const mastery = progress.mastery(`${d.id}.${keyName}.${h}`);
+        return (
+          <button key={d.id} className="drill" aria-pressed={d.id === template.id} onClick={() => setDrillId(d.id)}>
+            <span className={`mastery ${mastery}`} title={mastery} />{d.title}
+          </button>
+        );
+      })}
+    </section>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  )), [handPref, keyName, template, progressVersion, setDrillId]);
+
+  return (
+    <div className="layout">
+      <aside className="card library">
+        <div className="eyebrow">Key</div>
+        <KeyPicker value={keyName} onChange={onKey} />
+        <div className="eyebrow">Drills</div>
+        {library}
+        <div className="legend"><span className="mastery new" /> new <span className="mastery learning" /> learning <span className="mastery solid" /> solid <span className="mastery stale" /> stale</div>
+      </aside>
+
+      <main>
+        <div className="top">
+          <section className="card prompt">
+            <div className="eyebrow">Play now</div>
+            <div className="row" aria-live="polite">
+              <span className="name">{fin ? '✓' : step.label}</span>
+              <span className="fn">{fin ? 'All steps played' : step.detail}</span>
+              {cue && !fin ? <span className="cue">{cue}</span> : null}
+            </div>
+            <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={exercise.kind === 'chords' ? 'names' : 'fingers'} />
+          </section>
+          <section className="card">
+            <div className="eyebrow">{exercise.title} · {exercise.subtitle}</div>
+            <div className="strip">
+              {steps.map((s, i) => (
+                <div key={i} className={`chip ${run.status[i] ?? (i === run.step && !fin ? 'now' : '')}`}><small>{s.roman}</small><b>{s.label}</b></div>
+              ))}
+            </div>
+            <div className="hands">
+              {(['L', 'R'] as Hand[]).map((h) => (
+                <HandDiagram key={h} hand={h} used={usedBy(h)} motion={motions.find((m) => m.hand === h)} idle={!steps.some((s) => s.expect.some((n) => n.hand === h))} />
+              ))}
+            </div>
+            <div className="motion">{motions.map((m) => <div key={m.hand}>{motions.length > 1 ? `${m.hand}: ` : ''}{m.caption}</div>)}</div>
+            <div className="legend">Ring = keep holding · Arrow = move that way · Dashed finger = lift</div>
+          </section>
+        </div>
+
+        <section className="card">
+          <div className="kb-tools">
+            {([['fall', 'Waterfall'], ['names', 'Note names'], ['fingers', 'Finger numbers']] as const).map(([k, label]) => (
+              <button key={k} className="toggle" aria-pressed={show[k]} onClick={() => setShow({ ...show, [k]: !show[k] })}>{label}</button>
+            ))}
+            <span className="spacer" />
+            <span className="stats">{passText}Step {Math.min(run.step + 1, total)} of {total} · {wrong}{off}</span>
+          </div>
+          {show.fall ? (
+            <Waterfall ref={waterfall} steps={steps} starts={run.starts} total={run.total} base={run.base} loop={loop} countIn={run.countIn}
+              status={run.status} current={fin ? null : run.step} overlay={overlay} />
+          ) : null}
+          <Keyboard marks={marks} pressed={down} flash={flash} showNames={show.names} showFingers={show.fingers} nameOf={keyLabel}
+            onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
+          <div className="transport">
+            <div className="seg" role="group" aria-label="Mode">
+              <button aria-pressed={mode === 'wait'} onClick={() => setMode('wait')}>Wait</button>
+              <button aria-pressed={mode === 'tempo'} onClick={() => setMode('tempo')}>Tempo</button>
+            </div>
+            <div className="seg" role="group" aria-label="Hand">
+              {HAND_BUTTONS.map(([h, label]) => (
+                <button key={h} aria-pressed={hand === h} disabled={!template.hands.includes(h)} onClick={() => setHand(h)}>{label}</button>
+              ))}
+            </div>
+            {mode === 'tempo' ? (
+              <div className="tempo">
+                <button className="btn" aria-label="Slower" onClick={() => setBpm(Math.max(40, bpm - 10))}>−</button>
+                <output>{bpm} bpm</output>
+                <button className="btn" aria-label="Faster" onClick={() => setBpm(Math.min(160, bpm + 10))}>+</button>
+              </div>
+            ) : null}
+            <button className="toggle" aria-pressed={loop} onClick={() => setLoop(!loop)} title="Repeat this drill until switched off (L)">⟳ Loop</button>
+            <span className="spacer" />
+            <button className={`btn${waiting && !fin ? ' primary' : ''}`} onClick={mode === 'tempo' ? start : reset}>{waiting ? 'Start' : 'Restart'}</button>
+          </div>
+          {fin ? (
+            <div className="summary card">
+              <h2>Drill complete</h2>
+              <p>{summary}</p>
+              <button className="btn" onClick={mode === 'tempo' ? start : reset}>Again</button>
+              <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
+            </div>
+          ) : null}
+          <p className="note">
+            Computer keyboard: <kbd>A</kbd> to <kbd>K</kbd> are the white keys from {keyLabel(keysBase)}, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
+            {' '}<kbd>Space</kbd> restarts (or starts Tempo mode), <kbd>L</kbd> toggles Loop. Clicked keys stay down in Wait mode so chords can be built with a mouse.
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}

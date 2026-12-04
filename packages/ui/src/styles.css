@@ -1,0 +1,100 @@
+/* Design tokens. Light is the default; dark applies via data-theme or the system setting. */
+:root {
+  --bg: #f4f2ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #dcd8cf; --lane: #faf9f6;
+  --rh: #2f6fde; --rh-soft: #dbe7fb; --lh: #d9772b; --lh-soft: #fbe8d7; --skin: #eeeae2;
+  --ok: #2e9e63; --ok-soft: #d9f0e3; --bad: #d64545; --warn: #b7791f;
+  --white-key: #fdfdfb; --key-edge: #b9b5ab; --black-key: #23262e; --key-down: #cfd6e4;
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
+  --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
+  --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
+  --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
+    --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
+    --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
+    --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa;
+  }
+}
+.h-R { --hc: var(--rh); --hs: var(--rh-soft); }
+.h-L { --hc: var(--lh); --hs: var(--lh-soft); }
+
+/* P1 Keyboard */
+.kb { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
+.key { position: relative; cursor: pointer; --hc: var(--rh); --hs: var(--rh-soft); }
+.key.h-L { --hc: var(--lh); --hs: var(--lh-soft); }
+.key.w { flex: 1; background: var(--white-key); border: 1px solid var(--key-edge); border-radius: 0 0 5px 5px; margin-right: -1px; }
+.key.b { position: absolute; top: 0; height: 60%; background: var(--black-key); border-radius: 0 0 4px 4px; z-index: 2; }
+.key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: #7d7d79; pointer-events: none; }
+.key.b .nm { color: #9aa0ad; bottom: 3px; font-size: 9px; }
+.key .fg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20px; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; pointer-events: none; }
+.key.b .fg { bottom: 16px; width: 18px; height: 18px; font-size: 11px; }
+.key.upcoming .fg { border: 2px solid var(--hc); color: var(--hc); background: var(--white-key); opacity: .7; }
+.key.w.target { background: var(--hs); }
+.key.b.target { background: var(--hc); }
+.key.target .fg { background: var(--hc); color: #fff; }
+.key.b.target .fg { background: #fff; color: var(--hc); }
+.key.tone::before { content: ""; position: absolute; left: 50%; bottom: 24px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: var(--hc); opacity: .45; }
+.key.b.tone::before { bottom: 18px; }
+.key.tone.strong::before { opacity: 1; width: 14px; height: 14px; margin-left: -7px; }
+.key.down { background: var(--key-down); }
+.key.held { background: var(--ok) !important; }
+.key.held .fg { background: #fff; color: var(--ok); }
+.key.wrong { background: var(--bad) !important; animation: key-shake .18s; }
+.key.midc::after { content: ""; position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--muted); }
+@keyframes key-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .key.wrong { animation: none; } }
+
+/* P12 Waterfall */
+.lane { position: relative; height: 200px; overflow: hidden; background: var(--lane);
+  border: 1px solid var(--line); border-bottom: 3px solid var(--rh); border-radius: 8px 8px 0 0; }
+.fall { position: absolute; left: 0; right: 0; bottom: 0; height: 0; will-change: transform; }
+.beat { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.beat.bar { height: 2px; }
+.oct { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.blk { position: absolute; margin-left: 1px; border-radius: 6px; background: var(--hc); opacity: .5;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px; color: #fff; font-size: 12px; font-weight: 700; }
+.blk.now { opacity: 1; }
+.blk.hit { background: var(--ok); opacity: .9; }
+.blk.miss { background: var(--bad); opacity: .45; }
+.lane-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 64px; font-weight: 700; color: var(--muted); pointer-events: none; }
+.lane-overlay.small { font-size: 18px; font-weight: 500; }
+
+/* P13 Staff */
+.staff { display: block; width: 100%; max-width: 520px; height: auto; }
+.staff .ln { stroke: var(--muted); stroke-width: 1; }
+.staff .ln.end { stroke-width: 3; }
+.staff .clef { fill: var(--ink); font-size: 74px; font-family: "Noto Music", "Bravura", "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif; }
+.staff g.n { color: var(--ink); }
+.staff g.n.now { color: var(--rh); }
+.staff g.n.hit { color: var(--ok); }
+.staff g.n.miss { color: var(--bad); }
+.staff .head { fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
+.staff .head.open { fill: var(--panel); }
+.staff g.n.now .head.open { fill: var(--rh-soft); }
+.staff .stem, .staff .ledger { stroke: currentColor; stroke-width: 1.5; }
+.staff text.lab { fill: currentColor; font-size: 13px; font-weight: 700; text-anchor: middle; }
+.staff text.lab.sm { font-size: 10px; }
+.staff text.acc { fill: currentColor; font-size: 13px; text-anchor: end; }
+.staff rect.cur { fill: var(--rh-soft); }
+
+/* P2 Hand diagram */
+.hand { text-align: center; --hc: var(--rh); }
+.hand.L { --hc: var(--lh); }
+.hand.idle { opacity: .35; }
+.hand svg { display: block; width: 150px; height: 167px; }
+.hand .f, .hand .palm { fill: var(--skin); stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
+.hand .f.lift { stroke-dasharray: 4 3; fill: none; }
+.hand text { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: var(--muted); }
+.hand .f.use { fill: var(--hc); stroke: var(--hc); }
+.hand text.use { fill: #fff; }
+.hand .mk { fill: var(--hc); }
+.hand .mk-ring { fill: var(--panel); stroke: var(--hc); stroke-width: 2.5; }
+.hand .path { fill: none; stroke: var(--hc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
+.hand .cap { font-size: 12px; color: var(--muted); margin-top: -8px; }

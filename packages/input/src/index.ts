@@ -1,0 +1,143 @@
+/** Turns devices into one normalised stream of note events. Knows nothing about exercises. */
+
+export interface NoteEvent {
+  kind: 'on' | 'off';
+  midi: number;
+  /** 0-1 */
+  velocity: number;
+  /** ms, performance.now() timebase */
+  time: number;
+  /** 'webmidi:<device name>' | 'keyboard' | 'pointer' */
+  source: string;
+  /** True for inputs that cannot hold several keys at once (mouse/touch): consumers may latch correct notes. */
+  latch?: boolean;
+}
+
+export type NoteListener = (e: NoteEvent) => void;
+
+export interface NoteSource {
+  readonly id: string;
+  subscribe(listener: NoteListener): () => void;
+}
+
+class Emitter implements NoteSource {
+  private listeners = new Set<NoteListener>();
+  constructor(readonly id: string) {}
+  subscribe(listener: NoteListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  protected emit(e: NoteEvent): void { this.listeners.forEach((l) => l(e)); }
+}
+
+const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** On-screen keys: the UI calls press/release. */
+export class PointerSource extends Emitter {
+  constructor() { super('pointer'); }
+  press(midi: number): void { this.emit({ kind: 'on', midi, velocity: 0.7, time: now(), source: this.id, latch: true }); }
+  release(midi: number): void { this.emit({ kind: 'off', midi, velocity: 0, time: now(), source: this.id, latch: true }); }
+}
+
+/** Computer keyboard: A S D F G H J K = white keys from `base`, W E T Y U = black keys. */
+export class KeyboardSource extends Emitter {
+  static readonly OFFSETS: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+  /** MIDI note of the A key. */
+  base = 60;
+  private held = new Map<string, number>();
+  constructor() { super('keyboard'); }
+
+  /** Start listening on `target` (usually window). Returns a function that stops. */
+  attach(target: Pick<Window, 'addEventListener' | 'removeEventListener'>): () => void {
+    const down = (ev: KeyboardEvent): void => {
+      if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev)) return;
+      const off = KeyboardSource.OFFSETS[ev.key.toLowerCase()];
+      if (off === undefined || this.held.has(ev.code)) return;
+      const midi = this.base + off;
+      this.held.set(ev.code, midi);
+      this.emit({ kind: 'on', midi, velocity: 0.7, time: ev.timeStamp || now(), source: this.id });
+    };
+    const up = (ev: KeyboardEvent): void => {
+      const midi = this.held.get(ev.code);
+      if (midi === undefined) return;
+      this.held.delete(ev.code);
+      this.emit({ kind: 'off', midi, velocity: 0, time: ev.timeStamp || now(), source: this.id });
+    };
+    target.addEventListener('keydown', down as EventListener);
+    target.addEventListener('keyup', up as EventListener);
+    return () => {
+      target.removeEventListener('keydown', down as EventListener);
+      target.removeEventListener('keyup', up as EventListener);
+    };
+  }
+}
+
+function isTyping(ev: KeyboardEvent): boolean {
+  const t = ev.target as { tagName?: string; isContentEditable?: boolean } | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable);
+}
+
+export interface MidiStatus {
+  supported: boolean;
+  /** 'idle' before connect() is called; 'denied' if the user or browser refused. */
+  state: 'idle' | 'ready' | 'denied';
+  devices: string[];
+}
+
+/** Decode a raw MIDI message into a note event, or null for anything that is not note on/off. */
+export function decodeMidi(data: ArrayLike<number>, time: number, source: string): NoteEvent | null {
+  const cmd = data[0] & 0xf0;
+  if (cmd === 0x90 && data[2] > 0) return { kind: 'on', midi: data[1], velocity: data[2] / 127, time, source };
+  if (cmd === 0x80 || cmd === 0x90) return { kind: 'off', midi: data[1], velocity: 0, time, source };
+  return null;
+}
+
+/** Web MIDI: every connected input device, hot-plug aware. */
+export class WebMidiSource extends Emitter {
+  status: MidiStatus = { supported: typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator, state: 'idle', devices: [] };
+  private statusListeners = new Set<(s: MidiStatus) => void>();
+  constructor() { super('webmidi'); }
+
+  onStatus(listener: (s: MidiStatus) => void): () => void {
+    this.statusListeners.add(listener);
+    listener(this.status);
+    return () => this.statusListeners.delete(listener);
+  }
+  private setStatus(patch: Partial<MidiStatus>): void {
+    this.status = { ...this.status, ...patch };
+    this.statusListeners.forEach((l) => l(this.status));
+  }
+
+  async connect(): Promise<void> {
+    if (!this.status.supported) return;
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const refresh = (): void => {
+        const inputs = [...access.inputs.values()];
+        for (const input of inputs) {
+          const source = `webmidi:${input.name ?? 'device'}`;
+          input.onmidimessage = (msg) => {
+            const e = msg.data && decodeMidi(msg.data, msg.timeStamp || now(), source);
+            if (e) this.emit(e);
+          };
+        }
+        this.setStatus({ state: 'ready', devices: inputs.filter((i) => i.state !== 'disconnected').map((i) => i.name ?? 'MIDI device') });
+      };
+      access.onstatechange = refresh;
+      refresh();
+    } catch {
+      this.setStatus({ state: 'denied', devices: [] });
+    }
+  }
+}
+
+/** Merge several sources into one. */
+export function mergeSources(...sources: NoteSource[]): NoteSource {
+  return {
+    id: sources.map((s) => s.id).join('+'),
+    subscribe(listener) {
+      const offs = sources.map((s) => s.subscribe(listener));
+      return () => offs.forEach((off) => off());
+    },
+  };
+}

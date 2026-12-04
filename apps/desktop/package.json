@@ -1,0 +1,13 @@
+{
+  "name": "@ppt/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "pnpm --filter @ppt/web build && electron .",
+    "dev": "electron . --dev"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
