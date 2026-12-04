@@ -1,0 +1,60 @@
+import type { FingeredNote } from '@ppt/fingering';
+import type { Spelled, SpelledPitch } from '@ppt/theory';
+
+export interface ExpectedNote extends FingeredNote {
+  /** How the note is written, for labels and the staff. */
+  spelling: SpelledPitch;
+}
+
+export interface Step {
+  /** One note = sequence step, several = chord step. All must be down to complete the step. */
+  expect: ExpectedNote[];
+  /** Length in beats; also the block height in the waterfall. */
+  dur: number;
+  /** Big prompt text: a note name or chord symbol. */
+  label: string;
+  /** Secondary line, e.g. "V · first inversion". */
+  detail?: string;
+  /** Roman numeral or scale degree for the progression strip. */
+  roman?: string;
+}
+
+export interface Exercise {
+  id: string;
+  /** Key into progress tracking, e.g. "scale.major.G.R". */
+  skill: string;
+  title: string;
+  subtitle: string;
+  kind: 'sequence' | 'chords';
+  /** Scale of the key the drill is in, for spelling and highlighting. */
+  context: Spelled[];
+  steps: Step[];
+}
+
+export type Mode = 'wait' | 'tempo';
+export type StepStatus = 'hit' | 'miss';
+
+export interface StepResult {
+  stepIndex: number;
+  /** 0-based repetition count when looping. */
+  pass: number;
+  status: StepStatus;
+  /** True when the step was hit with no wrong notes first. */
+  clean: boolean;
+  /** Tempo mode: signed offset from the beat in ms (negative = early). */
+  timingMs?: number;
+  /** 'unknown' unless a FingerObserver is attached. */
+  fingerCheck: 'ok' | 'wrong' | 'unknown';
+}
+
+/** Optional seam for webcam verification; nothing implements it yet. */
+export interface FingerObserver {
+  fingerOn(midi: number, atMs: number): { hand: 'L' | 'R'; finger: 1 | 2 | 3 | 4 | 5; confidence: number } | null;
+}
+
+export type RunEvent =
+  | { type: 'step'; result: StepResult; notes: number[] }
+  | { type: 'wrong'; midi: number }
+  | { type: 'beat'; beat: number; accent: boolean }
+  | { type: 'pass'; pass: number; clean: number }
+  | { type: 'finish' };

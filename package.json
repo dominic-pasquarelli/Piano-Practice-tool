@@ -1,0 +1,17 @@
+{
+  "name": "piano-practice-tool",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @ppt/web dev",
+    "build": "pnpm --filter @ppt/web build",
+    "preview": "pnpm --filter @ppt/web preview",
+    "desktop": "pnpm --filter @ppt/desktop start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

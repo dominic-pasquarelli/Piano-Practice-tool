@@ -1,0 +1,33 @@
+import type { Finger, Hand } from './types';
+
+/**
+ * Standard one-octave major scale fingerings, ascending, tonic to tonic (8 notes),
+ * indexed by the tonic's pitch class. Seed data: to be reviewed by a teacher.
+ */
+const MAJOR: Record<number, Record<Hand, string>> = {
+  0: { R: '12312345', L: '54321321' },  // C
+  7: { R: '12312345', L: '54321321' },  // G
+  2: { R: '12312345', L: '54321321' },  // D
+  9: { R: '12312345', L: '54321321' },  // A
+  4: { R: '12312345', L: '54321321' },  // E
+  11: { R: '12312345', L: '43214321' }, // B
+  6: { R: '23412312', L: '43213214' },  // F♯ / G♭
+  1: { R: '23123412', L: '32143213' },  // D♭
+  8: { R: '34123123', L: '32143213' },  // A♭
+  3: { R: '31234123', L: '32143213' },  // E♭
+  10: { R: '41231234', L: '32143213' }, // B♭
+  5: { R: '12341234', L: '54321321' },  // F
+};
+
+const digits = (s: string): Finger[] => [...s].map((d) => Number(d) as Finger);
+
+/** Ascending fingering for a one-octave major scale (8 notes), or null if no table entry exists. */
+export function majorScaleFingering(tonicPc: number, hand: Hand): Finger[] | null {
+  const row = MAJOR[((tonicPc % 12) + 12) % 12];
+  return row ? digits(row[hand]) : null;
+}
+
+/** Five-finger pattern: one finger per note, ascending. */
+export function fiveFingerFingering(hand: Hand): Finger[] {
+  return hand === 'R' ? [1, 2, 3, 4, 5] : [5, 4, 3, 2, 1];
+}

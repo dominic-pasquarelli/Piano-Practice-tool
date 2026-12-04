@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { DrillRun, type Exercise, type RunEvent } from './index';
+
+const note = (midi: number) => ({ midi, hand: 'R' as const, finger: 1 as const, spelling: { letter: 0, accidental: 0, octave: 4 } });
+const ex: Exercise = {
+  id: 't', skill: 't', title: 't', subtitle: '', kind: 'chords', context: [],
+  steps: [
+    { expect: [note(60), note(64)], dur: 2, label: 'a' },
+    { expect: [note(62)], dur: 1, label: 'b' },
+    { expect: [note(64)], dur: 1, label: 'c' },
+  ],
+};
+const types = (e: RunEvent[]) => e.map((x) => x.type);
+
+describe('wait mode', () => {
+  it('advances only when every expected note is down', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false });
+    expect(r.noteOn(60, 0)).toEqual([]);
+    expect(r.step).toBe(0);
+    expect(types(r.noteOn(64, 0))).toEqual(['step']);
+    expect(r.step).toBe(1);
+    expect(r.restPlayhead).toBe(2);
+  });
+  it('counts wrong notes and marks the step as not clean', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false });
+    expect(types(r.noteOn(61, 0))).toEqual(['wrong']);
+    r.noteOn(60, 0); r.noteOn(64, 0);
+    expect([r.wrong, r.clean, r.results[0].clean]).toEqual([1, 0, false]);
+  });
+  it('needs notes held together unless latched', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false });
+    r.noteOn(60, 0); r.noteOff(60); r.noteOn(64, 0);
+    expect(r.step).toBe(0);
+    r.noteOff(64);
+    r.noteOn(60, 0, true); r.noteOn(64, 0, true);
+    expect(r.step).toBe(1);
+  });
+  it('finishes after the last step', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false });
+    r.noteOn(60, 0); r.noteOn(64, 0); r.noteOn(62, 0);
+    expect(types(r.noteOn(64, 0))).toEqual(['step', 'finish']);
+    expect([r.finished, r.clean, r.judged]).toEqual([true, 3, 3]);
+    expect(r.noteOn(61, 0)).toEqual([]);
+  });
+  it('loops instead of finishing', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: true });
+    r.noteOn(60, 0); r.noteOn(64, 0); r.noteOn(62, 0); r.noteOff(64);
+    expect(types(r.noteOn(64, 0))).toEqual(['step', 'pass']);
+    expect([r.finished, r.pass, r.step, r.base, r.lastPassClean]).toEqual([false, 1, 0, 4, 3]);
+    r.loop = false;
+    r.noteOn(60, 0); r.noteOn(62, 0); r.noteOff(64);
+    expect(types(r.noteOn(64, 0))).toEqual(['step', 'finish']);
+    expect(r.judged).toBe(6);
+  });
+});
+
+describe('tempo mode', () => {
+  const opts = { mode: 'tempo' as const, bpm: 60, loop: false, countIn: 2 };   // 1 beat = 1000 ms; step 0 due at 2000 ms
+  it('ignores input before start and during the count-in', () => {
+    const r = new DrillRun(ex, opts);
+    expect(r.noteOn(61, 0)).toEqual([]);
+    r.start(0);
+    expect(types(r.tick(0))).toEqual(['beat']);
+    expect(r.noteOn(61, 500)).toEqual([]);
+    expect(r.wrong).toBe(0);
+  });
+  it('reports timing offsets for hits', () => {
+    const r = new DrillRun(ex, opts);
+    r.start(0); r.noteOn(60, 2050);
+    const e = r.noteOn(64, 2080);
+    expect(e[0]).toMatchObject({ type: 'step', result: { status: 'hit' } });
+    expect(Math.round(r.lastOffsetMs!)).toBe(80);
+  });
+  it('accepts notes held slightly early once the window opens', () => {
+    const r = new DrillRun(ex, opts);
+    r.start(0); r.noteOn(60, 1300); r.noteOn(64, 1300);
+    expect(r.step).toBe(0);
+    expect(types(r.tick(1600))).toContain('step');
+    expect(Math.round(r.lastOffsetMs!)).toBe(-400);
+  });
+  it('marks a step missed after the late window and moves on', () => {
+    const r = new DrillRun(ex, opts);
+    r.start(0);
+    const e = r.tick(2700);
+    expect(e.find((x) => x.type === 'step')).toMatchObject({ result: { status: 'miss' } });
+    expect([r.step, r.hits]).toEqual([1, 0]);
+  });
+  it('loops on the beat with no new count-in', () => {
+    const r = new DrillRun(ex, { ...opts, loop: true });
+    r.start(0); r.noteOn(60, 2000); r.noteOn(64, 2000); r.noteOn(62, 4000); r.noteOff(64); r.noteOn(64, 5000);
+    expect([r.pass, r.base, r.due]).toEqual([1, 4, 4]);          // next pass's first step is due at beat 4 = 6000 ms
+    r.noteOff(60); r.noteOn(60, 6010);
+    expect(r.step).toBe(1);
+  });
+});
