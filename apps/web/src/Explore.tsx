@@ -7,7 +7,7 @@ import { KeyPicker } from './KeyPicker';
 import { useNotes } from './hooks';
 import { keyboard, pointer } from './services';
 
-const SCALES: ScaleType[] = ['major', 'majorPentatonic', 'minor', 'minorPentatonic', 'blues'];
+const SCALES: ScaleType[] = ['major', 'majorPentatonic', 'minor', 'harmonicMinor', 'minorPentatonic', 'blues'];
 
 /** Free play: the app names what is being played and shows which notes fit the chosen key. */
 export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string) => void }): ReactElement {
@@ -16,7 +16,7 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
   const down = useNotes();
   useEffect(() => { keyboard.base = 60; }, []);
 
-  const minorish = scale === 'minor' || scale === 'minorPentatonic' || scale === 'blues';
+  const minorish = scale === 'minor' || scale === 'harmonicMinor' || scale === 'minorPentatonic' || scale === 'blues';
   const context = useMemo(() => scaleNotes(keyName, minorish ? 'minor' : 'major'), [keyName, minorish]);
   const tones = useMemo(() => scaleNotes(keyName, scale).map(pcOf), [keyName, scale]);
   const chords = useMemo(() => diatonicChords(keyName, minorish ? 'minor' : 'major'), [keyName, minorish]);

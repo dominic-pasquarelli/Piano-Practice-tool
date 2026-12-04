@@ -6,16 +6,23 @@ const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 export interface DiatonicChord extends Chord {
   /** 0-based scale degree of the root. */
   degree: number;
-  /** Roman numeral with case and ° showing quality, e.g. "ii", "V", "vii°". */
+  /** Roman numeral with case and symbols showing quality, e.g. "ii", "V", "vii°", "Imaj7", "viiø7". */
   numeral: string;
 }
 
 export function numeralFor(degree: number, quality: ChordQuality): string {
   const n = NUMERALS[degree];
-  if (quality === 'minor' || quality === 'min7') return n.toLowerCase();
-  if (quality === 'diminished' || quality === 'm7b5' || quality === 'dim7') return n.toLowerCase() + '°';
-  if (quality === 'augmented') return n + '+';
-  return n;
+  switch (quality) {
+    case 'minor': return n.toLowerCase();
+    case 'diminished': return n.toLowerCase() + '°';
+    case 'augmented': return n + '+';
+    case 'maj7': return n + 'maj7';
+    case 'dom7': return n + '7';
+    case 'min7': return n.toLowerCase() + '7';
+    case 'm7b5': return n.toLowerCase() + 'ø7';
+    case 'dim7': return n.toLowerCase() + '°7';
+    default: return n;
+  }
 }
 
 /** The seven triads (or seventh chords) built on each degree of a key. */
@@ -29,9 +36,12 @@ export function diatonicChords(tonic: string, mode: Extract<ScaleType, 'major' |
   });
 }
 
-/** Look up a diatonic chord by Roman numeral ("I", "vi", "vii°"); case and ° are ignored. */
+/**
+ * Look up a diatonic chord by Roman numeral: "I", "vi", "vii°" for triads, any numeral with a 7
+ * ("ii7", "V7", "Imaj7", "viiø7") for the diatonic seventh chord. Case and quality marks are ignored.
+ */
 export function chordFromNumeral(tonic: string, numeral: string, mode: Extract<ScaleType, 'major' | 'minor'> = 'major'): DiatonicChord {
-  const degree = NUMERALS.indexOf(numeral.replace(/[°+7]/g, '').toUpperCase());
+  const degree = NUMERALS.indexOf(numeral.replace(/maj|[°ø+]|7/g, '').toUpperCase());
   if (degree < 0) throw new Error(`Bad Roman numeral: ${numeral}`);
-  return diatonicChords(tonic, mode)[degree];
+  return diatonicChords(tonic, mode, numeral.includes('7'))[degree];
 }

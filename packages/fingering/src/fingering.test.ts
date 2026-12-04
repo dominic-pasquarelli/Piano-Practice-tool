@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FingeredNote, chordFingering, majorScaleFingering, motionBetween } from './index';
+import { type FingeredNote, chordFingering, majorScaleFingering, motionBetween, scaleFingering } from './index';
 
 const R = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'R', finger: finger as FingeredNote['finger'] });
 const L = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'L', finger: finger as FingeredNote['finger'] });
@@ -13,6 +13,20 @@ describe('tables', () => {
     for (let pc = 0; pc < 12; pc++) for (const h of ['L', 'R'] as const) {
       majorScaleFingering(pc, h)!.forEach((f, i) => { if (f === 1) expect(black).not.toContain((pc + steps[i]) % 12); });
     }
+  });
+  it('has a harmonic minor fingering for all 12 tonics that never puts the thumb on a black key', () => {
+    const black = [1, 3, 6, 8, 10], steps = [0, 2, 3, 5, 7, 8, 11, 12];
+    for (let pc = 0; pc < 12; pc++) for (const h of ['L', 'R'] as const) {
+      const f = scaleFingering('harmonicMinor', pc, h)!;
+      expect(f).toHaveLength(8);
+      f.forEach((x, i) => { if (x === 1) expect(black, `pc ${pc} ${h} note ${i}`).not.toContain((pc + steps[i]) % 12); });
+    }
+  });
+  it('fingers four-note chords so a second at the edge takes neighbouring fingers', () => {
+    expect(chordFingering('R', 0, 4, [60, 64, 67, 71])).toEqual([1, 2, 3, 5]);   // Cmaj7
+    expect(chordFingering('R', 1, 4, [64, 67, 71, 72])).toEqual([1, 2, 4, 5]);   // Cmaj7/E
+    expect(chordFingering('L', 3, 4, [47, 48, 52, 55])).toEqual([5, 4, 2, 1]);   // Cmaj7/B
+    expect(chordFingering('L', 2, 4, [50, 53, 55, 59])).toEqual([5, 3, 2, 1]);   // G7/D
   });
   it('gives standard triad fingerings', () => {
     expect(chordFingering('R', 1)).toEqual([1, 2, 5]);

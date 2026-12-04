@@ -1,7 +1,7 @@
 import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
-import { type Finger, type Hand, chordFingering, fiveFingerFingering, majorScaleFingering } from '@ppt/fingering';
+import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering } from '@ppt/fingering';
 import {
-  type DiatonicChord, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
+  type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 
@@ -12,10 +12,12 @@ export const HAND_LABEL: Record<HandChoice, string> = { L: 'Left hand', R: 'Righ
 /** A compact, key-agnostic description of a drill. `expand` turns it into concrete steps. */
 export type Recipe =
   | { kind: 'fiveFinger'; quality: 'major' | 'minor'; direction: 'up' | 'upDown' }
-  | { kind: 'scale'; direction: 'up' | 'upDown' }
+  | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor' }
   | { kind: 'triadInversions'; numeral: string }
-  | { kind: 'diatonic' }
-  | { kind: 'progression'; numerals: string[]; bass?: boolean };
+  | { kind: 'diatonic'; sevenths?: boolean }
+  | { kind: 'progression'; numerals: string[]; bass?: boolean }
+  /** Left hand alone: the root of each chord, root and fifth together, or broken (root, fifth, octave, fifth). */
+  | { kind: 'bassLine'; numerals: string[]; pattern: 'root' | 'rootFifth' | 'broken' };
 
 export interface DrillTemplate {
   id: string;
@@ -42,8 +44,20 @@ function upDown<T>(items: T[], direction: 'up' | 'upDown'): T[] {
   return direction === 'up' ? items : [...items, ...items.slice(0, -1).reverse()];
 }
 
+/** Minor drills on these keys use the enharmonic tonic that is easier to read (C♯ minor, not D♭ minor). */
+const MINOR_TONIC: Record<string, string> = { Db: 'C#', Ab: 'G#' };
+
+/** The scale a drill is in, and its tonic: the key itself, or its parallel minor. */
+function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string } {
+  const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality : recipe.kind === 'scale' ? recipe.quality ?? 'major' : 'major';
+  return { scale, tonic: scale === 'major' ? key : MINOR_TONIC[key] ?? key };
+}
+
+/** Where left-hand bass notes sit: root between F2 and E3. */
+const BASS_FLOOR = 41;
+
 /** A melodic line played by one or both hands in parallel octaves. */
-function lineSteps(key: string, mode: 'major' | 'minor', count: number, fingers: (h: Hand) => Finger[], hand: HandChoice, direction: 'up' | 'upDown', ctx: Spelled[]): Step[] {
+function lineSteps(key: string, mode: ScaleType, count: number, fingers: (h: Hand) => Finger[], hand: HandChoice, direction: 'up' | 'upDown', ctx: Spelled[]): Step[] {
   const hs = handsOf(hand);
   const lines = hs.map((h) => ({ h, midis: scaleMidi(key, mode, OCTAVE[h], count), f: fingers(h) }));
   const idx = upDown(Array.from({ length: count }, (_, i) => i), direction);
@@ -54,7 +68,7 @@ function lineSteps(key: string, mode: 'major' | 'minor', count: number, fingers:
 }
 
 function chordStep(chord: DiatonicChord, voicing: { midis: number[]; inversion: number }, hand: Hand, ctx: Spelled[], dur = 2): Step {
-  const fingers = chordFingering(hand, voicing.inversion, voicing.midis.length);
+  const fingers = chordFingering(hand, voicing.inversion, voicing.midis.length, voicing.midis);
   return {
     expect: voicing.midis.map((m, i) => note(m, hand, fingers[i], ctx)),
     dur,
@@ -64,14 +78,33 @@ function chordStep(chord: DiatonicChord, voicing: { midis: number[]; inversion: 
   };
 }
 
+const BASS_PATTERN = {
+  root: { title: 'Bass roots', what: 'the root of each chord' },
+  rootFifth: { title: 'Root and fifth', what: 'root and fifth together' },
+  broken: { title: 'Broken chords', what: 'root, fifth, octave, fifth' },
+} as const;
+
 function describe(recipe: Recipe, key: string): { title: string; what: string; kind: Exercise['kind'] } {
-  const k = noteName(scaleNotes(key)[0]);
+  const { tonic } = scaleOf(recipe, key);
+  const k = noteName(scaleNotes(tonic)[0]);
+  const prog = (numerals: string[]): string => `${numerals.join(' – ')} in ${k} major`;
   switch (recipe.kind) {
     case 'fiveFinger': return { title: `${k} ${recipe.quality} five-finger pattern`, what: recipe.direction === 'up' ? 'up' : 'up and down', kind: 'sequence' };
-    case 'scale': return { title: `${k} major scale`, what: recipe.direction === 'up' ? 'one octave up' : 'one octave up and down', kind: 'sequence' };
+    case 'scale': return {
+      title: `${k} ${recipe.quality === 'harmonicMinor' ? 'harmonic minor' : 'major'} scale`,
+      what: recipe.direction === 'up' ? 'one octave up' : 'one octave up and down',
+      kind: 'sequence',
+    };
     case 'triadInversions': return { title: `${chordSymbol(chordFromNumeral(key, recipe.numeral))} triad inversions`, what: 'root position, first, second, root', kind: 'chords' };
-    case 'diatonic': return { title: `Chords of ${k} major`, what: 'I to vii° in root position', kind: 'chords' };
-    case 'progression': return { title: `${recipe.numerals.join(' – ')} in ${k} major`, what: recipe.bass ? 'bass note + closest voicings' : 'closest voicings', kind: 'chords' };
+    case 'diatonic': return recipe.sevenths
+      ? { title: `Seventh chords of ${k} major`, what: 'Imaj7 to viiø7 in root position, then Imaj7', kind: 'chords' }
+      : { title: `Chords of ${k} major`, what: 'I to vii° in root position', kind: 'chords' };
+    case 'progression': return { title: prog(recipe.numerals), what: recipe.bass ? 'bass note + closest voicings' : 'closest voicings', kind: 'chords' };
+    case 'bassLine': return {
+      title: `${BASS_PATTERN[recipe.pattern].title}: ${prog(recipe.numerals)}`,
+      what: BASS_PATTERN[recipe.pattern].what,
+      kind: recipe.pattern === 'broken' ? 'sequence' : 'chords',
+    };
   }
 }
 
@@ -84,18 +117,20 @@ export function describeSkill(template: DrillTemplate, key: string, hand: HandCh
 /** Turn a template into a concrete exercise in a key, for a hand choice. */
 export function expand(template: DrillTemplate, key: string, hand: HandChoice): Exercise {
   const { recipe } = template;
-  const mode = recipe.kind === 'fiveFinger' ? recipe.quality : 'major';
-  const ctx = scaleNotes(key, mode);
+  const { scale, tonic } = scaleOf(recipe, key);
+  const ctx = scaleNotes(tonic, scale);
   const d = describe(recipe, key);
   let steps: Step[];
 
   switch (recipe.kind) {
     case 'fiveFinger':
-      steps = lineSteps(key, mode, 5, fiveFingerFingering, hand, recipe.direction, ctx);
+      steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand, recipe.direction, ctx);
       break;
-    case 'scale':
-      steps = lineSteps(key, 'major', 8, (h) => majorScaleFingering(pcOfName(key), h)!, hand, recipe.direction, ctx);
+    case 'scale': {
+      const kind = recipe.quality ?? 'major';
+      steps = lineSteps(tonic, scale, 8, (h) => scaleFingering(kind, pcOfName(tonic), h)!, hand, recipe.direction, ctx);
       break;
+    }
     case 'triadInversions': {
       const chord = chordFromNumeral(key, recipe.numeral);
       const pcs = chord.tones.map(pcOf);
@@ -110,12 +145,14 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       break;
     }
     case 'diatonic': {
-      const chords = diatonicChords(key);
+      // Triads end on I an octave up; sevenths return to the first I, since an octave up would leave the 49-key range.
+      const chords = diatonicChords(key, 'major', !!recipe.sevenths);
+      const lift = recipe.sevenths ? 0 : 12;
       steps = [...chords, chords[0]].map((chord, n) => {
         const perHand = handsOf(hand).map((h) => {
           const floor = CENTRE[h] - 12;
-          const tonic = floor + mod(pcOf(chords[0].root) - floor, 12);
-          return chordStep(chord, closeVoicing(chord.tones.map(pcOf), 0, tonic + mod(pcOf(chord.root) - tonic, 12) + (n === 7 ? 12 : 0)), h, ctx);
+          const tonicMidi = floor + mod(pcOf(chords[0].root) - floor, 12);
+          return chordStep(chord, closeVoicing(chord.tones.map(pcOf), 0, tonicMidi + mod(pcOf(chord.root) - tonicMidi, 12) + (n === 7 ? lift : 0)), h, ctx);
         });
         return { ...perHand[0], expect: perHand.flatMap((s) => s.expect) };
       });
@@ -138,6 +175,21 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
           expect.unshift(note(bass, 'L', 5, ctx));
         }
         return { ...perHand[0], expect };
+      });
+      break;
+    }
+    case 'bassLine': {
+      const L = (m: number, f: Finger): ExpectedNote => note(m, 'L', f, ctx);
+      steps = recipe.numerals.flatMap((numeral): Step[] => {
+        const chord = chordFromNumeral(key, numeral);
+        const root = BASS_FLOOR + mod(pcOf(chord.root) - BASS_FLOOR, 12);
+        const fifth = root + mod(pcOf(chord.tones[2]) - pcOf(chord.root), 12);
+        const symbol = chordSymbol(chord);
+        if (recipe.pattern === 'root') return [{ expect: [L(root, 5)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root` }];
+        if (recipe.pattern === 'rootFifth') return [{ expect: [L(root, 5), L(fifth, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and fifth` }];
+        return ([[root, 5, 'root'], [fifth, 2, 'fifth'], [root + 12, 1, 'octave'], [fifth, 2, 'fifth']] as const).map(([m, f, what], i) => ({
+          expect: [L(m, f)], dur: 1, label: noteName(spellMidi(m, ctx)), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${what}`,
+        }));
       });
       break;
     }

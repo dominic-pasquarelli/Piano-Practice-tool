@@ -1,0 +1,35 @@
+import { expect, test } from './fixtures';
+
+// Stage 6 and 8 drills: left hand alone, four-note chords, harmonic minor. Played with on-screen keys in Wait mode.
+
+test.describe('Curriculum drills', () => {
+  test.beforeEach(async ({ app }) => { await app.screen('Practice'); });
+
+  test('left-hand roots switch to the left hand and play F2 to C3', async ({ app, page }) => {
+    await app.drill('Left-hand roots: I – IV – V – I').click();
+    await expect(page.locator('.hand.idle')).toHaveCount(1);       // right hand rests
+    await expect(app.key(48)).toHaveClass(/target/);
+    await expect(app.key(48).locator('.fg')).toHaveText('5');
+    await app.click(48, 41, 43, 48);                                // C F G C
+    await expect(app.summary).toContainText('4 of 4 steps clean');
+  });
+
+  test('ii7 – V7 – Imaj7 asks for four-note chords', async ({ app }) => {
+    await app.drill('ii7 – V7 – Imaj7').click();
+    const steps: [string, number[]][] = [['Dm7/C', [60, 62, 65, 69]], ['G7/B', [59, 62, 65, 67]], ['Cmaj7/B', [59, 60, 64, 67]]];
+    for (const [name, chord] of steps) {
+      await expect(app.prompt).toHaveText(name);
+      await app.click(...chord);
+    }
+    await expect(app.summary).toContainText('3 of 3 steps clean');
+  });
+
+  test('harmonic minor in D♭ is spelled as C♯ minor with B♯', async ({ app, page }) => {
+    await app.drill('Harmonic minor scale, up').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
+    await expect(app.prompt).toHaveText('C♯');
+    await expect(page.locator('.strip .chip').nth(6)).toContainText('B♯');
+    await app.click(61, 63, 64, 66, 68, 69, 72, 73);
+    await expect(app.summary).toContainText('8 of 8 steps clean');
+  });
+});

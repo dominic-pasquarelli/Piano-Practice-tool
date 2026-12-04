@@ -1,11 +1,12 @@
 import { type Spelled, midiOf, parseNote, pcOf, transpose } from './pitch';
 
-export type ScaleType = 'major' | 'minor' | 'majorPentatonic' | 'minorPentatonic' | 'blues';
+export type ScaleType = 'major' | 'minor' | 'harmonicMinor' | 'majorPentatonic' | 'minorPentatonic' | 'blues';
 
 /** [letter steps, semitones] above the tonic for each scale degree. */
 const FORMULAS: Record<ScaleType, [number, number][]> = {
   major: [[0, 0], [1, 2], [2, 4], [3, 5], [4, 7], [5, 9], [6, 11]],
   minor: [[0, 0], [1, 2], [2, 3], [3, 5], [4, 7], [5, 8], [6, 10]],
+  harmonicMinor: [[0, 0], [1, 2], [2, 3], [3, 5], [4, 7], [5, 8], [6, 11]],
   majorPentatonic: [[0, 0], [1, 2], [2, 4], [4, 7], [5, 9]],
   minorPentatonic: [[0, 0], [2, 3], [3, 5], [4, 7], [6, 10]],
   blues: [[0, 0], [2, 3], [3, 5], [4, 6], [4, 7], [6, 10]],
@@ -14,6 +15,7 @@ const FORMULAS: Record<ScaleType, [number, number][]> = {
 export const SCALE_LABEL: Record<ScaleType, string> = {
   major: 'major',
   minor: 'natural minor',
+  harmonicMinor: 'harmonic minor',
   majorPentatonic: 'major pentatonic',
   minorPentatonic: 'minor pentatonic',
   blues: 'blues',

@@ -19,12 +19,39 @@ const MAJOR: Record<number, Record<Hand, string>> = {
   5: { R: '12341234', L: '54321321' },  // F
 };
 
+/**
+ * Standard one-octave harmonic minor fingerings, ascending, tonic to tonic, by the tonic's pitch class.
+ * Seed data: to be reviewed by a teacher.
+ */
+const HARMONIC_MINOR: Record<number, Record<Hand, string>> = {
+  9: { R: '12312345', L: '54321321' },  // A
+  4: { R: '12312345', L: '54321321' },  // E
+  11: { R: '12312345', L: '43214321' }, // B
+  6: { R: '34123123', L: '43213214' },  // F♯
+  1: { R: '34123123', L: '32143213' },  // C♯
+  8: { R: '34123123', L: '32132143' },  // G♯
+  3: { R: '31234123', L: '21432132' },  // E♭ / D♯
+  10: { R: '21231234', L: '21321432' }, // B♭
+  5: { R: '12341234', L: '54321321' },  // F
+  0: { R: '12312345', L: '54321321' },  // C
+  7: { R: '12312345', L: '54321321' },  // G
+  2: { R: '12312345', L: '54321321' },  // D
+};
+
+export type ScaleFingeringKind = 'major' | 'harmonicMinor';
+const TABLES: Record<ScaleFingeringKind, Record<number, Record<Hand, string>>> = { major: MAJOR, harmonicMinor: HARMONIC_MINOR };
+
 const digits = (s: string): Finger[] => [...s].map((d) => Number(d) as Finger);
+
+/** Ascending fingering for a one-octave scale (8 notes), or null if there is no table entry. */
+export function scaleFingering(kind: ScaleFingeringKind, tonicPc: number, hand: Hand): Finger[] | null {
+  const row = TABLES[kind][((tonicPc % 12) + 12) % 12];
+  return row ? digits(row[hand]) : null;
+}
 
 /** Ascending fingering for a one-octave major scale (8 notes), or null if no table entry exists. */
 export function majorScaleFingering(tonicPc: number, hand: Hand): Finger[] | null {
-  const row = MAJOR[((tonicPc % 12) + 12) % 12];
-  return row ? digits(row[hand]) : null;
+  return scaleFingering('major', tonicPc, hand);
 }
 
 /** Five-finger pattern: one finger per note, ascending. */

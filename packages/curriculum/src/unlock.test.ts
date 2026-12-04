@@ -24,7 +24,8 @@ describe('unlock graph', () => {
   it('unlocks keys in order and drills after the one before them', () => {
     expect(ids(prerequisites({ drill: 'scale.up', key: 'D', hand: 'R' }))).toEqual(['scale.up.G.R']);
     expect(ids(prerequisites({ drill: 'scale.up', key: 'C', hand: 'R' }))).toEqual(['five.minor.C.R']);
-    expect(ids(prerequisites({ drill: 'bass.251', key: 'C', hand: 'B' }))).toEqual(['prog.251.C.R']);
+    expect(ids(prerequisites({ drill: 'bass.251', key: 'C', hand: 'B' }))).toEqual(['prog.251.C.R', 'lh.root.1451.C.L']);
+    expect(ids(prerequisites({ drill: 'minor.up', key: 'C', hand: 'R' }))).toEqual(['scale.updown.C.R']);
     expect(prerequisites({ drill: 'five.major', key: 'C', hand: 'R' })).toEqual([]);
   });
   it('offers skills nearest the start first, with prerequisites always earlier', () => {

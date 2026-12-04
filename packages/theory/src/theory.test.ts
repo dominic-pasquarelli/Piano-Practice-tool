@@ -94,3 +94,18 @@ describe('voicings within a range', () => {
     expect(v.midis).toEqual([48, 52, 55]);
   });
 });
+
+describe('harmonic minor and seventh chords', () => {
+  it('spells harmonic minor with the raised seventh', () => {
+    expect(scaleNotes('A', 'harmonicMinor').map(noteName).join(' ')).toBe('A B C D E F G♯');
+    expect(scaleNotes('C', 'harmonicMinor').map(noteName).join(' ')).toBe('C D E♭ F G A♭ B');
+  });
+  it('names and builds diatonic seventh chords', () => {
+    expect(diatonicChords('C', 'major', true).map((c) => c.numeral)).toEqual(['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7', 'viiø7']);
+    expect(chordSymbol(chordFromNumeral('C', 'V7'))).toBe('G7');
+    expect(chordSymbol(chordFromNumeral('F', 'Imaj7'))).toBe('Fmaj7');
+    expect(chordSymbol(chordFromNumeral('C', 'viiø7'))).toBe('Bm7♭5');
+    expect(chordSymbol(chordFromNumeral('C', 'ii'))).toBe('Dm');
+  });
+});
+
