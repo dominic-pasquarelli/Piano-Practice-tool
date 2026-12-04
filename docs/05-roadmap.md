@@ -1,0 +1,57 @@
+# 05 · Roadmap
+
+Each phase ends with something playable. Phases are small enough to stop after any one of them.
+
+## Phase 0 · Vertical slice: press a key, see it, hear it
+- pnpm workspace, TypeScript, Vite + React app, Electron shell that loads it.
+- `input`: Web MIDI source, pointer source, computer-keyboard source behind `NoteSource`.
+- `audio`: sampled piano behind `Instrument`.
+- `ui`: Keyboard primitive (P1), device status pill (P7).
+- **Exit**: Launchkey key press lights the on-screen key and sounds, in the browser and in Electron.
+  Latency measured on the real machine and written down.
+
+## Phase 1 · First guided drill
+- `theory`: notes, intervals, major and minor scales, triads.
+- `fingering`: scale table and triad rules from the curriculum doc.
+- `exercise-engine`: wait mode, step evaluator, results.
+- `ui`: prompt card (P3), hand diagram (P2), progression strip (P4), feedback (P6), label toggles (P9).
+- Content: stages 0 and 1.
+- **Exit**: complete a five-finger drill and a C major scale drill end to end, with finger numbers shown.
+
+## Phase 2 · Chords and progress
+- `theory`: inversions, diatonic chords, Roman numerals, closest-voicing voice leading.
+- `curriculum`: recipe format, stages 2 to 4.
+- `progress`: mastery model, IndexedDB persistence, session builder.
+- `ui`: home screen, skill map (P10), end-of-session summary.
+- **Exit**: "Start session" produces a sensible 5 to 10 minute session two days in a row.
+
+## Phase 3 · Time
+- `audio`: metronome on the audio clock, count-in.
+- `exercise-engine`: tempo mode, timing judgement; recall mode.
+- `ui`: transport (P5).
+- Content: stage 5.
+- **Exit**: play I–V–vi–IV in three keys in tempo mode and get a timing report.
+
+## Phase 4 · Freestyle
+- `theory`: chord recognition from held notes, pentatonic and blues scales.
+- Explore screen and Jam screen; backing loop (simple LH pattern or drums + bass).
+- `ui`: key picker (P8), theory cards (P11).
+- Content: stages 6 and 7.
+- **Exit**: jam over a looping progression with fitting notes lit, then with the lights off.
+
+## Phase 5 · Ship it
+- Electron packaging and installers, offline samples, auto-update decision.
+- Settings screen, latency test, accessibility pass, keyboard-only navigation.
+- Content: stage 8.
+
+## Later, unordered
+- Webcam finger verification through `FingerObserver`.
+- Launchkey pads: navigation (again / next) and LED feedback.
+- MIDI-thru to an external synth or DAW.
+- Staff notation as an optional label.
+- Custom drills and progressions authored in the app.
+
+## Testing approach
+- `theory`, `fingering`, `exercise-engine`: table-driven unit tests; these are pure and should be near fully covered.
+- `exercise-engine`: replay recorded `NoteEvent` streams as fixtures, including sloppy real playing.
+- `ui`: one Playwright test per screen using the pointer source, so tests need no hardware.

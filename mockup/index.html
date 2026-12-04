@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano Practice Tool · practice screen mockup</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #dcd8cf;
+    --rh: #2f6fde; --rh-soft: #dbe7fb; --lh: #d9772b; --lh-soft: #fbe8d7;
+    --ok: #2e9e63; --bad: #d64545; --white-key: #fdfdfb; --black-key: #23262e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181e; --panel: #1e222b; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745;
+      --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220;
+      --ok: #4cc487; --bad: #ef6b6b; --white-key: #e9e7e1; --black-key: #0c0d10;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { max-width: 1180px; margin: 0 auto; padding: 16px 20px 28px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header .crumb { color: var(--muted); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+
+  .tabs, .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .tabs button, .seg button { border: 0; background: none; padding: 6px 14px; }
+  .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .seg button:disabled { color: var(--muted); cursor: not-allowed; }
+
+  .top { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.4fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 760px) { .top { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  .prompt .name { font-size: 56px; font-weight: 700; line-height: 1.05; margin: 6px 0 2px; }
+  .prompt .fn { font-size: 17px; color: var(--muted); }
+  .prompt .cue { margin-top: 10px; display: inline-block; padding: 3px 10px; border-radius: 6px;
+    background: var(--rh-soft); color: var(--rh); font-weight: 600; min-height: 26px; }
+  .prompt .cue:empty { visibility: hidden; }
+
+  .strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { min-width: 54px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); text-align: center; }
+  .chip small { display: block; color: var(--muted); font-size: 12px; }
+  .chip b { font-size: 17px; }
+  .chip.now { border-color: var(--rh); box-shadow: 0 0 0 2px var(--rh) inset; }
+  .chip.done { border-color: var(--ok); color: var(--ok); }
+  .chip.done small { color: var(--ok); }
+
+  .hands { display: flex; gap: 28px; justify-content: center; align-items: flex-end; margin-top: 14px; }
+  .hand { text-align: center; }
+  .hand.idle { opacity: .35; }
+  .hand svg { display: block; width: 150px; height: 120px; }
+  .hand .f { fill: none; stroke: var(--muted); stroke-width: 2; }
+  .hand .palm { fill: none; stroke: var(--muted); stroke-width: 2; }
+  .hand text { font-size: 15px; font-weight: 700; text-anchor: middle; fill: var(--muted); }
+  .hand.R .f.use { fill: var(--rh); stroke: var(--rh); }
+  .hand.L .f.use { fill: var(--lh); stroke: var(--lh); }
+  .hand text.use { fill: #fff; }
+  .hand .cap { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .kb-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .kb-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .toggle { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .toggle[aria-pressed="true"] { background: var(--rh-soft); border-color: var(--rh); color: var(--rh); }
+  .stats { color: var(--muted); font-size: 13px; }
+
+  .kb { position: relative; height: 190px; display: flex; user-select: none; touch-action: none; }
+  .key { position: relative; cursor: pointer; }
+  .key.w { flex: 1; background: var(--white-key); border: 1px solid #b9b5ab; border-radius: 0 0 5px 5px; margin-right: -1px; }
+  .key.b { position: absolute; top: 0; height: 60%; background: var(--black-key); border-radius: 0 0 4px 4px; z-index: 2; }
+  .key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: #8a8a86; pointer-events: none; }
+  .key.b .nm { color: #9aa0ad; bottom: 3px; font-size: 9px; }
+  .key .fg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; width: 22px; height: 22px;
+    border-radius: 50%; display: none; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; pointer-events: none; }
+  .key.b .fg { bottom: 18px; width: 18px; height: 18px; font-size: 11px; }
+  .key.upcoming .fg { display: flex; border: 2px solid var(--rh); color: var(--rh); background: var(--white-key); opacity: .7; }
+  .key.target { background: var(--rh-soft); }
+  .key.b.target { background: var(--rh); }
+  .key.target .fg { display: flex; background: var(--rh); color: #fff; }
+  .key.b.target .fg { background: #fff; color: var(--rh); }
+  .key.correct { background: var(--ok) !important; }
+  .key.correct .fg { display: flex; background: #fff; color: var(--ok); }
+  .key.wrong { background: var(--bad) !important; animation: shake .18s; }
+  .key.midc::after { content: ""; position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px;
+    border-radius: 50%; background: var(--muted); }
+  .kb.no-names .nm, .kb.no-fingers .fg { display: none !important; }
+  @keyframes shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+  @media (prefers-reduced-motion: reduce) { .key.wrong { animation: none; } }
+
+  .transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .transport label { color: var(--muted); font-size: 13px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 14px; }
+  .btn.primary { background: var(--rh); border-color: var(--rh); color: #fff; }
+
+  .summary { display: none; margin-top: 16px; text-align: center; }
+  .summary.show { display: block; }
+  .summary h2 { margin: 0 0 4px; font-size: 22px; }
+  .summary p { margin: 0 0 12px; color: var(--muted); }
+  .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: inherit; font-size: 12px; background: var(--panel); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Piano Practice Tool</h1>
+    <span class="crumb" id="crumb"></span>
+    <span class="spacer"></span>
+    <div class="tabs" role="group" aria-label="Drill">
+      <button data-drill="prog" aria-pressed="true">Progression</button>
+      <button data-drill="scale" aria-pressed="false">Scale</button>
+    </div>
+    <button class="pill" id="device" title="Device status (P7)"><span class="dot" id="dot"></span><span id="devname">No keyboard · using mouse</span></button>
+  </header>
+
+  <div class="top">
+    <section class="card prompt" aria-live="polite">
+      <div class="eyebrow">Play now</div>
+      <div class="name" id="pname"></div>
+      <div class="fn" id="pfn"></div>
+      <div class="cue" id="pcue"></div>
+    </section>
+    <section class="card">
+      <div class="eyebrow" id="striplabel">Progression</div>
+      <div class="strip" id="strip"></div>
+      <div class="hands">
+        <div class="hand L idle" id="handL"></div>
+        <div class="hand R" id="handR"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="kb-wrap">
+    <div class="kb-tools">
+      <button class="toggle" id="tNames" aria-pressed="true">Note names</button>
+      <button class="toggle" id="tFingers" aria-pressed="true">Finger numbers</button>
+      <span class="spacer"></span>
+      <span class="stats" id="stats"></span>
+    </div>
+    <div class="kb" id="kb" aria-label="49-key keyboard"></div>
+    <div class="transport">
+      <div class="seg" role="group" aria-label="Mode">
+        <button aria-pressed="true">Wait</button>
+        <button disabled title="Planned for phase 3">Tempo</button>
+      </div>
+      <div class="seg" role="group" aria-label="Hand">
+        <button disabled title="Planned">L</button>
+        <button aria-pressed="true">R</button>
+        <button disabled title="Planned">Both</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn" id="restart">Restart</button>
+    </div>
+    <div class="summary card" id="summary">
+      <h2>Drill complete</h2>
+      <p id="sumtext"></p>
+      <button class="btn" id="again">Again</button>
+      <button class="btn primary" id="next">Next</button>
+    </div>
+  </section>
+
+  <p class="note">Mockup only. Click keys, or use <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> for C4 to C5
+    and <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys. A MIDI keyboard works in Chrome or Edge.
+    Clicked keys stay down until the step completes so chords can be built with a mouse.</p>
+</div>
+
+<script>
+// ---- Drill data (in the real app this is generated by theory + fingering) ----
+const N = (midi, finger) => ({ midi, finger });
+const DRILLS = {
+  prog: {
+    crumb: 'Stage 5 · Progressions', stripLabel: 'I – V – vi – IV in C major · right hand · closest voicings',
+    steps: [
+      { name: 'C',    roman: 'I',  fn: 'I · root position',    notes: [N(60,1), N(64,3), N(67,5)] },
+      { name: 'G/B',  roman: 'V',  fn: 'V · first inversion',  notes: [N(59,1), N(62,2), N(67,5)], cue: 'Keep 5 on G' },
+      { name: 'Am/C', roman: 'vi', fn: 'vi · first inversion', notes: [N(60,1), N(64,2), N(69,5)] },
+      { name: 'F/C',  roman: 'IV', fn: 'IV · second inversion', notes: [N(60,1), N(65,3), N(69,5)], cue: 'Keep 1 on C and 5 on A' },
+    ],
+  },
+  scale: {
+    crumb: 'Stage 2 · Scales', stripLabel: 'C major scale · right hand · one octave up', path: true,
+    steps: [[60,1,'C'],[62,2,'D'],[64,3,'E'],[65,1,'F','Thumb under'],[67,2,'G'],[69,3,'A'],[71,4,'B'],[72,5,'C']]
+      .map(([m, f, name, cue], i) => ({ name, roman: String(i === 7 ? 1 : i + 1), fn: 'Scale degree ' + (i === 7 ? 1 : i + 1), notes: [N(m, f)], cue })),
+  },
+};
+
+// ---- State ----
+const LO = 36, HI = 84;
+const NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const isBlack = m => [1,3,6,8,10].includes(m % 12);
+const state = { drill: 'prog', step: 0, down: new Set(), latched: new Set(), misses: 0, clean: 0, stepDirty: false, done: false };
+const $ = id => document.getElementById(id);
+const keyEl = new Map();
+
+// ---- Keyboard primitive (P1) ----
+function buildKeyboard() {
+  const kb = $('kb');
+  const whites = []; for (let m = LO; m <= HI; m++) if (!isBlack(m)) whites.push(m);
+  const W = 100 / whites.length;
+  const make = (m, cls) => {
+    const el = document.createElement('div');
+    el.className = 'key ' + cls + (m === 60 ? ' midc' : '');
+    el.innerHTML = '<span class="fg"></span><span class="nm">' + NAMES[m % 12] + (m % 12 === 0 ? Math.floor(m / 12) - 1 : '') + '</span>';
+    el.addEventListener('pointerdown', e => { e.preventDefault(); noteOn(m, true); });
+    keyEl.set(m, el); return el;
+  };
+  whites.forEach(m => kb.appendChild(make(m, 'w')));
+  for (let m = LO; m <= HI; m++) if (isBlack(m)) {
+    const el = make(m, 'b');
+    const before = whites.filter(w => w < m).length;
+    el.style.width = (W * 0.62) + '%';
+    el.style.left = (before * W - W * 0.31) + '%';
+    kb.appendChild(el);
+  }
+}
+
+// ---- Hand diagram primitive (P2) ----
+function handSvg(side, used) {
+  // finger x-positions for a right hand seen from above: thumb (1) on the left
+  const xs = [18, 48, 72, 96, 120], tops = [58, 22, 10, 18, 36];
+  let s = '<svg viewBox="0 0 150 120" aria-hidden="true"><rect class="palm" x="38" y="78" width="96" height="36" rx="14"/>';
+  for (let f = 1; f <= 5; f++) {
+    const i = side === 'R' ? f - 1 : 5 - f;
+    const x = side === 'R' ? xs[f - 1] : 150 - xs[f - 1] - 0;
+    const top = tops[f - 1], use = used.includes(f) ? ' use' : '';
+    s += '<rect class="f' + use + '" x="' + (x - 10) + '" y="' + top + '" width="20" height="' + (84 - top) + '" rx="10"/>';
+    s += '<text class="' + use.trim() + '" x="' + x + '" y="' + (top + 20) + '">' + f + '</text>';
+  }
+  if (side === 'L') s = s.replace('x="38" y="78"', 'x="16" y="78"');
+  return s + '</svg><div class="cap">' + (side === 'R' ? 'Right hand' : 'Left hand') + '</div>';
+}
+
+// ---- Evaluator (stand-in for exercise-engine, wait mode) ----
+const drill = () => DRILLS[state.drill];
+const step = () => drill().steps[state.step];
+
+function noteOn(m, latch) {
+  beep(m);
+  if (state.done) return;
+  const targets = step().notes.map(n => n.midi);
+  if (targets.includes(m)) {
+    (latch ? state.latched : state.down).add(m);
+    if (targets.every(t => state.down.has(t) || state.latched.has(t))) completeStep();
+    else render();
+  } else {
+    state.misses++; state.stepDirty = true;
+    const el = keyEl.get(m);
+    if (el) { el.classList.add('wrong'); setTimeout(() => el.classList.remove('wrong'), 260); }
+    render();
+  }
+}
+function noteOff(m) { state.down.delete(m); if (!state.done) render(); }
+
+function completeStep() {
+  if (!state.stepDirty) state.clean++;
+  const hit = step().notes.map(n => n.midi);
+  hit.forEach(m => keyEl.get(m).classList.add('correct'));
+  state.done = true;                       // lock input during the brief "correct" flash
+  setTimeout(() => {
+    hit.forEach(m => keyEl.get(m).classList.remove('correct'));
+    state.latched.clear(); state.stepDirty = false;
+    if (state.step + 1 < drill().steps.length) { state.step++; state.done = false; }
+    else $('summary').classList.add('show');
+    render();
+  }, 380);
+}
+
+function reset(id) {
+  Object.assign(state, { drill: id || state.drill, step: 0, misses: 0, clean: 0, stepDirty: false, done: false });
+  state.latched.clear(); $('summary').classList.remove('show');
+  document.querySelectorAll('[data-drill]').forEach(b => b.setAttribute('aria-pressed', b.dataset.drill === state.drill));
+  render();
+}
+
+// ---- Render ----
+function render() {
+  const d = drill(), s = step(), finished = $('summary').classList.contains('show');
+  $('crumb').textContent = '· ' + d.crumb;
+  $('striplabel').textContent = d.stripLabel;
+  $('pname').textContent = finished ? '✓' : s.name;
+  $('pfn').textContent = finished ? 'All steps played' : s.fn;
+  $('pcue').textContent = finished ? '' : (s.cue || '');
+
+  $('strip').innerHTML = d.steps.map((st, i) => {
+    const cls = finished || i < state.step ? 'done' : i === state.step ? 'now' : '';
+    return '<div class="chip ' + cls + '"><small>' + st.roman + '</small><b>' + st.name + '</b></div>';
+  }).join('');
+
+  keyEl.forEach(el => { el.classList.remove('target', 'upcoming'); el.querySelector('.fg').textContent = ''; });
+  if (!finished) {
+    if (d.path) d.steps.slice(state.step + 1).forEach(st => st.notes.forEach(n => {
+      const el = keyEl.get(n.midi); el.classList.add('upcoming'); el.querySelector('.fg').textContent = n.finger;
+    }));
+    s.notes.forEach(n => {
+      const el = keyEl.get(n.midi); el.classList.remove('upcoming'); el.classList.add('target');
+      el.querySelector('.fg').textContent = n.finger;
+      if (state.latched.has(n.midi) || state.down.has(n.midi)) el.classList.add('correct'); else el.classList.remove('correct');
+    });
+  }
+  $('handR').innerHTML = handSvg('R', finished ? [] : s.notes.map(n => n.finger));
+  $('handL').innerHTML = handSvg('L', []);
+
+  const total = d.steps.length;
+  $('stats').textContent = 'Step ' + Math.min(state.step + 1, total) + ' of ' + total + ' · ' + state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
+  $('sumtext').textContent = state.clean + ' of ' + total + ' steps clean · ' + state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
+}
+
+// ---- Audio stand-in (real app: sampled piano) ----
+let ctx;
+function beep(m) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.95);
+  } catch (e) { /* no audio available */ }
+}
+
+// ---- Input sources: computer keyboard and Web MIDI ----
+const KEYMAP = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72 };
+addEventListener('keydown', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m && !e.repeat && !e.metaKey && !e.ctrlKey) noteOn(m, false); });
+addEventListener('keyup', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m) noteOff(m); });
+
+function connectMidi() {
+  if (!navigator.requestMIDIAccess) return;
+  navigator.requestMIDIAccess().then(access => {
+    const refresh = () => {
+      const inputs = [...access.inputs.values()];
+      inputs.forEach(inp => inp.onmidimessage = ({ data }) => {
+        const cmd = data[0] & 0xf0;
+        if (cmd === 0x90 && data[2] > 0) noteOn(data[1], false);
+        else if (cmd === 0x80 || cmd === 0x90) noteOff(data[1]);
+      });
+      $('dot').classList.toggle('on', inputs.length > 0);
+      $('devname').textContent = inputs.length ? inputs[0].name : 'No keyboard · using mouse';
+    };
+    access.onstatechange = refresh; refresh();
+  }).catch(() => {});
+}
+
+// ---- Wiring ----
+document.querySelectorAll('[data-drill]').forEach(b => b.addEventListener('click', () => reset(b.dataset.drill)));
+$('restart').addEventListener('click', () => reset());
+$('again').addEventListener('click', () => reset());
+$('next').addEventListener('click', () => reset(state.drill === 'prog' ? 'scale' : 'prog'));
+$('device').addEventListener('click', connectMidi);
+const toggle = (btn, cls) => $(btn).addEventListener('click', () => {
+  const on = $(btn).getAttribute('aria-pressed') !== 'true';
+  $(btn).setAttribute('aria-pressed', on); $('kb').classList.toggle(cls, !on);
+});
+toggle('tNames', 'no-names'); toggle('tFingers', 'no-fingers');
+
+buildKeyboard(); reset('prog'); connectMidi();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+# 03 · UI / UX primitives
+
+Every primitive lives in `packages/ui`, is driven only by props, and has no knowledge of the engine.
+Screens in `apps/web` compose them. The mockup in `mockup/index.html` shows P1 to P6 together.
+
+## Visual language
+
+| Meaning | Encoding |
+| --- | --- |
+| Right hand | Blue, label `R` |
+| Left hand | Orange, label `L` |
+| Finger | Number 1 to 5 in a badge (1 = thumb on both hands). Never colour alone. |
+| Target (play this now) | Filled in hand colour with finger badge |
+| Upcoming | Outline in hand colour, badge dimmed |
+| Correct | Green fill |
+| Wrong | Red fill with a short shake; clears on release |
+
+Colour is always paired with a number, letter or shape so the display stays readable with colour-vision differences.
+
+## Primitives
+
+### P1 · Keyboard
+The centre of every screen.
+
+- Props: `range` (default 49 keys), `keys: Map<midi, KeyState>`, `labels: { noteNames, fingers, degrees }`, `onPress / onRelease`.
+- `KeyState`: `idle | target | upcoming | correct | wrong | scaleTone | chordTone`, plus optional `{ hand, finger }`.
+- Finger badge sits at the front edge of the key, where the fingertip lands.
+- Middle C is always marked. The range follows the notes received, so octave shifts on the controller do not desync it.
+- Clickable and playable from the computer keyboard, so the app is usable without the controller.
+
+### P2 · Hand diagram
+Two stylised hands, fingers numbered 1 to 5.
+
+- Fingers used in the current step are filled; the rest are outlines.
+- Shows movement cues that a keyboard picture cannot: **thumb under**, **cross over**, **shift position**, **stretch**.
+- An idle hand is dimmed, so "right hand only" is obvious at a glance.
+
+### P3 · Prompt card
+The single instruction: a large name (`G/B`), a function (`V`, first inversion) and an optional cue line (`thumb under`).
+Only one prompt card is ever visible.
+
+### P4 · Progression strip
+A row of chord chips, each with Roman numeral above and chord name below. Current chip highlighted, completed chips ticked.
+For scale drills the same strip shows scale degrees. Doubles as the step progress indicator.
+
+### P5 · Transport
+- Mode switch: **Wait** (advance when correct) or **Tempo** (metronome, timing judged).
+- Tempo control, count-in, loop toggle, restart.
+- Hand selector: `L`, `R`, `Both`.
+
+### P6 · Feedback
+- Per step: the key itself turns green or red. No pop-ups during a drill.
+- Running: accuracy and clean-step count, small and peripheral.
+- End of drill: one summary card with accuracy, the steps that were missed, and exactly two actions: **Again** and **Next**.
+
+### P7 · Device status pill
+Always visible in the header: MIDI device name or "No keyboard, using mouse", plus an audio indicator.
+Clicking opens device settings. A disconnect mid-drill pauses the drill.
+
+### P8 · Key and scale picker
+Circle of fifths as the picker for "which key am I in". Shows key signature and relative minor.
+Also used as a teaching diagram in theory lessons.
+
+### P9 · Label toggles
+Chips that switch key labels between note names, finger numbers and scale degrees.
+Turning labels **off** is a difficulty step, used by the curriculum for recall drills.
+
+### P10 · Skill map
+The curriculum as a grid of skills (rows = skill type, columns = keys). Each cell shows mastery: new, learning, solid, stale.
+Replaces a linear lesson list, because freestyle needs breadth across keys.
+
+### P11 · Theory card
+A short explanation (two or three sentences plus one diagram) shown **after** the player has just played the thing it explains.
+
+## Screens
+
+| Screen | Composition | Purpose |
+| --- | --- | --- |
+| Home | "Start today's session" button, P10 summary, P7 | One click to start practising |
+| Practice | P3, P4, P1, P2, P5, P6, P9, P7 | All guided drills |
+| Explore | P1, P2, P8, live chord-name readout | Play anything; the app names the chord or scale and shows fitting notes |
+| Jam | P4 (looping), P1 with scale tones lit and chord tones emphasised, P5 | Guided freestyle over a backing progression |
+| Skill map | P10, P11 | Choose what to practise; see progress |
+| Settings | Devices, audio latency test, keyboard range, label defaults | Setup |
+
+## Practice modes
+
+| Mode | Advances when | Used for |
+| --- | --- | --- |
+| **Wait** | The expected notes are down | Default. Learning shapes and fingerings. |
+| **Tempo** | The beat arrives | Fluency once a shape is known. |
+| **Recall** | Expected notes are down, with labels hidden | "Play D minor, first inversion" with nothing lit. |
+| **Explore** | Never; nothing is expected | Naming what is played, building the ear to hand link. |
+| **Jam** | The backing loop moves on | Freestyle with guard rails that are removed over time. |
+
+## Session flow
+
+1. Home → **Start session**. The app picks 4 to 6 drills: mostly due reviews, one new item.
+2. Each drill: prompt, play, summary, next. No menus between drills.
+3. Session end: what improved, what is due next time. Then Explore or Jam is offered as free time.
+
+A session can be left at any drill boundary with nothing lost.
