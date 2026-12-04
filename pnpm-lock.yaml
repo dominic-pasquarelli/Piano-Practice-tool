@@ -103,6 +103,15 @@ importers:
 
   packages/progress: {}
 
+  packages/session:
+    dependencies:
+      '@ppt/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
+      '@ppt/progress':
+        specifier: workspace:*
+        version: link:../progress
+
   packages/theory: {}
 
   packages/ui:

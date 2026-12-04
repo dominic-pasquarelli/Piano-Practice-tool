@@ -18,7 +18,7 @@ export const STAGES: Stage[] = [
 const LRB: HandChoice[] = ['R', 'L', 'B'];
 const prog = (id: string, numerals: string[]): DrillTemplate[] => [
   { id: `prog.${id}`, stage: 5, title: numerals.join(' – '), recipe: { kind: 'progression', numerals }, hands: ['R', 'L'] },
-  { id: `bass.${id}`, stage: 6, title: `${numerals.join(' – ')} with bass`, recipe: { kind: 'progression', numerals, bass: true }, hands: ['B'] },
+  { id: `bass.${id}`, stage: 6, title: `${numerals.join(' – ')} with bass`, recipe: { kind: 'progression', numerals, bass: true }, hands: ['B'], requires: [`prog.${id}`] },
 ];
 
 /** Every drill the app offers. Each one works in all 12 major keys. */

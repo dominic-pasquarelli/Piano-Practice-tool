@@ -11,6 +11,10 @@ export interface SkillRecord {
   /** Fastest tempo at which a tempo-mode attempt reached SOLID_ACCURACY. */
   bestBpm: number | null;
   lastPlayed: number;
+  /** Index into REVIEW_DAYS for the current review interval. Missing on records saved before reviews existed. */
+  step?: number;
+  /** When the skill is next due for review (ms since epoch). Missing on old records: see `dueAt`. */
+  due?: number;
 }
 
 export interface Attempt {
@@ -25,7 +29,26 @@ export interface Attempt {
 export const RECENT_KEPT = 5;
 export const SOLID_ACCURACY = 0.9;
 export const SOLID_RUN = 3;
-export const STALE_AFTER_MS = 14 * 24 * 3600 * 1000;
+export const DAY_MS = 24 * 3600 * 1000;
+export const STALE_AFTER_MS = 14 * DAY_MS;
+/** Expanding review intervals in days. A good run that was due moves one step out; a poor run goes back to the first. */
+export const REVIEW_DAYS = [1, 3, 7, 16];
+
+/** When a skill is next due. Records saved before review scheduling count as due a day after they were played. */
+export function dueAt(r: SkillRecord): number {
+  return r.due ?? r.lastPlayed + REVIEW_DAYS[0] * DAY_MS;
+}
+
+export const isDue = (r: SkillRecord, now: number): boolean => dueAt(r) <= now;
+
+/**
+ * Next review step after an attempt. Practising early (before the skill is due) keeps the
+ * interval where it is, so several passes in one sitting do not push the review weeks away.
+ */
+function nextStep(prev: SkillRecord | undefined, a: Attempt): number {
+  if (a.accuracy < SOLID_ACCURACY || !prev || prev.step == null) return 0;
+  return a.at >= dueAt(prev) ? Math.min(prev.step + 1, REVIEW_DAYS.length - 1) : prev.step;
+}
 
 export function masteryOf(r: SkillRecord | undefined, now: number): Mastery {
   if (!r || r.attempts === 0) return 'new';
@@ -37,6 +60,7 @@ export function masteryOf(r: SkillRecord | undefined, now: number): Mastery {
 export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
   const r = prev ?? { skill, attempts: 0, recent: [], best: 0, bestBpm: null, lastPlayed: 0 };
   const fast = a.mode === 'tempo' && a.bpm != null && a.accuracy >= SOLID_ACCURACY ? a.bpm : null;
+  const step = nextStep(prev, a);
   return {
     skill,
     attempts: r.attempts + 1,
@@ -44,7 +68,15 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
     best: Math.max(r.best, a.accuracy),
     bestBpm: fast == null ? r.bestBpm : Math.max(r.bestBpm ?? 0, fast),
     lastPlayed: a.at,
+    step,
+    due: a.at + REVIEW_DAYS[step] * DAY_MS,
   };
+}
+
+/** Read access to progress: what the session builder and the skill map need. `ProgressStore` provides it. */
+export interface ProgressView {
+  get(skill: string): SkillRecord | undefined;
+  all(): SkillRecord[];
 }
 
 /** The subset of the Web Storage API we need, so tests and other backends can supply their own. */
@@ -53,7 +85,7 @@ export interface KeyValue {
   setItem(key: string, value: string): void;
 }
 
-export class ProgressStore {
+export class ProgressStore implements ProgressView {
   private records: Record<string, SkillRecord> = {};
   private listeners = new Set<() => void>();
 

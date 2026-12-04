@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { DAY_MS, type KeyValue, ProgressStore } from '@ppt/progress';
+import { planSession } from './index';
+
+const mem = (): KeyValue => {
+  const data: Record<string, string> = {};
+  return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+};
+const NOW = 100 * DAY_MS;
+/** Progress with each skill played `times` times at `accuracy`, the last time `daysAgo` days before NOW. */
+function store(entries: [skill: string, accuracy: number, daysAgo: number, times?: number][]): ProgressStore {
+  const s = new ProgressStore(mem());
+  for (const [skill, accuracy, daysAgo, times = 3] of entries) {
+    for (let i = times - 1; i >= 0; i--) s.record(skill, { accuracy, mode: 'wait', at: NOW - daysAgo * DAY_MS - i * 60_000 });
+  }
+  return s;
+}
+const plan = (s: ProgressStore, size?: number) => planSession(s, { now: NOW, size }).map((i) => `${i.reason}:${i.skill}`);
+
+describe('planSession', () => {
+  it('fills a first session with new skills in curriculum order', () => {
+    expect(plan(store([]))).toEqual([
+      'new:five.major.C.R', 'new:five.major.C.L', 'new:five.major.G.R', 'new:five.minor.C.R', 'new:five.major.C.B',
+    ]);
+  });
+  it('puts due reviews first, then exactly one new skill when there is enough to review', () => {
+    const s = store([
+      ['five.major.C.R', 1, 2], ['five.major.C.L', 1, 3], ['five.major.G.R', 1, 2], ['five.minor.C.R', 1, 2],
+      ['five.major.C.B', 1, 2], ['five.major.D.R', 1, 2],
+    ]);
+    const p = planSession(s, { now: NOW });
+    expect(p.map((i) => i.reason)).toEqual(['review', 'review', 'review', 'review', 'new']);
+    expect(p[0].skill).toBe('five.major.C.L');                   // most overdue first
+    expect(p.filter((i) => i.reason === 'new')).toHaveLength(1);
+  });
+  it('only offers the strict new skill when its prerequisites are solid', () => {
+    const p = plan(store([['five.major.C.R', 1, 0]]));
+    expect(p[0]).toBe('new:five.major.C.L');                      // C.R is solid, so C.L is the strict new skill
+    expect(p.every((x) => x.startsWith('new:'))).toBe(true);       // nothing due or learning: topped up with new skills
+    expect(p).not.toContain('practice:five.major.C.R');            // C.R is not due yet
+  });
+  it('practises skills still being learned, least recently played first', () => {
+    const s = store([['five.major.C.R', 0.5, 0.1], ['five.major.C.L', 0.5, 0.2]]);
+    expect(plan(s).slice(0, 2)).toEqual(['practice:five.major.C.L', 'practice:five.major.C.R']);
+  });
+  it('ignores progress for drills that no longer exist and records what mastery was', () => {
+    const s = store([['retired.drill.C.R', 1, 5], ['five.major.C.R', 0.5, 0.1]]);
+    const p = planSession(s, { now: NOW, size: 2 });
+    expect(p.map((i) => i.skill)).not.toContain('retired.drill.C.R');
+    expect(p.find((i) => i.skill === 'five.major.C.R')?.before).toBe('learning');
+  });
+  it('respects the size', () => {
+    expect(plan(store([]), 2)).toHaveLength(2);
+  });
+});

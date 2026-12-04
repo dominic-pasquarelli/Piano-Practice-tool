@@ -22,9 +22,14 @@ export interface DrillTemplate {
   stage: number;
   title: string;
   recipe: Recipe;
-  /** Hand choices this drill supports, default first. */
+  /** Hand choices this drill supports, in the order they unlock. */
   hands: HandChoice[];
+  /** Drills that must be solid (in the first key) before this one unlocks. Default: the drill before it in curriculum order. */
+  requires?: string[];
 }
+
+/** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
+export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
 
 /** Octave of the tonic for single-line drills, and the pitch chords are voiced around. */
 const OCTAVE: Record<Hand, number> = { L: 3, R: 4 };
@@ -133,8 +138,8 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
   }
 
   return {
-    id: `${template.id}.${key}.${hand}`,
-    skill: `${template.id}.${key}.${hand}`,
+    id: skillId(template.id, key, hand),
+    skill: skillId(template.id, key, hand),
     title: d.title,
     subtitle: `${HAND_LABEL[hand]} · ${d.what}`,
     kind: d.kind,

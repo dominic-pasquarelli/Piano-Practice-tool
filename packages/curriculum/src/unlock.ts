@@ -1,0 +1,57 @@
+import { MAJOR_KEYS } from '@ppt/theory';
+import { DRILLS, drillById } from './catalog';
+import { type DrillTemplate, type HandChoice, skillId } from './recipes';
+
+/**
+ * Order in which keys are introduced: white-key tonics first (the stage 1 and 2 keys of the
+ * curriculum doc), then keys whose tonic is a black key. Content data: change freely.
+ */
+export const KEY_ORDER: string[] = ['C', 'G', 'D', 'A', 'F', 'E', 'B', 'Bb', 'Eb', 'Ab', 'Db', 'F#'];
+
+/** One drill, in one key, for one hand: the unit that progress tracks. */
+export interface SkillRef {
+  drill: string;
+  key: string;
+  hand: HandChoice;
+}
+
+export const skillOf = (r: SkillRef): string => skillId(r.drill, r.key, r.hand);
+
+/** Drills in the order they are learned: by stage, then catalogue order. */
+export const CURRICULUM: DrillTemplate[] = DRILLS.map((d, i) => ({ d, i })).sort((a, b) => a.d.stage - b.d.stage || a.i - b.i).map(({ d }) => d);
+
+/** Read a skill id back into its parts, or null if it names nothing in the current catalogue. */
+export function parseSkill(skill: string): SkillRef | null {
+  const parts = skill.split('.');
+  if (parts.length < 3) return null;
+  const hand = parts.pop() as HandChoice, key = parts.pop()!, drill = parts.join('.');
+  const d = drillById(drill);
+  if (!d || !d.hands.includes(hand) || !(MAJOR_KEYS as readonly string[]).includes(key)) return null;
+  return { drill, key, hand };
+}
+
+/**
+ * What must be solid before a skill unlocks. Within a drill and key, hands unlock in the order
+ * the drill lists them (right, left, both). The drill's first hand in a new key needs the key
+ * before it in KEY_ORDER. The first hand in the first key needs the drills it requires.
+ */
+export function prerequisites(ref: SkillRef): SkillRef[] {
+  const d = drillById(ref.drill);
+  if (!d) return [];
+  const h = d.hands.indexOf(ref.hand);
+  if (h > 0) return d.hands.slice(0, h).map((hand) => ({ drill: d.id, key: ref.key, hand }));
+  const k = KEY_ORDER.indexOf(ref.key);
+  if (k > 0) return [{ drill: d.id, key: KEY_ORDER[k - 1], hand: d.hands[0] }];
+  const c = CURRICULUM.indexOf(d);
+  const required = d.requires ?? (c > 0 ? [CURRICULUM[c - 1].id] : []);
+  return required.map(drillById).filter((r): r is DrillTemplate => !!r).map((r) => ({ drill: r.id, key: KEY_ORDER[0], hand: r.hands[0] }));
+}
+
+/**
+ * Every skill in the order new ones should be offered: nearest to the start of the curriculum
+ * first, counting steps along drills, keys and hands alike. This interleaves new drills, keys
+ * and hands instead of finishing all twelve keys of one drill before the next drill appears.
+ */
+export const SKILL_ORDER: SkillRef[] = CURRICULUM.flatMap((d, di) =>
+  KEY_ORDER.flatMap((key, ki) => d.hands.map((hand, hi) => ({ ref: { drill: d.id, key, hand }, rank: [di + ki + hi, di, ki, hi] }))),
+).sort((a, b) => a.rank.reduce((acc, v, i) => acc || v - b.rank[i], 0)).map((x) => x.ref);
