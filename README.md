@@ -42,7 +42,7 @@ pnpm --filter @ppt/web exec playwright install chromium
 ## Layout
 
 ```
-apps/web           React app: Practice and Explore screens
+apps/web           React app: Home, Practice and Explore screens
 apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
@@ -51,8 +51,9 @@ packages/exercise-engine   drill state machine: wait, tempo, loop               
 packages/curriculum        drill recipes and the catalogue                        (pure)
 packages/input             Web MIDI, computer keyboard, on-screen keys
 packages/audio             synth instrument and metronome
-packages/progress          per-skill mastery, persisted locally
-packages/ui                Keyboard, Waterfall, Staff, HandDiagram + design tokens
+packages/progress          per-skill mastery and review schedule, persisted locally
+packages/session           today's session: due reviews, one new skill, practice (pure)
+packages/ui                Keyboard, Waterfall, Staff, HandDiagram, SessionList + design tokens
 mockup/            the original single-file design mockup (reference only)
 ```
 

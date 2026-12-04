@@ -3,16 +3,26 @@ import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curricu
 import type { Mode } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { noteName, spellMidi } from '@ppt/theory';
-import { HandDiagram, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle } from '@ppt/ui';
+import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { usePersistent, useProgressVersion } from './hooks';
 import { keyboard, pointer, progress } from './services';
 import { useDrill } from './useDrill';
+import { type SessionControls, listItems } from './useSession';
 
 const HAND_BUTTONS: [HandChoice, string][] = [['L', 'L'], ['R', 'R'], ['B', 'Both']];
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: string) => void }): ReactElement {
+export interface PracticeProps {
+  keyName: string;
+  onKey: (k: string) => void;
+  session: SessionControls;
+  /** Go to the next drill of the session (or finish it after the last one). */
+  onSessionNext: () => void;
+  onSessionEnd: () => void;
+}
+
+export function Practice({ keyName, onKey, session, onSessionNext, onSessionEnd }: PracticeProps): ReactElement {
   const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
   const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
   const [mode, setMode] = usePersistent<Mode>('ppt.mode', 'wait');
@@ -21,13 +31,18 @@ export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: strin
   const [show, setShow] = usePersistent('ppt.show', { fall: true, names: true, fingers: true });
   const progressVersion = useProgressVersion();
 
-  const template = drillById(drillId) ?? DRILLS[0];
-  const hand = template.hands.includes(handPref) ? handPref : template.hands[0];
-  const exercise = useMemo(() => expand(template, keyName, hand), [template, keyName, hand]);
+  // In a session the item decides drill, key and hand; otherwise the library and key picker do.
+  const active = session.active, item = active ? active.items[active.index] : null;
+  const template = (item && drillById(item.drill)) || drillById(drillId) || DRILLS[0];
+  const key = item?.key ?? keyName;
+  const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
+  const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
   const waterfall = useRef<WaterfallHandle>(null);
+  const { record } = session;
   const onAttempt = useCallback((accuracy: number) => {
     progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now() });
-  }, [exercise, mode, bpm]);
+    if (item?.skill === exercise.skill) record(accuracy);
+  }, [exercise, mode, bpm, item, record]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode, bpm, loop }, waterfall, onAttempt);
 
   const steps = exercise.steps, total = steps.length, fin = run.finished;
@@ -80,6 +95,8 @@ export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: strin
     : `${run.clean} of ${run.judged} steps clean${passes} · ${wrong}`;
   const usedBy = (h: Hand): Finger[] => (fin ? [] : step.expect.filter((n) => n.hand === h).map((n) => n.finger));
   const nextDrill = DRILLS[(DRILLS.indexOf(template) + 1) % DRILLS.length];
+  const upNext = active && active.index + 1 < active.items.length ? listItems([active.items[active.index + 1]])[0] : null;
+  const sessionNext = upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null;
   const waiting = mode === 'tempo' && !run.running;
 
   const library = useMemo(() => STAGES.map((stage) => (
@@ -100,13 +117,24 @@ export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: strin
 
   return (
     <div className="layout">
-      <aside className="card library">
-        <div className="eyebrow">Key</div>
-        <KeyPicker value={keyName} onChange={onKey} />
-        <div className="eyebrow">Drills</div>
-        {library}
-        <div className="legend"><span className="mastery new" /> new <span className="mastery learning" /> learning <span className="mastery solid" /> solid <span className="mastery stale" /> stale</div>
-      </aside>
+      {active ? (
+        <aside className="card library">
+          <div className="eyebrow">Today's session · drill {active.index + 1} of {active.items.length}</div>
+          <SessionList items={listItems(active.items, active)} label="Today's session" />
+          <div className="actions">
+            <button className="btn" onClick={onSessionNext}>Skip drill</button>
+            <button className="btn" onClick={onSessionEnd}>End session</button>
+          </div>
+        </aside>
+      ) : (
+        <aside className="card library">
+          <div className="eyebrow">Key</div>
+          <KeyPicker value={keyName} onChange={onKey} />
+          <div className="eyebrow">Drills</div>
+          {library}
+          <div className="legend"><span className="mastery new" /> new <span className="mastery learning" /> learning <span className="mastery solid" /> solid <span className="mastery stale" /> stale</div>
+        </aside>
+      )}
 
       <main>
         <div className="top">
@@ -157,7 +185,7 @@ export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: strin
             </div>
             <div className="seg" role="group" aria-label="Hand">
               {HAND_BUTTONS.map(([h, label]) => (
-                <button key={h} aria-pressed={hand === h} disabled={!template.hands.includes(h)} onClick={() => setHand(h)}>{label}</button>
+                <button key={h} aria-pressed={hand === h} disabled={!template.hands.includes(h) || (!!item && h !== hand)} onClick={() => setHand(h)}>{label}</button>
               ))}
             </div>
             {mode === 'tempo' ? (
@@ -176,7 +204,11 @@ export function Practice({ keyName, onKey }: { keyName: string; onKey: (k: strin
               <h2>Drill complete</h2>
               <p>{summary}</p>
               <button className="btn" onClick={mode === 'tempo' ? start : reset}>Again</button>
-              <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
+              {active ? (
+                <button className="btn primary" onClick={onSessionNext}>{sessionNext ? `Next: ${sessionNext}` : 'Finish session'}</button>
+              ) : (
+                <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
+              )}
             </div>
           ) : null}
           <p className="note">

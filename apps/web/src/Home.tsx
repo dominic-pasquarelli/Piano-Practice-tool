@@ -1,0 +1,101 @@
+import { type ReactElement, useMemo } from 'react';
+import { SKILL_ORDER, describeSkill, drillById, skillOf } from '@ppt/curriculum';
+import { type Mastery, isDue } from '@ppt/progress';
+import { type SessionItem, planSession } from '@ppt/session';
+import { SessionList } from '@ppt/ui';
+import { useProgressVersion } from './hooks';
+import { progress } from './services';
+import { type SessionControls, type SessionSummary, listItems } from './useSession';
+
+const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
+/** How long a finished session stays on the Home screen. */
+const SUMMARY_FOR_MS = 12 * 3600 * 1000;
+
+function headline(items: SessionItem[]): string {
+  const n = (r: SessionItem['reason']): number => items.filter((i) => i.reason === r).length;
+  return [
+    n('review') && plural(n('review'), 'review'),
+    n('new') && `${n('new')} new`,
+    n('practice') && `${n('practice')} to practise`,
+  ].filter(Boolean).join(' · ');
+}
+
+function Summary({ last, onExplore }: { last: SessionSummary; onExplore: () => void }): ReactElement {
+  const played = last.results.filter((r) => r != null) as number[];
+  const avg = played.length ? Math.round((played.reduce((a, b) => a + b, 0) / played.length) * 100) : 0;
+  const moved = last.items.map((it, i) => ({ it, before: it.before, after: last.after[i] })).filter((m) => m.before !== m.after);
+  const name = (it: SessionItem): string => {
+    const d = drillById(it.drill);
+    return d ? `${describeSkill(d, it.key, it.hand).title} (${it.hand === 'B' ? 'both hands' : it.hand === 'L' ? 'left' : 'right'})` : it.skill;
+  };
+  return (
+    <section className="card session-done" aria-label="Session complete">
+      <div className="eyebrow">Session complete</div>
+      <h2>{plural(last.items.length, 'drill')} · {avg}% clean</h2>
+      {moved.length ? (
+        <ul className="moved">
+          {moved.map(({ it, before, after }) => <li key={it.skill}>{name(it)}: <span className={`mastery ${before}`} /> {before} → <span className={`mastery ${after}`} /> {after}</li>)}
+        </ul>
+      ) : <p className="muted">No skill changed level this time. Mastery needs three good runs in a row.</p>}
+      <p className="muted">{last.dueSoon ? `${plural(last.dueSoon, 'skill')} due for review by this time tomorrow.` : 'Nothing due for review by tomorrow.'}</p>
+      <div className="actions"><button className="btn" onClick={onExplore}>Free play in Explore</button></div>
+    </section>
+  );
+}
+
+/** Home: one click to start practising, the last session's result, and overall progress. */
+export function Home({ session, onPlay, onExplore }: { session: SessionControls; onPlay: () => void; onExplore: () => void }): ReactElement {
+  const version = useProgressVersion();
+  const { active, last } = session;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => planSession(progress, { now: Date.now() }), [version]);
+  const counts = useMemo(() => {
+    const now = Date.now(), c: Record<Mastery, number> = { new: 0, learning: 0, solid: 0, stale: 0 };
+    for (const ref of SKILL_ORDER) c[progress.mastery(skillOf(ref), now)]++;
+    const due = SKILL_ORDER.filter((ref) => { const r = progress.get(skillOf(ref)); return r && isDue(r, now); }).length;
+    return { ...c, due, total: SKILL_ORDER.length };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+  const recent = last && Date.now() - last.finishedAt < SUMMARY_FOR_MS ? last : null;
+
+  return (
+    <main className="home">
+      <section className="card today">
+        {active ? (
+          <>
+            <div className="eyebrow">Session in progress</div>
+            <h2>Drill {active.index + 1} of {active.items.length}</h2>
+            <SessionList items={listItems(active.items, active)} label="Session in progress" />
+            <div className="actions">
+              <button className="btn primary big" onClick={onPlay}>Resume session</button>
+              <button className="btn" onClick={session.finish}>End session</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="eyebrow">Today's session</div>
+            <h2>{headline(plan) || 'Nothing to plan'}</h2>
+            <SessionList items={listItems(plan)} label="Today's drills" />
+            <div className="actions">
+              <button className="btn primary big" disabled={!plan.length} onClick={() => { session.start(plan); onPlay(); }}>Start today's session</button>
+            </div>
+            <p className="muted small">Reviews come back after 1, 3, 7 and 16 days while they go well. One new drill unlocks when the one before it is solid.</p>
+          </>
+        )}
+      </section>
+      <div className="home-side">
+        {recent && !active ? <Summary last={recent} onExplore={onExplore} /> : null}
+        <section className="card" aria-label="Progress">
+          <div className="eyebrow">Progress</div>
+          <div className="counts">
+            {(['solid', 'learning', 'stale'] as const).map((m) => (
+              <div key={m}><span className={`mastery ${m}`} /> <b>{counts[m]}</b> {m}</div>
+            ))}
+            <div><span className="mastery new" /> <b>{counts.total - counts.new}</b> of {counts.total} started</div>
+          </div>
+          <p className="muted">{counts.due ? `${plural(counts.due, 'skill')} due for review now.` : 'Nothing due for review right now.'}</p>
+        </section>
+      </div>
+    </main>
+  );
+}

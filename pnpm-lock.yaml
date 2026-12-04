@@ -41,6 +41,9 @@ importers:
       '@ppt/progress':
         specifier: workspace:*
         version: link:../../packages/progress
+      '@ppt/session':
+        specifier: workspace:*
+        version: link:../../packages/session
       '@ppt/theory':
         specifier: workspace:*
         version: link:../../packages/theory

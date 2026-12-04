@@ -16,6 +16,7 @@
     "@ppt/fingering": "workspace:*",
     "@ppt/input": "workspace:*",
     "@ppt/progress": "workspace:*",
+    "@ppt/session": "workspace:*",
     "@ppt/theory": "workspace:*",
     "@ppt/ui": "workspace:*",
     "react": "^19.3.1",

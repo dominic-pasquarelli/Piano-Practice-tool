@@ -75,6 +75,12 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
   }
 }
 
+/** Title and subtitle of a drill in a key for a hand, without building its steps. */
+export function describeSkill(template: DrillTemplate, key: string, hand: HandChoice): { title: string; subtitle: string } {
+  const d = describe(template.recipe, key);
+  return { title: d.title, subtitle: `${HAND_LABEL[hand]} · ${d.what}` };
+}
+
 /** Turn a template into a concrete exercise in a key, for a hand choice. */
 export function expand(template: DrillTemplate, key: string, hand: HandChoice): Exercise {
   const { recipe } = template;
@@ -140,8 +146,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
   return {
     id: skillId(template.id, key, hand),
     skill: skillId(template.id, key, hand),
-    title: d.title,
-    subtitle: `${HAND_LABEL[hand]} · ${d.what}`,
+    ...describeSkill(template, key, hand),
     kind: d.kind,
     context: ctx,
     steps,

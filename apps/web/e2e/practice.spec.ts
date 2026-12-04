@@ -4,6 +4,8 @@ import { expect, test } from './fixtures';
 // The computer keyboard's A key is middle C (MIDI 60) for every drill used here.
 
 test.describe('Practice screen', () => {
+  test.beforeEach(async ({ app }) => { await app.screen('Practice'); });
+
   test('opens on the default drill with no MIDI device', async ({ app, page }) => {
     await expect(page.getByRole('button', { name: /using mouse/ })).toBeVisible();
     await expect(app.prompt).toHaveText('C');

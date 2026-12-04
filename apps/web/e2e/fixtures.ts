@@ -10,8 +10,7 @@ export const test = base.extend<{ app: App }>({
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
-    // Input listeners attach in an effect after the first render; wait for the keyboard to be drawn.
-    await expect(page.locator('.kb .key').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Screen' })).toBeVisible();
     await use(new App(page));
     expect(errors, 'console errors').toEqual([]);
   },
@@ -42,8 +41,16 @@ export class App {
     for (const k of keys) await this.page.keyboard.up(k);
   }
 
-  async screen(name: string): Promise<void> {
+  /** Switch screen from the header. Waits for the screen to be drawn, since input listeners attach after render. */
+  async screen(name: 'Home' | 'Practice' | 'Explore'): Promise<void> {
     await this.page.getByRole('navigation', { name: 'Screen' }).getByRole('button', { name, exact: true }).click();
+    await expect(this.page.locator(name === 'Home' ? '.home' : '.kb .key').first()).toBeVisible();
+  }
+
+  /** Replace saved progress (ProgressStore's storage format) and reload. */
+  async seedProgress(records: Record<string, object>): Promise<void> {
+    await this.page.evaluate((r) => localStorage.setItem('ppt.progress.v1', JSON.stringify(r)), records);
+    await this.page.reload();
   }
 
   /** A drill in the Practice library, matched on its exact title. */

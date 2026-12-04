@@ -4,19 +4,20 @@
   --rh: #2f6fde; --rh-soft: #dbe7fb; --lh: #d9772b; --lh-soft: #fbe8d7; --skin: #eeeae2;
   --ok: #2e9e63; --ok-soft: #d9f0e3; --bad: #d64545; --warn: #b7791f;
   --white-key: #fdfdfb; --key-edge: #b9b5ab; --black-key: #23262e; --key-down: #cfd6e4;
+  --on-accent: #ffffff; /* text on a filled hand-colour or ok-colour surface */
 }
 :root[data-theme="dark"] {
   --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
   --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
   --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
-  --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa;
+  --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa; --on-accent: #0d1420;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
     --rh: #6aa0ff; --rh-soft: #24365a; --lh: #f09a55; --lh-soft: #4a3220; --skin: #2a303c;
     --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
-    --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa;
+    --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa; --on-accent: #0d1420;
   }
 }
 .h-R { --hc: var(--rh); --hs: var(--rh-soft); }
@@ -98,3 +99,21 @@
 .hand .mk-ring { fill: var(--panel); stroke: var(--hc); stroke-width: 2.5; }
 .hand .path { fill: none; stroke: var(--hc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
 .hand .cap { font-size: 12px; color: var(--muted); margin-top: -8px; }
+
+/* Session list */
+.session-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.session-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
+.session-list li.now { background: var(--rh-soft); }
+.session-list li.done { color: var(--muted); }
+.session-list .sl-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.session-list li.now .sl-mark { border-color: var(--rh); color: var(--rh); }
+.session-list li.done .sl-mark { border-color: var(--ok); background: var(--ok); color: var(--panel); }
+.session-list .sl-text { flex: 1; min-width: 0; display: grid; }
+.session-list .sl-text b { font-weight: 600; font-size: 14px; }
+.session-list .sl-text small { color: var(--muted); font-size: 12px; }
+.session-list .sl-tag { flex: none; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.sl-tag.new { color: var(--rh); }
+.sl-tag.review { color: var(--ok); }
+.sl-tag.practice { color: var(--warn); }
+.session-list .sl-score { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ok); }

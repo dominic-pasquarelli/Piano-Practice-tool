@@ -1,0 +1,89 @@
+import { useCallback } from 'react';
+import { describeSkill, drillById } from '@ppt/curriculum';
+import type { Mastery } from '@ppt/progress';
+import { DAY_MS } from '@ppt/progress';
+import { type SessionItem, dueBy } from '@ppt/session';
+import type { SessionListItem } from '@ppt/ui';
+import { usePersistent } from './hooks';
+import { progress } from './services';
+
+/** A session being played. Saved, so it can be left at any drill boundary and resumed. */
+export interface ActiveSession {
+  items: SessionItem[];
+  index: number;
+  /** Accuracy (0-1) of the latest attempt at each item; null until played. */
+  results: (number | null)[];
+  startedAt: number;
+}
+
+export interface SessionSummary {
+  items: SessionItem[];
+  results: (number | null)[];
+  /** Mastery of each item when the session ended. */
+  after: Mastery[];
+  /** Skills due within a day of finishing. */
+  dueSoon: number;
+  finishedAt: number;
+}
+
+export interface SessionControls {
+  active: ActiveSession | null;
+  last: SessionSummary | null;
+  start(items: SessionItem[]): void;
+  /** Store the result of an attempt at the current item. */
+  record(accuracy: number): void;
+  /** Move to the next item, or finish after the last one. */
+  next(): void;
+  /** End now; items not played are left out of the summary. */
+  finish(): void;
+}
+
+const REASON_TAG = { review: 'Review', new: 'New', practice: 'Practice' } as const;
+
+/** Display rows for a list of session items. Pass the active session to mark progress through it. */
+export function listItems(items: SessionItem[], active?: ActiveSession | null): SessionListItem[] {
+  return items.map((it, i) => {
+    const d = drillById(it.drill);
+    const text = d ? describeSkill(d, it.key, it.hand) : { title: it.skill, subtitle: '' };
+    const result = active?.results[i];
+    return {
+      title: text.title,
+      detail: text.subtitle.split(' · ')[0],
+      tag: REASON_TAG[it.reason],
+      tagKind: it.reason,
+      state: !active ? undefined : i === active.index ? 'now' : result != null ? 'done' : 'next',
+      score: result != null && i !== active?.index ? `${Math.round(result * 100)}%` : undefined,
+    };
+  });
+}
+
+export function useSession(): SessionControls {
+  const [active, setActive] = usePersistent<ActiveSession | null>('ppt.session', null);
+  const [last, setLast] = usePersistent<SessionSummary | null>('ppt.lastSession', null);
+
+  const finishWith = useCallback((s: ActiveSession) => {
+    const played = s.items.map((_, i) => i).filter((i) => s.results[i] != null);
+    const now = Date.now();
+    setLast({
+      items: played.map((i) => s.items[i]),
+      results: played.map((i) => s.results[i]),
+      after: played.map((i) => progress.mastery(s.items[i].skill, now)),
+      dueSoon: dueBy(progress, now + DAY_MS),
+      finishedAt: now,
+    });
+    setActive(null);
+  }, [setActive, setLast]);
+
+  return {
+    active,
+    last,
+    start: useCallback((items) => setActive({ items, index: 0, results: items.map(() => null), startedAt: Date.now() }), [setActive]),
+    record: useCallback((accuracy) => setActive((s) => s && { ...s, results: s.results.map((r, i) => (i === s.index ? accuracy : r)) }), [setActive]),
+    next: useCallback(() => {
+      if (!active) return;
+      if (active.index + 1 < active.items.length) setActive({ ...active, index: active.index + 1 });
+      else finishWith(active);
+    }, [active, setActive, finishWith]),
+    finish: useCallback(() => { if (active) finishWith(active); }, [active, finishWith]),
+  };
+}
