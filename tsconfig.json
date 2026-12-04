@@ -12,5 +12,5 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["packages/*/src", "apps/web/src"]
+  "include": ["packages/*/src", "apps/web/src", "apps/web/e2e", "apps/web/playwright.config.ts"]
 }

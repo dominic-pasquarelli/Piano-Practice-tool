@@ -28,14 +28,22 @@ Plug in the keyboard and allow MIDI access; without one, click the on-screen key
 | `pnpm dev` | Web app with hot reload |
 | `pnpm build` | Production build into `apps/web/dist` |
 | `pnpm test` | Unit tests for the core packages |
+| `pnpm e2e` | Browser smoke tests (Playwright) for the web app; starts its own dev server on port 5174 |
 | `pnpm typecheck` | TypeScript check across the workspace |
 | `pnpm desktop` | Build the web app and open it in Electron |
 | `pnpm desktop:dev` | Open Electron against the running dev server |
+
+The browser tests need Playwright's Chromium once per machine:
+
+```bash
+pnpm --filter @ppt/web exec playwright install chromium
+```
 
 ## Layout
 
 ```
 apps/web           React app: Practice and Explore screens
+apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
 packages/fingering         fingering tables, hand-motion derivation               (pure)

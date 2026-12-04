@@ -9,7 +9,8 @@
     "desktop": "pnpm --filter @ppt/desktop start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "desktop:dev": "pnpm --filter @ppt/desktop dev"
+    "desktop:dev": "pnpm --filter @ppt/desktop dev",
+    "e2e": "pnpm --filter @ppt/web e2e"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
