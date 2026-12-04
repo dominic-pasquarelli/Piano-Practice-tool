@@ -54,7 +54,10 @@ For scale drills the same strip shows scale degrees. Doubles as the step progres
 
 ### P5 · Transport
 - Mode switch: **Wait** (advance when correct) or **Tempo** (metronome, timing judged).
-- Tempo control, count-in, loop toggle, restart.
+- Tempo control, count-in, restart.
+- **Loop** toggle: the drill repeats until switched off. Works in both modes; in Tempo mode the next pass starts on the
+  next beat with no count-in, and the waterfall shows the start of the next pass coming. Switching Loop off ends the drill
+  at the end of the current pass. The pass number and last pass score are shown, and the summary covers all passes.
 - Hand selector: `L`, `R`, `Both`.
 
 ### P6 · Feedback
@@ -117,6 +120,9 @@ as printed music does. Read-only; it exists so notation becomes familiar by asso
 | **Recall** | Expected notes are down, with labels hidden | "Play D minor, first inversion" with nothing lit. |
 | **Explore** | Never; nothing is expected | Naming what is played, building the ear to hand link. |
 | **Jam** | The backing loop moves on | Freestyle with guard rails that are removed over time. |
+
+Loop is a modifier on Wait, Tempo and Recall rather than a mode of its own. Later refinements: loop a selected range of steps
+(for one awkward change), and raise the tempo automatically after a set number of clean passes.
 
 ## Session flow
 

@@ -13,7 +13,7 @@ Each phase ends with something playable. Phases are small enough to stop after a
 ## Phase 1 · First guided drill
 - `theory`: notes, intervals, major and minor scales, triads.
 - `fingering`: scale table and triad rules from the curriculum doc.
-- `exercise-engine`: wait mode, step evaluator, results.
+- `exercise-engine`: wait mode, step evaluator, results, whole-drill loop.
 - `fingering`: `motionBetween` for hold / move / lift / thumb-under.
 - `ui`: prompt card (P3) with staff (P13), hand diagram with motion cues (P2), progression strip (P4),
   waterfall in step-advance form (P12), feedback (P6), label toggles (P9).
@@ -29,7 +29,7 @@ Each phase ends with something playable. Phases are small enough to stop after a
 
 ## Phase 3 · Time
 - `audio`: metronome on the audio clock, count-in.
-- `exercise-engine`: tempo mode, timing judgement; recall mode.
+- `exercise-engine`: tempo mode, timing judgement; recall mode; gapless looping on the beat, range loop, auto tempo-up.
 - `ui`: transport (P5); waterfall scrolling on the audio clock with beat lines and count-in.
 - Content: stage 5.
 - **Exit**: play I–V–vi–IV in three keys in tempo mode and get a timing report.

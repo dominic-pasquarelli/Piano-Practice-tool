@@ -101,10 +101,12 @@ type Exercise = {
   steps: Step[];
   mode: 'wait' | 'tempo';
   tempo?: number;
+  repeat?: 'once' | 'loop' | { from: number; to: number };   // loop the whole drill or a range of steps
 };
 
 type StepResult = {
   stepIndex: number;
+  pass: number;                         // 0-based repetition count when looping
   correct: boolean;
   wrongNotes: number[];                 // pressed but not expected
   timingMs?: number;                    // tempo mode: signed offset from the beat

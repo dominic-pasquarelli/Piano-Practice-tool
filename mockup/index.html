@@ -222,6 +222,7 @@
         <output id="bpm">60 bpm</output>
         <button class="btn" id="faster" aria-label="Faster">+</button>
       </div>
+      <button class="toggle" id="tLoop" aria-pressed="false" title="Repeat this drill until switched off (L)">⟳ Loop</button>
       <span class="spacer"></span>
       <button class="btn" id="restart">Restart</button>
     </div>
@@ -236,7 +237,8 @@
   <p class="note">Mockup only. Click keys, or use <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> for C4 to C5
     and <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys. A MIDI keyboard works in Chrome or Edge.
     In Wait mode clicked keys stay down until the step completes, so chords can be built with a mouse.
-    In Tempo mode press <kbd>Space</kbd> or Start, then play each block as it reaches the line.</p>
+    In Tempo mode press <kbd>Space</kbd> or Start, then play each block as it reaches the line.
+    Loop (<kbd>L</kbd>) repeats the drill without stopping; switch it off to finish at the end of the current pass.</p>
 </div>
 
 <script>
@@ -266,7 +268,8 @@ const NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const isBlack = m => [1,3,6,8,10].includes(m % 12);
 const nm = m => NAMES[m % 12];
 const state = { drill: 'prog', mode: 'wait', bpm: 60, step: 0, status: [], down: new Set(), latched: new Set(),
-  misses: 0, stepDirty: false, finished: false, running: false, startAt: 0, playhead: 0, lastBeat: null, offsets: [], lastOff: null };
+  misses: 0, stepDirty: false, finished: false, running: false, startAt: 0, playhead: 0, lastBeat: null, offsets: [], lastOff: null,
+  loop: false, pass: 0, base: 0, judged: 0, hits: 0, clean: 0, passGood: 0, lastPass: null };   // base = beat at which the current pass starts
 const $ = id => document.getElementById(id);
 const keyEl = new Map();
 const drill = () => DRILLS[state.drill];
@@ -305,12 +308,13 @@ function buildFall() {
   $('lane').querySelectorAll('.oct').forEach(e => e.remove());
   $('lane').insertAdjacentHTML('afterbegin', html);
   html = '';
-  for (let b = -COUNT_IN; b <= d.total + 4; b++)
+  const copies = state.loop ? 2 : 1;
+  for (let b = state.base - COUNT_IN; b <= state.base + d.total * copies + 4; b++)
     html += '<div class="beat' + (b % 4 === 0 ? ' bar' : '') + '" style="bottom:' + b * PPB + 'px"></div>';
-  d.steps.forEach((s, i) => s.notes.forEach(n => {
+  for (let k = 0; k < copies; k++) d.steps.forEach((s, i) => s.notes.forEach(n => {
     const g = geom(n.midi);
-    html += '<div class="blk" data-i="' + i + '" style="left:' + g.left + '%;width:calc(' + g.width + '% - 2px);bottom:' +
-      d.t[i] * PPB + 'px;height:' + (s.dur * PPB - 4) + 'px">' + n.finger + '</div>';
+    html += '<div class="blk" data-i="' + i + '" data-k="' + k + '" style="left:' + g.left + '%;width:calc(' + g.width + '% - 2px);bottom:' +
+      (state.base + k * d.total + d.t[i]) * PPB + 'px;height:' + (s.dur * PPB - 4) + 'px">' + n.finger + '</div>';
   }));
   $('fall').innerHTML = html;
 }
@@ -408,7 +412,7 @@ function noteOn(m, latch) {
   if (!latch) state.down.add(m);
   if (state.finished) return;
   const d = drill(), targets = d.steps[state.step].notes.map(n => n.midi);
-  const live = state.mode === 'wait' || (state.running && state.playhead >= d.t[state.step] - 0.5);
+  const live = state.mode === 'wait' || (state.running && state.playhead >= state.base + d.t[state.step] - 0.5);
   if (targets.includes(m)) { if (latch && state.mode === 'wait') state.latched.add(m); evaluate(); render(); }
   else if (live) {
     state.misses++; state.stepDirty = true;
@@ -424,7 +428,7 @@ function evaluate() {
   const d = drill(), i = state.step;
   if (!d.steps[i].notes.every(n => state.down.has(n.midi) || state.latched.has(n.midi))) return;
   if (state.mode === 'wait') judge('hit');
-  else if (state.running && state.playhead >= d.t[i] - 0.5) judge('hit', (state.playhead - d.t[i]) * beatMs());
+  else if (state.running && state.playhead >= state.base + d.t[i] - 0.5) judge('hit', (state.playhead - state.base - d.t[i]) * beatMs());
 }
 
 function judge(result, offsetMs) {
@@ -434,16 +438,21 @@ function judge(result, offsetMs) {
     if (offsetMs != null) { state.offsets.push(offsetMs); state.lastOff = offsetMs; }
     d.steps[i].notes.forEach(n => { const el = keyEl.get(n.midi); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 300); });
   } else state.lastOff = null;
-  state.clean += result === 'hit' && !state.stepDirty ? 1 : 0;
+  const good = result === 'hit' && !state.stepDirty ? 1 : 0;
+  state.judged++; state.hits += result === 'hit' ? 1 : 0; state.clean += good; state.passGood += good;
   state.latched.clear(); state.stepDirty = false;
   if (i + 1 < d.steps.length) state.step++;
-  else { state.finished = true; state.running = false; $('summary').classList.add('show'); }
+  else if (state.loop) {                       // next pass starts on the next beat, no count-in, no summary
+    state.lastPass = state.passGood; state.passGood = 0;
+    state.pass++; state.base += d.total; state.step = 0; state.status = []; buildFall();
+  } else { state.finished = true; state.running = false; $('summary').classList.add('show'); }
   render();
 }
 
 function reset(id) {
   Object.assign(state, { drill: id || state.drill, step: 0, status: [], misses: 0, clean: 0, stepDirty: false, finished: false,
-    running: false, lastBeat: null, offsets: [], lastOff: null, playhead: state.mode === 'tempo' ? -COUNT_IN : 0 });
+    running: false, lastBeat: null, offsets: [], lastOff: null,
+    pass: 0, base: 0, judged: 0, hits: 0, passGood: 0, lastPass: null, playhead: state.mode === 'tempo' ? -COUNT_IN : 0 });
   state.latched.clear(); $('summary').classList.remove('show');
   document.querySelectorAll('[data-drill]').forEach(b => b.setAttribute('aria-pressed', b.dataset.drill === state.drill));
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
@@ -463,10 +472,10 @@ function frame(now) {
       const b = Math.floor(state.playhead);
       if (b !== state.lastBeat) { state.lastBeat = b; click(b % 4 === 0); }
       evaluate();
-      if (!state.finished && state.playhead > d.t[state.step] + 0.6) judge('miss');
+      if (!state.finished && state.playhead > state.base + d.t[state.step] + 0.6) judge('miss');
     }
   } else {
-    const target = state.finished ? d.total : d.t[state.step];
+    const target = state.base + (state.finished ? d.total : d.t[state.step]);
     state.playhead = reduceMotion ? target : state.playhead + (target - state.playhead) * 0.2;
   }
   $('fall').style.transform = 'translateY(' + state.playhead * PPB + 'px)';
@@ -500,7 +509,7 @@ function render() {
     });
   }
   $('fall').querySelectorAll('.blk').forEach(b => { const i = +b.dataset.i;
-    b.className = 'blk ' + (state.status[i] || (i === state.step && !fin ? 'now' : '')); });
+    b.className = 'blk ' + (b.dataset.k === '1' ? '' : state.status[i] || (i === state.step && !fin ? 'now' : '')); });
 
   $('handR').innerHTML = handSvg('R', fin ? [] : s.notes.map(n => n.finger), mv);
   $('handL').innerHTML = handSvg('L', [], { f: {}, lift: [], under: false });
@@ -508,12 +517,13 @@ function render() {
 
   const wrong = state.misses + ' wrong note' + (state.misses === 1 ? '' : 's');
   const off = state.lastOff == null ? '' : ' · last: ' + (Math.abs(state.lastOff) < 40 ? 'on the beat' : Math.round(Math.abs(state.lastOff)) + ' ms ' + (state.lastOff < 0 ? 'early' : 'late'));
-  $('stats').textContent = 'Step ' + Math.min(state.step + 1, total) + ' of ' + total + ' · ' + wrong + off;
+  const pass = state.loop || state.pass ? 'Pass ' + (state.pass + 1) + (state.lastPass == null ? '' : ' (last: ' + state.lastPass + '/' + total + ' clean)') + ' · ' : '';
+  $('stats').textContent = pass + 'Step ' + Math.min(state.step + 1, total) + ' of ' + total + ' · ' + wrong + off;
+  const passes = state.pass ? ' over ' + (state.pass + 1) + ' passes' : '';
   if (state.mode === 'tempo') {
-    const hits = state.status.filter(x => x === 'hit').length;
     const avg = state.offsets.length ? Math.round(state.offsets.reduce((a, v) => a + Math.abs(v), 0) / state.offsets.length) : 0;
-    $('sumtext').textContent = hits + ' of ' + total + ' steps in time · average ' + avg + ' ms off the beat · ' + wrong;
-  } else $('sumtext').textContent = state.clean + ' of ' + total + ' steps clean · ' + wrong;
+    $('sumtext').textContent = state.hits + ' of ' + state.judged + ' steps in time' + passes + ' · average ' + avg + ' ms off the beat · ' + wrong;
+  } else $('sumtext').textContent = state.clean + ' of ' + state.judged + ' steps clean' + passes + ' · ' + wrong;
   $('restart').textContent = state.mode === 'tempo' && !state.running ? 'Start' : 'Restart';
   $('restart').classList.toggle('primary', state.mode === 'tempo' && !state.running && !fin);
 }
@@ -537,6 +547,7 @@ const KEYMAP = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, 
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Space' && state.mode === 'tempo') { e.preventDefault(); start(); return; }
+  if (e.key.toLowerCase() === 'l') { $('tLoop').click(); return; }
   const m = KEYMAP[e.key.toLowerCase()]; if (m) noteOn(m, false);
 });
 addEventListener('keyup', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m) noteOff(m); });
@@ -582,6 +593,7 @@ const toggle = (btn, fn) => $(btn).addEventListener('click', () => {
   const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', on); fn(on); });
 toggle('tNames', on => $('kb').classList.toggle('no-names', !on));
 toggle('tFingers', on => $('kb').classList.toggle('no-fingers', !on));
+toggle('tLoop', on => { state.loop = on; buildFall(); render(); });
 toggle('tFall', on => $('lane').classList.toggle('hidden', !on));
 
 setTheme(THEMES.includes(saved) ? saved : 'auto');
