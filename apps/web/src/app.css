@@ -100,3 +100,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .beats span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
 .beats span.on { background: var(--rh); border-color: var(--rh); }
 .beats span.on:first-child { transform: scale(1.25); }
+.strip .chip { font: inherit; color: inherit; cursor: pointer; }
+.chip.part { background: var(--rh-soft); }
+.chip.outside { opacity: .45; }
+.part-line { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--rh); text-decoration: underline; font-size: inherit; }
+.recall-note { color: var(--muted); margin: 18px 0; }

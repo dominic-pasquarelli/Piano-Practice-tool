@@ -8,6 +8,17 @@ export interface DrillOptions {
   mode: Mode;
   bpm: number;
   loop: boolean;
+  /** Play (or loop) only these steps. */
+  range?: { from: number; to: number } | null;
+}
+
+export interface AttemptInfo {
+  /** Clean (or in-time) steps over steps in a pass, 0-1. */
+  accuracy: number;
+  /** 'pass' when a looped pass completes, 'finish' at the end of the drill. */
+  end: 'pass' | 'finish';
+  /** True when only a range of steps was played. */
+  partial: boolean;
 }
 
 export interface DrillView {
@@ -28,10 +39,14 @@ const reduceMotion = (): boolean => typeof matchMedia !== 'undefined' && matchMe
 
 /**
  * Wires a DrillRun to input, audio, the animation clock and the waterfall.
- * `onAttempt` is called with accuracy (0-1) each time a pass of the drill is completed.
+ * `onAttempt` is called each time a pass of the drill is completed.
+ * A tempo change does not restart the run: it carries on at the new speed.
  */
-export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefObject<WaterfallHandle | null>, onAttempt: (accuracy: number) => void): DrillView {
-  const { mode, bpm, loop } = opts;
+export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefObject<WaterfallHandle | null>, onAttempt: (a: AttemptInfo) => void): DrillView {
+  const { mode, bpm, loop, range } = opts;
+  const bpmNow = useRef(bpm);
+  bpmNow.current = bpm;
+  const rangeKey = range ? `${range.from}-${range.to}` : '';
   const [nonce, setNonce] = useState(0);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [flash, setFlash] = useState<Map<number, 'hit' | 'wrong'>>(() => new Map());
@@ -40,10 +55,11 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   const attempt = useRef(onAttempt);
   attempt.current = onAttempt;
 
-  // A new run whenever the drill, mode or tempo changes, or on restart. Loop can change mid-run.
+  // A new run whenever the drill, mode or range changes, or on restart. Loop and tempo can change mid-run.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useMemo(() => new DrillRun(exercise, { mode, bpm, loop }), [exercise, mode, bpm, nonce]);
+  const run = useMemo(() => new DrillRun(exercise, { mode, bpm: bpmNow.current, loop, range: range ?? undefined }), [exercise, mode, rangeKey, nonce]);
   run.loop = loop;
+  useEffect(() => { run.setBpm(bpm, performance.now()); }, [run, bpm]);
 
   const flashKey = useCallback((midi: number, kind: 'hit' | 'wrong') => {
     setFlash((prev) => new Map(prev).set(midi, kind));
@@ -62,8 +78,8 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
       changed = true;
       if (e.type === 'wrong') flashKey(e.midi, 'wrong');
       else if (e.type === 'step' && e.result.status === 'hit') e.notes.forEach((m) => flashKey(m, 'hit'));
-      else if (e.type === 'pass') attempt.current(e.clean / run.exercise.steps.length);
-      else if (e.type === 'finish') attempt.current(run.passClean / run.exercise.steps.length);
+      else if (e.type === 'pass') attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange });
+      else if (e.type === 'finish') attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange });
     }
     if (changed) bump();
   }, [run, flashKey]);

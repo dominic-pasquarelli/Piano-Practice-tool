@@ -6,6 +6,24 @@ export interface RunOptions {
   loop: boolean;
   /** Beats of count-in before the first step in tempo mode. */
   countIn?: number;
+  /** Play only steps `from` to `to` (inclusive, 0-based), e.g. to loop one awkward change. */
+  range?: { from: number; to: number };
+}
+
+/** Speed up after a run of clean passes: `step` bpm after every `after` clean passes in a row, up to `max`. */
+export interface TempoRamp {
+  after: number;
+  step: number;
+  max: number;
+}
+
+export const DEFAULT_RAMP: TempoRamp = { after: 3, step: 5, max: 160 };
+
+/** Tempo and clean-pass streak after a pass. A pass that is not clean resets the streak. */
+export function rampTempo(bpm: number, streak: number, clean: boolean, ramp: TempoRamp = DEFAULT_RAMP): { bpm: number; streak: number } {
+  const run = clean ? streak + 1 : 0;
+  if (run < ramp.after || bpm >= ramp.max) return { bpm, streak: run };
+  return { bpm: Math.min(ramp.max, bpm + ramp.step), streak: 0 };
 }
 
 /** How early (in beats) a step may be played and still count, and how late before it is a miss. */
@@ -16,13 +34,19 @@ export const LATE_WINDOW = 0.6;
  * One attempt at an exercise: a state machine fed with note events and clock ticks.
  * Pure logic: time is always passed in, nothing here touches the DOM, MIDI or audio.
  *
- * All positions are in beats. `base` is the beat at which the current pass starts, so looping
- * is just "advance base by the exercise length"; the waterfall and the judge share `playhead`.
+ * All positions are in beats. Step i of the current pass sits at `base + starts[i]`, so looping is
+ * just "advance base by the length of a pass"; the waterfall and the judge share `playhead`.
+ * With a range, a pass is steps `first` to `last` and base starts at -starts[first], so the first
+ * step played is always due at beat 0.
  */
 export class DrillRun {
   readonly starts: number[];
+  /** Length of the whole exercise in beats. */
   readonly total: number;
   readonly countIn: number;
+  /** First and last step of a pass (the whole exercise unless a range was given). */
+  readonly first: number;
+  readonly last: number;
   mode: Mode;
   bpm: number;
   loop: boolean;
@@ -59,19 +83,37 @@ export class DrillRun {
     this.loop = opts.loop;
     this.countIn = opts.countIn ?? 4;
     this.playhead = this.mode === 'tempo' ? -this.countIn : 0;
+    const n = exercise.steps.length;
+    this.first = Math.min(Math.max(opts.range?.from ?? 0, 0), n - 1);
+    this.last = Math.min(Math.max(opts.range?.to ?? n - 1, this.first), n - 1);
+    this.step = this.first;
+    this.base = -this.starts[this.first];
   }
 
   get beatMs(): number { return 60000 / this.bpm; }
+  /** Beats in one pass: the whole exercise, or the range. */
+  get passBeats(): number { return this.starts[this.last] + this.exercise.steps[this.last].dur - this.starts[this.first]; }
+  /** Steps in one pass. */
+  get stepCount(): number { return this.last - this.first + 1; }
+  get isRange(): boolean { return this.stepCount < this.exercise.steps.length; }
   /** Beat at which the current step is due. */
   get due(): number { return this.base + this.starts[this.step]; }
   /** Where the waterfall should sit in wait mode. */
-  get restPlayhead(): number { return this.base + (this.finished ? this.total : this.starts[this.step]); }
+  get restPlayhead(): number { return this.base + (this.finished ? this.starts[this.first] + this.passBeats : this.starts[this.step]); }
   get targets(): number[] { return this.finished ? [] : this.exercise.steps[this.step].expect.map((n) => n.midi); }
   get averageOffsetMs(): number {
     const t = this.results.filter((r) => r.timingMs != null).map((r) => Math.abs(r.timingMs!));
     return t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0;
   }
   isHeld(midi: number): boolean { return this.down.has(midi) || this.latched.has(midi); }
+
+  /** Change tempo without a jump: in a running tempo drill the playhead carries on from where it is. */
+  setBpm(bpm: number, nowMs: number): void {
+    if (this.mode !== 'tempo' || !this.running) { this.bpm = bpm; return; }
+    this.playhead = (nowMs - this.startMs) / this.beatMs - this.countIn;
+    this.bpm = bpm;
+    this.startMs = nowMs - (this.playhead + this.countIn) * this.beatMs;
+  }
 
   /** Tempo mode: begin the count-in. */
   start(nowMs: number): void {
@@ -137,14 +179,14 @@ export class DrillRun {
     if (result.clean) { this.clean++; this.passClean++; }
     this.latched.clear();
     this.dirty = false;
-    if (i + 1 < steps.length) this.step++;
+    if (i < this.last) this.step++;
     else if (this.loop) {
       events.push({ type: 'pass', pass: this.pass, clean: this.passClean });
       this.lastPassClean = this.passClean;
       this.passClean = 0;
       this.pass++;
-      this.base += this.total;
-      this.step = 0;
+      this.base += this.passBeats;
+      this.step = this.first;
       this.status = [];
     } else {
       this.finished = true;

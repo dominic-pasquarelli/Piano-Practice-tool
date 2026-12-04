@@ -70,4 +70,46 @@ test.describe('Practice screen', () => {
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(app.overlay).toHaveText(/^[1-4]$/);
   });
+
+  test('Recall hides the lit keys, staff and waterfall until the drill is done', async ({ app, page }) => {
+    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Recall' }).click();
+    await expect(page.locator('.kb .key.target')).toHaveCount(0);
+    await expect(page.locator('.staff')).toHaveCount(0);
+    await expect(page.locator('.lane')).toHaveCount(0);
+    await expect(app.key(60).locator('.nm')).toHaveCount(0);
+    await app.chord('adg');                   // C
+    await expect(app.prompt).toHaveText('G/B');
+    await app.click(59, 62, 67);
+    await app.click(60, 64, 69);
+    await app.click(60, 65, 69);
+    await expect(app.summary).toContainText('4 of 4 steps clean');
+    await expect(page.locator('.staff')).toBeVisible();
+  });
+
+  test('loops just a part of the drill and does not save it as an attempt', async ({ app, page }) => {
+    const chips = page.locator('.strip .chip');
+    await chips.nth(1).click();               // G/B
+    await chips.nth(2).click();               // Am/C
+    await expect(app.stats).toContainText('Steps 2–3 only');
+    await expect(page.getByRole('button', { name: /Loop/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.prompt).toHaveText('G/B');
+    await app.click(59, 62, 67);
+    await app.click(60, 64, 69);
+    await expect(app.stats).toContainText('Pass 2 (last: 2/2 clean)');
+    await expect(app.prompt).toHaveText('G/B');
+    await expect(app.drill('I – V – vi – IV').locator('.mastery')).toHaveClass(/new/);
+    await page.getByRole('button', { name: 'Whole drill' }).click();
+    await expect(app.prompt).toHaveText('C');
+  });
+
+  test('changing the tempo does not restart a running drill', async ({ app, page }) => {
+    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Tempo' }).click();
+    await expect(page.getByRole('button', { name: 'Speed up' })).toBeVisible();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(app.overlay).toHaveText(/^[1-4]$/);
+    await page.getByRole('button', { name: 'Faster' }).click();
+    await expect(page.locator('.tempo output')).toHaveText('70 bpm');
+    await expect(app.overlay).not.toHaveText('Press Start or Space');
+    await expect(page.getByRole('button', { name: 'Restart' })).toBeVisible();
+  });
 });

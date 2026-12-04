@@ -20,7 +20,7 @@ export interface SkillRecord {
 export interface Attempt {
   /** Clean (or in-time) steps divided by steps judged. */
   accuracy: number;
-  mode: 'wait' | 'tempo';
+  mode: 'wait' | 'tempo' | 'recall';
   bpm?: number;
   /** ms since epoch */
   at: number;

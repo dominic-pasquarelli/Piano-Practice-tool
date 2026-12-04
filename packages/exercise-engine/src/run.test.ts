@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrillRun, type Exercise, type RunEvent } from './index';
+import { DrillRun, type Exercise, type RunEvent, rampTempo } from './index';
 
 const note = (midi: number) => ({ midi, hand: 'R' as const, finger: 1 as const, spelling: { letter: 0, accidental: 0, octave: 4 } });
 const ex: Exercise = {
@@ -91,5 +91,48 @@ describe('tempo mode', () => {
     expect([r.pass, r.base, r.due]).toEqual([1, 4, 4]);          // next pass's first step is due at beat 4 = 6000 ms
     r.noteOff(60); r.noteOn(60, 6010);
     expect(r.step).toBe(1);
+  });
+});
+
+describe('range', () => {
+  it('plays only the chosen steps and loops back to the first of them', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: true, range: { from: 1, to: 2 } });
+    expect([r.step, r.stepCount, r.passBeats, r.restPlayhead, r.isRange]).toEqual([1, 2, 2, 0, true]);
+    r.noteOn(62, 0);
+    expect(types(r.noteOn(64, 0))).toEqual(['step', 'pass']);
+    expect([r.step, r.pass, r.base, r.restPlayhead, r.lastPassClean]).toEqual([1, 1, 0, 2, 2]);   // base moved one pass (2 beats) from -2
+    r.loop = false;
+    r.noteOn(62, 0); r.noteOff(64);
+    expect(types(r.noteOn(64, 0))).toEqual(['step', 'finish']);
+    expect(r.restPlayhead).toBe(4);
+  });
+  it('makes the first step of the range due right after the count-in', () => {
+    const r = new DrillRun(ex, { mode: 'tempo', bpm: 60, loop: false, countIn: 2, range: { from: 1, to: 1 } });
+    r.start(0);
+    expect(r.due).toBe(0);
+    expect(types(r.noteOn(62, 2000))).toEqual(['step', 'finish']);
+    expect(r.results[0]).toMatchObject({ stepIndex: 1, status: 'hit', timingMs: 0 });
+  });
+  it('clamps a range that runs off the end', () => {
+    const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false, range: { from: 2, to: 9 } });
+    expect([r.first, r.last]).toEqual([2, 2]);
+  });
+});
+
+describe('tempo changes', () => {
+  it('keeps the playhead when the tempo changes mid-run', () => {
+    const r = new DrillRun(ex, { mode: 'tempo', bpm: 60, loop: true, countIn: 2 });
+    r.start(0);
+    r.tick(3000);                                    // playhead 1
+    r.setBpm(120, 3000);
+    r.tick(3500);
+    expect(r.playhead).toBe(2);                      // half a second is now a whole beat
+  });
+  it('speeds up after three clean passes in a row, and only then', () => {
+    let t = { bpm: 60, streak: 0 };
+    const seq = [true, true, false, true, true, true, true].map((clean) => (t = rampTempo(t.bpm, t.streak, clean)).bpm);
+    expect(seq).toEqual([60, 60, 60, 60, 60, 65, 65]);
+    expect(rampTempo(158, 2, true).bpm).toBe(160);
+    expect(rampTempo(160, 2, true).bpm).toBe(160);
   });
 });

@@ -11,9 +11,13 @@ export interface WaterfallProps {
   ref?: Ref<WaterfallHandle>;
   range?: KeyRange;
   steps: Step[];
-  /** Start beat of each step within one pass. */
+  /** Start beat of each step within the exercise. */
   starts: number[];
+  /** Beats in one pass (the whole exercise or the looped range). */
   total: number;
+  /** First and last step of a pass; default the whole exercise. */
+  first?: number;
+  last?: number;
   /** Beat at which the current pass starts. */
   base: number;
   /** Also draw the next pass so the loop point is visible. */
@@ -30,6 +34,7 @@ export interface WaterfallProps {
 /** P12: falling-note lane. A pure function of its props plus the playhead; it has no clock of its own. */
 export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactElement {
   const { range = RANGE_49, steps, starts, total, base, loop, countIn, status, current, overlay, pixelsPerBeat: ppb = 46, ref } = props;
+  const first = props.first ?? 0, last = props.last ?? steps.length - 1;
   const layout = useMemo(() => layoutKeys(range), [range]);
   const fall = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => ({
@@ -38,13 +43,14 @@ export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactEl
 
   const copies = loop ? 2 : 1;
   const beats: ReactElement[] = [];
-  for (let b = base - countIn; b <= base + total * copies + 4; b++) {
+  const from = base + starts[first];
+  for (let b = from - countIn; b <= from + total * copies + 4; b++) {
     beats.push(<div key={b} className={`beat${b % 4 === 0 ? ' bar' : ''}`} style={{ bottom: b * ppb }} />);
   }
   const blocks: ReactElement[] = [];
   for (let k = 0; k < copies; k++) {
     steps.forEach((s, i) => s.expect.forEach((n) => {
-      if (n.midi < range.lo || n.midi > range.hi) return;
+      if (i < first || i > last || n.midi < range.lo || n.midi > range.hi) return;
       const col = layout.column(n.midi);
       const state = k > 0 ? '' : status[i] ?? (i === current ? 'now' : '');
       blocks.push(
