@@ -84,6 +84,7 @@
 .staff text.lab.sm { font-size: 10px; }
 .staff text.acc { fill: currentColor; font-size: 13px; text-anchor: end; }
 .staff text.sig { fill: var(--ink); font-size: 14px; text-anchor: middle; }
+.staff text.page { fill: var(--muted); font-size: 11px; }
 .staff rect.cur { fill: var(--hs); }
 
 /* P2 Hand diagram */

@@ -54,6 +54,15 @@ export function majorScaleFingering(tonicPc: number, hand: Hand): Finger[] | nul
   return scaleFingering('major', tonicPc, hand);
 }
 
+/**
+ * Two-octave fingering (15 notes) from a one-octave one. The middle tonic takes the finger that carries
+ * the pattern on: the right hand repeats its first octave without the top note, the left hand continues
+ * from its top note. Gives the standard fingerings for every key in the tables.
+ */
+export function twoOctaveFingering(one: Finger[], hand: Hand): Finger[] {
+  return hand === 'R' ? [...one.slice(0, 7), ...one] : [...one, ...one.slice(1)];
+}
+
 /** Five-finger pattern: one finger per note, ascending. */
 export function fiveFingerFingering(hand: Hand): Finger[] {
   return hand === 'R' ? [1, 2, 3, 4, 5] : [5, 4, 3, 2, 1];

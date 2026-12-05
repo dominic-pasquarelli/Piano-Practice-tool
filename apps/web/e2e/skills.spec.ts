@@ -11,7 +11,7 @@ test.describe('Skill map', () => {
     await page.getByRole('button', { name: 'Open the skill map' }).click();
     const open = page.locator('.skill-map .sm-chip:not(.locked)');
     await expect(open).toHaveCount(1);
-    await expect(open).toHaveAttribute('title', 'C major five-finger pattern, right hand: not started');
+    await expect(open).toHaveAttribute('title', 'Finger numbers in C position, right hand: not started');
     await expect(page.locator('.skill-map .sm-chip.locked').first()).toBeDisabled();
     await expect(app.page.locator('.skill-map thead th')).toHaveCount(13);
   });

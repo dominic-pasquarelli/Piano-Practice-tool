@@ -26,10 +26,11 @@ describe('unlock graph', () => {
     expect(ids(prerequisites({ drill: 'scale.up', key: 'C', hand: 'R' }))).toEqual(['five.minor.C.R']);
     expect(ids(prerequisites({ drill: 'bass.251', key: 'C', hand: 'B' }))).toEqual(['prog.251.C.R', 'lh.root.1451.C.L']);
     expect(ids(prerequisites({ drill: 'minor.up', key: 'C', hand: 'R' }))).toEqual(['scale.updown.C.R']);
-    expect(prerequisites({ drill: 'five.major', key: 'C', hand: 'R' })).toEqual([]);
+    expect(ids(prerequisites({ drill: 'five.major', key: 'C', hand: 'R' }))).toEqual(['orient.octaves.C.B']);   // after orientation
+    expect(prerequisites({ drill: 'orient.fingers', key: 'C', hand: 'R' })).toEqual([]);
   });
   it('offers skills nearest the start first, with prerequisites always earlier', () => {
-    expect(ids(SKILL_ORDER.slice(0, 4))).toEqual(['five.major.C.R', 'five.major.C.L', 'five.major.G.R', 'five.minor.C.R']);
+    expect(ids(SKILL_ORDER.slice(0, 4))).toEqual(['orient.fingers.C.R', 'orient.fingers.C.L', 'orient.fingers.G.R', 'orient.find.C.R']);
     const pos = new Map(SKILL_ORDER.map((r, i) => [skillOf(r), i]));
     expect(pos.size).toBe(SKILL_ORDER.length);
     for (const r of SKILL_ORDER) for (const p of prerequisites(r)) expect(pos.get(skillOf(p))!, skillOf(r)).toBeLessThan(pos.get(skillOf(r))!);

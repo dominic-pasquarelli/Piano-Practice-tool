@@ -1,5 +1,5 @@
 import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
-import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering } from '@ppt/fingering';
+import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
@@ -11,13 +11,26 @@ export const HAND_LABEL: Record<HandChoice, string> = { L: 'Left hand', R: 'Righ
 
 /** A compact, key-agnostic description of a drill. `expand` turns it into concrete steps. */
 export type Recipe =
+  /** Orientation: the five-finger position played in a mixed order, prompted by finger number. */
+  | { kind: 'fingerNumbers' }
+  /** Orientation: the notes of the key in a mixed order, prompted by name (best with `recall`). */
+  | { kind: 'findNotes' }
+  /** Orientation: the tonic in every octave of the keyboard, low to high. */
+  | { kind: 'octaves' }
   | { kind: 'fiveFinger'; quality: 'major' | 'minor'; direction: 'up' | 'upDown' }
-  | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor' }
+  | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
   | { kind: 'diatonic'; sevenths?: boolean }
   | { kind: 'progression'; numerals: string[]; bass?: boolean }
-  /** Left hand alone: the root of each chord, root and fifth together, or broken (root, fifth, octave, fifth). */
-  | { kind: 'bassLine'; numerals: string[]; pattern: 'root' | 'rootFifth' | 'broken' };
+  /**
+   * Left hand alone: the root of each chord; root and fifth; root and octave; broken (root, fifth, octave, fifth);
+   * or shells for seventh chords (root with the seventh or the third, alternating so the top note moves little).
+   */
+  | { kind: 'bassLine'; numerals: string[]; pattern: BassPattern }
+  /** Both hands: the left hand plays each chord's root while the right hand plays its chord tones, one a beat. */
+  | { kind: 'bassAndTones'; numerals: string[] };
+
+export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell';
 
 export interface DrillTemplate {
   id: string;
@@ -28,6 +41,8 @@ export interface DrillTemplate {
   hands: HandChoice[];
   /** Drills that must be solid (in the first key) before this one unlocks. Default: the drill before it in curriculum order. */
   requires?: string[];
+  /** Always played from the name alone: keys, staff and waterfall stay hidden, as in Recall mode. */
+  recall?: boolean;
 }
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
@@ -56,10 +71,13 @@ function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string
 /** Where left-hand bass notes sit: root between F2 and E3. */
 const BASS_FLOOR = 41;
 
-/** A melodic line played by one or both hands in parallel octaves. */
-function lineSteps(key: string, mode: ScaleType, count: number, fingers: (h: Hand) => Finger[], hand: HandChoice, direction: 'up' | 'upDown', ctx: Spelled[]): Step[] {
+/** A melodic line played by one or both hands in parallel octaves, each hand starting in `octave(hand)`. */
+function lineSteps(
+  key: string, mode: ScaleType, count: number, fingers: (h: Hand) => Finger[], hand: HandChoice, direction: 'up' | 'upDown', ctx: Spelled[],
+  octave: (h: Hand) => number = (h) => OCTAVE[h],
+): Step[] {
   const hs = handsOf(hand);
-  const lines = hs.map((h) => ({ h, midis: scaleMidi(key, mode, OCTAVE[h], count), f: fingers(h) }));
+  const lines = hs.map((h) => ({ h, midis: scaleMidi(key, mode, octave(h), count), f: fingers(h) }));
   const idx = upDown(Array.from({ length: count }, (_, i) => i), direction);
   return idx.map((i) => {
     const expect = lines.map((l) => note(l.midis[i], l.h, l.f[i], ctx));
@@ -78,23 +96,50 @@ function chordStep(chord: DiatonicChord, voicing: { midis: number[]; inversion: 
   };
 }
 
-const BASS_PATTERN = {
+const BASS_PATTERN: Record<BassPattern, { title: string; what: string }> = {
   root: { title: 'Bass roots', what: 'the root of each chord' },
   rootFifth: { title: 'Root and fifth', what: 'root and fifth together' },
+  octave: { title: 'Root and octave', what: 'root and octave together' },
   broken: { title: 'Broken chords', what: 'root, fifth, octave, fifth' },
-} as const;
+  shell: { title: 'Shells', what: 'root with the seventh or third' },
+};
+
+/** Orientation drills: fingers in a mixed order, and scale degrees in a mixed order (0 = tonic, 7 = tonic above). */
+const FINGER_ORDER: Finger[] = [1, 3, 5, 2, 4, 1, 5, 3, 2, 4];
+const FIND_ORDER = [0, 4, 2, 5, 1, 3, 6, 7];
+/** Lowest and highest keys of the 49-key range drills are written for. */
+const KEYS_LO = 36, KEYS_HI = 84;
+/** Right-hand chord tones per chord in `bassAndTones`: low, middle, high, middle of the voicing. */
+const TONE_PATTERN = [0, 1, 2, 1];
+
+/** Lowest tonic of a two-octave scale, so that it fits the 49 keys: right hand from C4 or the octave below, left hand from C2. */
+function twoOctaveStart(tonicPc: number, hand: Hand): number {
+  return hand === 'L' ? KEYS_LO + tonicPc : tonicPc === 0 ? 60 : 48 + tonicPc;
+}
+
+/** Where left-hand shells start: the first top note is placed nearest A3. */
+const SHELL_START = 57;
+
+/** Octave name of a midi note, e.g. 60 → 4. */
+const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 
 function describe(recipe: Recipe, key: string): { title: string; what: string; kind: Exercise['kind'] } {
   const { tonic } = scaleOf(recipe, key);
   const k = noteName(scaleNotes(tonic)[0]);
   const prog = (numerals: string[]): string => `${numerals.join(' – ')} in ${k} major`;
   switch (recipe.kind) {
+    case 'fingerNumbers': return { title: `Finger numbers in ${k} position`, what: 'play the finger the prompt names', kind: 'sequence' };
+    case 'findNotes': return { title: `Find the notes of ${k} major`, what: 'find each note from its name', kind: 'sequence' };
+    case 'octaves': return { title: `Every ${k} on the keyboard`, what: 'low to high, one in each octave', kind: 'sequence' };
     case 'fiveFinger': return { title: `${k} ${recipe.quality} five-finger pattern`, what: recipe.direction === 'up' ? 'up' : 'up and down', kind: 'sequence' };
-    case 'scale': return {
-      title: `${k} ${recipe.quality === 'harmonicMinor' ? 'harmonic minor' : 'major'} scale`,
-      what: recipe.direction === 'up' ? 'one octave up' : 'one octave up and down',
-      kind: 'sequence',
-    };
+    case 'scale': {
+      const span = recipe.octaves === 2 ? 'two octaves' : 'one octave';
+      return {
+        title: `${k} ${recipe.quality === 'harmonicMinor' ? 'harmonic minor' : 'major'} scale`,
+        what: recipe.direction === 'up' ? `${span} up` : `${span} up and down`,
+        kind: 'sequence',
+      };
+    }
     case 'triadInversions': return { title: `${chordSymbol(chordFromNumeral(key, recipe.numeral))} triad inversions`, what: 'root position, first, second, root', kind: 'chords' };
     case 'diatonic': return recipe.sevenths
       ? { title: `Seventh chords of ${k} major`, what: 'Imaj7 to viiø7 in root position, then Imaj7', kind: 'chords' }
@@ -105,6 +150,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       what: BASS_PATTERN[recipe.pattern].what,
       kind: recipe.pattern === 'broken' ? 'sequence' : 'chords',
     };
+    case 'bassAndTones': return { title: `Bass and chord tones: ${prog(recipe.numerals)}`, what: 'left-hand root, right-hand chord tones', kind: 'sequence' };
   }
 }
 
@@ -123,12 +169,42 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
   let steps: Step[];
 
   switch (recipe.kind) {
+    case 'fingerNumbers': {
+      const h: Hand = hand === 'L' ? 'L' : 'R';
+      const midis = scaleMidi(tonic, 'major', OCTAVE[h], 5), fingers = fiveFingerFingering(h);
+      steps = FINGER_ORDER.map((f) => {
+        const m = midis[fingers.indexOf(f)];
+        return { expect: [note(m, h, f, ctx)], dur: 1, label: String(f), roman: noteName(spellMidi(m, ctx)), detail: `Finger ${f}` };
+      });
+      break;
+    }
+    case 'findNotes': {
+      const midis = scaleMidi(tonic, 'major', OCTAVE.R, 8);
+      steps = FIND_ORDER.map((i) => {
+        const sp = spellMidi(midis[i], ctx);
+        return { expect: [note(midis[i], 'R', 2, ctx)], dur: 1, label: noteName(sp), roman: String((i % 7) + 1), detail: i === 7 ? 'The tonic, an octave up' : `Scale degree ${i + 1}` };
+      });
+      break;
+    }
+    case 'octaves': {
+      const pc = pcOfName(tonic);
+      const midis: number[] = [];
+      for (let m = KEYS_LO + mod(pc - KEYS_LO, 12); m <= KEYS_HI; m += 12) midis.push(m);
+      steps = midis.map((m) => {
+        const name = `${noteName(spellMidi(m, ctx))}${octaveOf(m)}`;
+        return { expect: [note(m, m < 60 ? 'L' : 'R', 2, ctx)], dur: 1, label: name, roman: m === 60 ? 'mid' : '·', detail: m === 60 ? 'Middle C' : `Octave ${octaveOf(m)}` };
+      });
+      break;
+    }
     case 'fiveFinger':
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand, recipe.direction, ctx);
       break;
     case 'scale': {
       const kind = recipe.quality ?? 'major';
-      steps = lineSteps(tonic, scale, 8, (h) => scaleFingering(kind, pcOfName(tonic), h)!, hand, recipe.direction, ctx);
+      const one = (h: Hand): Finger[] => scaleFingering(kind, pcOfName(tonic), h)!;
+      steps = recipe.octaves === 2
+        ? lineSteps(tonic, scale, 15, (h) => twoOctaveFingering(one(h), h), hand, recipe.direction, ctx, (h) => octaveOf(twoOctaveStart(pcOfName(tonic), h)))
+        : lineSteps(tonic, scale, 8, one, hand, recipe.direction, ctx);
       break;
     }
     case 'triadInversions': {
@@ -180,6 +256,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     }
     case 'bassLine': {
       const L = (m: number, f: Finger): ExpectedNote => note(m, 'L', f, ctx);
+      let shellIndex = 0, shellTop = SHELL_START;
       steps = recipe.numerals.flatMap((numeral): Step[] => {
         const chord = chordFromNumeral(key, numeral);
         const root = BASS_FLOOR + mod(pcOf(chord.root) - BASS_FLOOR, 12);
@@ -187,9 +264,38 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
         const symbol = chordSymbol(chord);
         if (recipe.pattern === 'root') return [{ expect: [L(root, 5)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root` }];
         if (recipe.pattern === 'rootFifth') return [{ expect: [L(root, 5), L(fifth, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and fifth` }];
+        if (recipe.pattern === 'octave') return [{ expect: [L(root, 5), L(root + 12, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and octave` }];
+        if (recipe.pattern === 'shell') {
+          // Alternate root + seventh and root + third; the top note is placed nearest the previous top note.
+          const pcs = chord.tones.map(pcOf), useSeventh = shellIndex++ % 2 === 0 && pcs.length > 3;
+          const topPc = useSeventh ? pcs[3] : pcs[1];
+          const top = shellTop + mod(topPc - shellTop + 6, 12) - 6;
+          shellTop = top;
+          const low = top - mod(top - pcs[0], 12);
+          return [{ expect: [L(low, useSeventh ? 5 : 3), L(top, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and ${useSeventh ? 'seventh' : 'third'}` }];
+        }
         return ([[root, 5, 'root'], [fifth, 2, 'fifth'], [root + 12, 1, 'octave'], [fifth, 2, 'fifth']] as const).map(([m, f, what], i) => ({
           expect: [L(m, f)], dur: 1, label: noteName(spellMidi(m, ctx)), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${what}`,
         }));
+      });
+      break;
+    }
+    case 'bassAndTones': {
+      let prev: number[] | number = CENTRE.R;
+      steps = recipe.numerals.flatMap((numeral): Step[] => {
+        const chord = chordFromNumeral(key, numeral);
+        const pcs = chord.tones.map(pcOf);
+        const v = closestVoicing(pcs, prev);
+        prev = v.midis;
+        const fingers = chordFingering('R', v.inversion, v.midis.length, v.midis);
+        const root = BASS_FLOOR + mod(pcs[0] - BASS_FLOOR, 12), symbol = chordSymbol(chord);
+        return TONE_PATTERN.map((t, i) => {
+          const tone = note(v.midis[t], 'R', fingers[t], ctx);
+          return {
+            expect: i === 0 ? [note(root, 'L', 5, ctx), tone] : [tone],
+            dur: 1, label: noteName(tone.spelling), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${i === 0 ? 'root in the bass' : 'chord tone'}`,
+          };
+        });
       });
       break;
     }

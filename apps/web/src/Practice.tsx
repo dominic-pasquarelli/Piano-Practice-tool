@@ -44,7 +44,6 @@ export function Practice(props: PracticeProps): ReactElement {
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);
   const [speedUp, setSpeedUp] = usePersistent('ppt.speedUp', false);
-  const recall = mode === 'recall';
   const [show, setShow] = usePersistent('ppt.show', { fall: true, names: true, fingers: true });
   const progressVersion = useProgressVersion();
 
@@ -54,6 +53,8 @@ export function Practice(props: PracticeProps): ReactElement {
   const key = item?.key ?? keyName;
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
+  /** Recall mode, or a drill that is always played from the name alone (finding notes). */
+  const recall = mode === 'recall' || !!template.recall;
   const waterfall = useRef<WaterfallHandle>(null);
 
   // Loop part of a drill: click a chip to start the part, another to end it. Cleared when the drill changes.

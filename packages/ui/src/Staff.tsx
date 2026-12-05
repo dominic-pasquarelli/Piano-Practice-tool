@@ -11,6 +11,15 @@ export interface StaffProps {
   labels: 'fingers' | 'names';
   /** Key signature after the clef. Without one, every accidental is written on its note. */
   signature?: KeySignature;
+  /** Most steps on one line. Longer drills are shown a page at a time, turning as the current step moves on. */
+  pageSize?: number;
+}
+
+/** First step shown and how many pages there are, for a drill of `n` steps with the current step at `current`. */
+export function staffPage(n: number, current: number | null, pageSize: number): { first: number; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(n / pageSize));
+  const page = Math.min(pages - 1, Math.floor(Math.max(0, current ?? 0) / pageSize));
+  return { first: page * pageSize, page, pages };
 }
 
 const GAP = 10;                       // distance between staff lines
@@ -51,10 +60,13 @@ export function secondOffsets(ps: number[], stemUp: boolean): number[] {
 }
 
 /** P13: the drill in standard notation, current step highlighted. Right hand on a treble staff, left hand on a bass staff. */
-export const Staff = memo(function Staff({ steps, status, current, labels, signature = NO_SIGNATURE }: StaffProps): ReactElement {
-  const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
+export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16 }: StaffProps): ReactElement {
+  const hands = (['R', 'L'] as Hand[]).filter((h) => all.some((s) => s.expect.some((n) => n.hand === h)));
+  const { first, page, pages } = staffPage(all.length, allCurrent, pageSize);
+  const steps = all.slice(first, first + pageSize), slots = Math.min(all.length, pageSize);
+  const status = allStatus.slice(first, first + pageSize), current = allCurrent == null ? null : allCurrent - first;
   const sigCount = signatureLetters(signature).length;
-  const x0 = 62 + (sigCount ? sigCount * 8 + 4 : 0), width = Math.max(460, x0 + steps.length * 30 + 10), dx = (width - x0 - 10) / steps.length;
+  const x0 = 62 + (sigCount ? sigCount * 8 + 4 : 0), width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
   const bottoms: Partial<Record<Hand, number>> = {};
   hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
@@ -71,6 +83,7 @@ export const Staff = memo(function Staff({ steps, status, current, labels, signa
       <text key={`${h}sig${k}`} className="sig" x={50 + k * 8} y={bottom - (p * GAP) / 2 + 4.5}>{accidentalSign(signature.accidental)}</text>,
     ));
   }
+  if (pages > 1) out.push(<text key="page" className="page" x={8} y={20}>{`${page + 1} / ${pages}`}</text>);
   const top = bottoms[hands[0]]! - 4 * GAP, bot = bottoms[hands[hands.length - 1]]!;
   out.push(<line key="b0" className="ln" x1={4} x2={4} y1={top} y2={bot} />, <line key="b1" className="ln end" x1={width - 4} x2={width - 4} y1={top} y2={bot} />);
 

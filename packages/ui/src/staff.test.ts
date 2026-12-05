@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secondOffsets, signaturePositions } from './Staff';
+import { secondOffsets, signaturePositions, staffPage } from './Staff';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -24,5 +24,16 @@ describe('signaturePositions', () => {
   it('places flats B E A on the treble staff, and nothing for C major', () => {
     expect(signaturePositions({ accidental: -1, count: 3 }, 'R')).toEqual([4, 7, 3]);
     expect(signaturePositions({ accidental: 0, count: 0 }, 'R')).toEqual([]);
+  });
+});
+
+describe('staffPage', () => {
+  it('keeps short drills on one page', () => {
+    expect(staffPage(15, 14, 16)).toEqual({ first: 0, page: 0, pages: 1 });
+  });
+  it('turns the page when the current step moves past it, and shows the first page when finished', () => {
+    expect(staffPage(29, 15, 16)).toEqual({ first: 0, page: 0, pages: 2 });
+    expect(staffPage(29, 16, 16)).toEqual({ first: 16, page: 1, pages: 2 });
+    expect(staffPage(29, null, 16)).toEqual({ first: 0, page: 0, pages: 2 });
   });
 });

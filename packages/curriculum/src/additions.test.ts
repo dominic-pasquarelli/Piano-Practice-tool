@@ -57,3 +57,61 @@ describe('key signatures', () => {
     expect(sig('prog.1564', 'C')).toEqual({ accidental: 0, count: 0 });
   });
 });
+
+describe('orientation', () => {
+  it('prompts finger numbers in the five-finger position of the key', () => {
+    const e = ex('orient.fingers', 'G', 'R');
+    expect(e.steps.slice(0, 3).map((s) => `${s.label}:${s.roman}`)).toEqual(['1:G', '3:B', '5:D']);
+    expect(fingers('orient.fingers', 'C', 'L').split(' ').slice(0, 3)).toEqual(['1', '3', '5']);
+    expect(midis('orient.fingers', 'C', 'L')[0]).toEqual([55]);                        // left thumb on G3
+  });
+  it('asks for the notes of the key in a mixed order, from the name alone', () => {
+    expect(labels('orient.find', 'D', 'R')).toBe('D A F♯ B E G C♯ D');
+    expect(drillById('orient.find')!.recall).toBe(true);
+  });
+  it('finds the tonic in every octave of the keyboard, left hand below middle C', () => {
+    const e = ex('orient.octaves', 'C', 'B');
+    expect(e.steps.map((s) => s.label)).toEqual(['C2', 'C3', 'C4', 'C5', 'C6']);
+    expect(e.steps.map((s) => s.expect[0].hand).join('')).toBe('LLRRR');
+    expect(labels('orient.octaves', 'A', 'B')).toBe('A2 A3 A4 A5');
+  });
+});
+
+describe('two-octave scales', () => {
+  it('uses the one-octave fingering twice, with the middle tonic carrying the pattern on', () => {
+    expect(fingers('scale2.updown', 'C', 'R').split(' ').slice(0, 15).join('')).toBe('123123412312345');
+    expect(fingers('scale2.updown', 'C', 'L').split(' ').slice(0, 15).join('')).toBe('543213214321321');
+    expect(fingers('scale2.updown', 'B', 'L').split(' ').slice(0, 15).join('')).toBe('432143213214321');
+    expect(fingers('scale2.updown', 'Bb', 'R').split(' ').slice(0, 15).join('')).toBe('412312341231234');
+  });
+  it('fits two octaves up and back inside the 49 keys in every key and hand', () => {
+    for (const key of ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F']) for (const hand of ['L', 'R', 'B'] as const) {
+      const all = midis('scale2.updown', key, hand).flat();
+      expect(Math.min(...all), `${key} ${hand}`).toBeGreaterThanOrEqual(36);
+      expect(Math.max(...all), `${key} ${hand}`).toBeLessThanOrEqual(84);
+      expect(ex('scale2.updown', key, hand).steps).toHaveLength(29);
+    }
+    expect(midis('scale2.updown', 'C', 'R')[0]).toEqual([60]);
+    expect(midis('scale2.updown', 'D', 'R')[14]).toEqual([74]);                       // D3 to D5
+  });
+});
+
+describe('left-hand patterns', () => {
+  it('plays root and octave together', () => {
+    expect(midis('lh.octave.6415', 'C', 'L')[0]).toEqual([45, 57]);                    // A2 A3
+    expect(fingers('lh.octave.6415', 'C', 'L')).toBe('51 51 51 51');
+  });
+  it('alternates seventh and third shells so the top note moves by step', () => {
+    expect(midis('lh.shell.251', 'C', 'L')).toEqual([[50, 60], [55, 59], [48, 59]]);  // D3+C4, G3+B3, C3+B3
+    expect(fingers('lh.shell.251', 'C', 'L')).toBe('51 31 51');
+    expect(ex('lh.shell.251', 'C', 'L').steps.map((s) => s.detail)).toEqual(['ii7 · root and seventh', 'V7 · root and third', 'Imaj7 · root and seventh']);
+  });
+  it('holds the bass under chord tones in the stage 6 exit check', () => {
+    const e = ex('tones.1564', 'C', 'B');
+    expect(e.steps).toHaveLength(16);
+    expect(e.steps[0].expect.map((n) => `${n.hand}${n.midi}`)).toEqual(['L48', 'R60']);
+    expect(e.steps.slice(0, 4).map((s) => s.label).join(' ')).toBe('C E G E');
+    expect(e.steps.slice(1, 4).every((s) => s.expect.every((n) => n.hand === 'R'))).toBe(true);
+    expect(e.steps[4].expect.map((n) => `${n.hand}${n.midi}`)).toEqual(['L43', 'R59']);   // G in the bass, G/B voicing
+  });
+});

@@ -8,13 +8,14 @@ export interface Stage {
 }
 
 export const STAGES: Stage[] = [
+  { n: 0, title: 'Orientation', blurb: 'Finger numbers, finding notes by name, and the same note in every octave.' },
   { n: 1, title: 'Five-finger patterns', blurb: 'One finger per key. Learn the hand shape and the sound of major and minor.' },
   { n: 2, title: 'Scales', blurb: 'One-octave major scales with thumb-under and cross-over.' },
   { n: 3, title: 'Triads', blurb: 'Three-note chords and their inversions.' },
   { n: 4, title: 'Chords in a key', blurb: 'The seven chords that belong to a key, by Roman numeral.' },
   { n: 5, title: 'Progressions', blurb: 'Common chord progressions with the smoothest hand movement.' },
   { n: 6, title: 'Two hands, two jobs', blurb: 'Left hand holds the bass while the right hand plays the chords.' },
-  { n: 8, title: 'Widening', blurb: 'Harmonic minor scales and seventh chords.' },
+  { n: 8, title: 'Widening', blurb: 'Harmonic minor and two-octave scales, seventh chords and left-hand shells.' },
 ];
 
 const LRB: HandChoice[] = ['R', 'L', 'B'];
@@ -25,6 +26,9 @@ const prog = (id: string, numerals: string[]): DrillTemplate[] => [
 
 /** Every drill the app offers. Each one works in all 12 major keys. */
 export const DRILLS: DrillTemplate[] = [
+  { id: 'orient.fingers', stage: 0, title: 'Finger numbers', recipe: { kind: 'fingerNumbers' }, hands: ['R', 'L'] },
+  { id: 'orient.find', stage: 0, title: 'Find the notes', recipe: { kind: 'findNotes' }, hands: ['R'], recall: true },
+  { id: 'orient.octaves', stage: 0, title: 'Every octave', recipe: { kind: 'octaves' }, hands: ['B'], recall: true },
   { id: 'five.major', stage: 1, title: 'Major five-finger pattern', recipe: { kind: 'fiveFinger', quality: 'major', direction: 'upDown' }, hands: LRB },
   { id: 'five.minor', stage: 1, title: 'Minor five-finger pattern', recipe: { kind: 'fiveFinger', quality: 'minor', direction: 'upDown' }, hands: LRB },
   { id: 'scale.up', stage: 2, title: 'Major scale, up', recipe: { kind: 'scale', direction: 'up' }, hands: LRB },
@@ -35,15 +39,20 @@ export const DRILLS: DrillTemplate[] = [
   // Stage 6 starts with the left hand alone; listed before the progressions so it sorts ahead of the "with bass" drills.
   { id: 'lh.root.1451', stage: 6, title: 'Left-hand roots: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'root' }, hands: ['L'], requires: ['prog.1451'] },
   { id: 'lh.fifth.1564', stage: 6, title: 'Root and fifth: I – V – vi – IV', recipe: { kind: 'bassLine', numerals: ['I', 'V', 'vi', 'IV'], pattern: 'rootFifth' }, hands: ['L'] },
+  { id: 'lh.octave.6415', stage: 6, title: 'Root and octave: vi – IV – I – V', recipe: { kind: 'bassLine', numerals: ['vi', 'IV', 'I', 'V'], pattern: 'octave' }, hands: ['L'] },
   { id: 'lh.broken.1451', stage: 6, title: 'Broken chords: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'broken' }, hands: ['L'] },
   ...prog('1451', ['I', 'IV', 'V', 'I']),
   ...prog('1564', ['I', 'V', 'vi', 'IV']),
   ...prog('6415', ['vi', 'IV', 'I', 'V']),
   ...prog('251', ['ii', 'V', 'I']),
+  // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
+  { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
   { id: 'minor.up', stage: 8, title: 'Harmonic minor scale, up', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'up' }, hands: LRB, requires: ['scale.updown'] },
   { id: 'minor.updown', stage: 8, title: 'Harmonic minor scale, up and down', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown' }, hands: LRB },
   { id: 'seventh.diatonic', stage: 8, title: 'Seventh chords of the key', recipe: { kind: 'diatonic', sevenths: true }, hands: LRB, requires: ['diatonic'] },
   { id: 'prog7.251', stage: 8, title: 'ii7 – V7 – Imaj7', recipe: { kind: 'progression', numerals: ['ii7', 'V7', 'Imaj7'] }, hands: ['R', 'L'], requires: ['prog.251'] },
+  { id: 'scale2.updown', stage: 8, title: 'Major scale, two octaves', recipe: { kind: 'scale', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['scale.updown'] },
+  { id: 'lh.shell.251', stage: 8, title: 'Left-hand shells: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shell' }, hands: ['L'], requires: ['prog7.251'] },
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);

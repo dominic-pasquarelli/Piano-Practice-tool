@@ -20,7 +20,7 @@ const plan = (s: ProgressStore, size?: number) => planSession(s, { now: NOW, siz
 describe('planSession', () => {
   it('fills a first session with new skills in curriculum order', () => {
     expect(plan(store([]))).toEqual([
-      'new:five.major.C.R', 'new:five.major.C.L', 'new:five.major.G.R', 'new:five.minor.C.R', 'new:five.major.C.B',
+      'new:orient.fingers.C.R', 'new:orient.fingers.C.L', 'new:orient.fingers.G.R', 'new:orient.find.C.R', 'new:orient.fingers.G.L',
     ]);
   });
   it('puts due reviews first, then exactly one new skill when there is enough to review', () => {
@@ -34,14 +34,14 @@ describe('planSession', () => {
     expect(p.filter((i) => i.reason === 'new')).toHaveLength(1);
   });
   it('only offers the strict new skill when its prerequisites are solid', () => {
-    const p = plan(store([['five.major.C.R', 1, 0]]));
-    expect(p[0]).toBe('new:five.major.C.L');                      // C.R is solid, so C.L is the strict new skill
+    const p = plan(store([['orient.fingers.C.R', 1, 0]]));
+    expect(p[0]).toBe('new:orient.fingers.C.L');                  // C.R is solid, so C.L is the strict new skill
     expect(p.every((x) => x.startsWith('new:'))).toBe(true);       // nothing due or learning: topped up with new skills
-    expect(p).not.toContain('practice:five.major.C.R');            // C.R is not due yet
+    expect(p).not.toContain('practice:orient.fingers.C.R');        // C.R is not due yet
   });
   it('practises skills still being learned, least recently played first', () => {
     const s = store([['five.major.C.R', 0.5, 0.1], ['five.major.C.L', 0.5, 0.2]]);
-    expect(plan(s).slice(0, 2)).toEqual(['practice:five.major.C.L', 'practice:five.major.C.R']);
+    expect(plan(s).filter((x) => x.startsWith('practice:'))).toEqual(['practice:five.major.C.L', 'practice:five.major.C.R']);
   });
   it('ignores progress for drills that no longer exist and records what mastery was', () => {
     const s = store([['retired.drill.C.R', 1, 5], ['five.major.C.R', 0.5, 0.1]]);

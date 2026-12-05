@@ -1,9 +1,19 @@
 import { expect, test } from './fixtures';
 
-// Stage 6 and 8 drills: left hand alone, four-note chords, harmonic minor. Played with on-screen keys in Wait mode.
+// Stage 0, 6 and 8 drills: finding notes, left hand alone, four-note chords, harmonic minor. Played in Wait mode.
 
 test.describe('Curriculum drills', () => {
   test.beforeEach(async ({ app }) => { await app.screen('Practice'); });
+
+  test('finding notes hides the keys and the staff, whatever the mode', async ({ app, page }) => {
+    await app.drill('Find the notes').click();
+    await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Wait' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.kb .key.target')).toHaveCount(0);
+    await expect(page.locator('.staff')).toHaveCount(0);
+    await expect(app.prompt).toHaveText('C');
+    await app.tap('agdhsfjk');                               // C G E A D F B C
+    await expect(app.summary).toContainText('8 of 8 steps clean');
+  });
 
   test('left-hand roots switch to the left hand and play F2 to C3', async ({ app, page }) => {
     await app.drill('Left-hand roots: I – IV – V – I').click();
