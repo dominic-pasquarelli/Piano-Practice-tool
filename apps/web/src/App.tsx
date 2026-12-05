@@ -1,16 +1,18 @@
 import { type ReactElement, useEffect } from 'react';
+import { type AudioLevels, DEFAULT_LEVELS } from '@ppt/audio';
 import { type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
 import { Explore } from './Explore';
 import { Home } from './Home';
 import { Jam } from './Jam';
 import { Practice } from './Practice';
+import { Settings } from './Settings';
 import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { useSession } from './useSession';
 
-type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam';
-const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore'], ['jam', 'Jam']];
+type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'settings';
+const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore'], ['jam', 'Jam'], ['settings', 'Settings']];
 
 export function App(): ReactElement {
   const [screen, setScreen] = usePersistent<Screen>('ppt.screen', 'home');
@@ -19,7 +21,9 @@ export function App(): ReactElement {
   const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
   const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
   const [muted, setMuted] = usePersistent('ppt.muted', false);
-  const [theme, cycleTheme] = useTheme();
+  const [theme, cycleTheme, setTheme] = useTheme();
+  const [levels, setLevels] = usePersistent<AudioLevels>('ppt.levels', DEFAULT_LEVELS);
+  const [offsetMs, setOffset] = usePersistent('ppt.timingOffset', 0);
   const status = useMidiStatus();
 
   useEffect(() => {
@@ -31,6 +35,7 @@ export function App(): ReactElement {
     return () => { detach(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
   }, []);
   useEffect(() => { audio.muted = muted; }, [muted]);
+  useEffect(() => { audio.levels = { ...DEFAULT_LEVELS, ...levels }; }, [levels]);
 
   const nextInSession = (): void => {
     const lastItem = !!session.active && session.active.index + 1 >= session.active.items.length;
@@ -70,10 +75,14 @@ export function App(): ReactElement {
       {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
-            session={session} onSessionNext={nextInSession} onSessionEnd={endSession} />
+            session={session} onSessionNext={nextInSession} onSessionEnd={endSession} offsetMs={offsetMs} />
         )
         : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} />
         : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
+        : screen === 'settings' ? (
+          <Settings muted={muted} onMuted={setMuted} levels={{ ...DEFAULT_LEVELS, ...levels }} onLevels={setLevels} theme={theme} onTheme={setTheme}
+            status={status} onRescan={() => void midi.connect()} offsetMs={offsetMs} onOffset={setOffset} />
+        )
         : <Explore keyName={key} onKey={setKey} />}
     </div>
   );

@@ -33,10 +33,12 @@ export interface PracticeProps {
   /** Go to the next drill of the session (or finish it after the last one). */
   onSessionNext: () => void;
   onSessionEnd: () => void;
+  /** Player's measured latency from Settings; tempo mode judges notes this much earlier. */
+  offsetMs?: number;
 }
 
 export function Practice(props: PracticeProps): ReactElement {
-  const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand } = props;
+  const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
   const [mode, setMode] = usePersistent<PracticeMode>('ppt.mode', 'wait');
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);
@@ -77,7 +79,7 @@ export function Practice(props: PracticeProps): ReactElement {
     progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now() });
     if (item?.skill === exercise.skill) record(accuracy);
   }, [exercise, mode, bpm, item, record, speedUp, setBpm]);
-  const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range }, waterfall, onAttempt);
+  const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
 
   const steps = exercise.steps, total = steps.length, fin = run.finished;
   const step = steps[run.step];

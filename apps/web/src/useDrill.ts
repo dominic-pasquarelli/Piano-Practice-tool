@@ -10,6 +10,8 @@ export interface DrillOptions {
   loop: boolean;
   /** Play (or loop) only these steps. */
   range?: { from: number; to: number } | null;
+  /** Player's measured latency in ms (Settings). */
+  offsetMs?: number;
 }
 
 export interface AttemptInfo {
@@ -43,7 +45,7 @@ const reduceMotion = (): boolean => typeof matchMedia !== 'undefined' && matchMe
  * A tempo change does not restart the run: it carries on at the new speed.
  */
 export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefObject<WaterfallHandle | null>, onAttempt: (a: AttemptInfo) => void): DrillView {
-  const { mode, bpm, loop, range } = opts;
+  const { mode, bpm, loop, range, offsetMs = 0 } = opts;
   const bpmNow = useRef(bpm);
   bpmNow.current = bpm;
   const rangeKey = range ? `${range.from}-${range.to}` : '';
@@ -59,6 +61,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useMemo(() => new DrillRun(exercise, { mode, bpm: bpmNow.current, loop, range: range ?? undefined }), [exercise, mode, rangeKey, nonce]);
   run.loop = loop;
+  run.offsetMs = offsetMs;
   useEffect(() => { run.setBpm(bpm, performance.now()); }, [run, bpm]);
 
   const flashKey = useCallback((midi: number, kind: 'hit' | 'wrong') => {

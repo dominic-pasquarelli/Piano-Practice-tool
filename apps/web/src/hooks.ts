@@ -52,12 +52,12 @@ export function useProgressVersion(): number {
 }
 
 export type Theme = 'auto' | 'light' | 'dark';
-export function useTheme(): [Theme, () => void] {
+export function useTheme(): [Theme, () => void, (t: Theme) => void] {
   const [theme, setTheme] = usePersistent<Theme>('ppt.theme', 'auto');
   useEffect(() => {
     if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
   const order: Theme[] = ['auto', 'light', 'dark'];
-  return [theme, () => setTheme(order[(order.indexOf(theme) + 1) % order.length])];
+  return [theme, () => setTheme(order[(order.indexOf(theme) + 1) % order.length]), setTheme];
 }

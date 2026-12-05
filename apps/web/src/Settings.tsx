@@ -1,0 +1,147 @@
+import { type ReactElement, useEffect, useState } from 'react';
+import type { AudioLevels } from '@ppt/audio';
+import type { MidiStatus } from '@ppt/input';
+import { noteName, spellMidi } from '@ppt/theory';
+import { type Theme, useNotes } from './hooks';
+import { audio, keyboard } from './services';
+import { useTapTest } from './useTapTest';
+
+export interface SettingsProps {
+  muted: boolean;
+  onMuted: (m: boolean) => void;
+  levels: AudioLevels;
+  onLevels: (l: AudioLevels) => void;
+  theme: Theme;
+  onTheme: (t: Theme) => void;
+  status: MidiStatus;
+  onRescan: () => void;
+  /** Player's latency in ms; tempo mode judges notes this much earlier. */
+  offsetMs: number;
+  onOffset: (ms: number) => void;
+}
+
+const LEVELS: [keyof AudioLevels, string][] = [['master', 'Volume'], ['click', 'Metronome click'], ['backing', 'Jam backing chords']];
+const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
+export const OFFSET_LIMIT = { min: -150, max: 300 };
+const clampOffset = (ms: number): number => Math.max(OFFSET_LIMIT.min, Math.min(OFFSET_LIMIT.max, Math.round(ms)));
+/** Taps further apart than this (median distance from their own average) make the estimate doubtful. */
+const UNEVEN_MS = 50;
+
+const sourceName = (source: string): string =>
+  source.startsWith('webmidi:') ? source.slice(8) : source === 'keyboard' ? 'computer keyboard' : source === 'pointer' ? 'mouse' : source;
+const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} ms`;
+
+/** Settings: sound levels, theme, input check and the latency test. */
+export function Settings(props: SettingsProps): ReactElement {
+  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset } = props;
+  const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
+  const [, rerender] = useState(0);
+  const latency = audio.latencyMs;              // read on each render: known once sound has started
+  const tap = useTapTest();
+  useNotes((e) => {
+    if (e.kind !== 'on') return;
+    setLast({ midi: e.midi, velocity: e.velocity, source: e.source });
+    tap.tap(e.time);
+  });
+  useEffect(() => { keyboard.base = 60; }, []);
+
+  const testChord = (): void => {
+    [60, 64, 67].forEach((m) => audio.noteOn(m, 0.7));
+    setTimeout(() => { [60, 64, 67].forEach((m) => audio.noteOff(m)); rerender((n) => n + 1); }, 700);
+  };
+  const lastName = last ? (() => { const s = spellMidi(last.midi); return `${noteName(s)}${s.octave}`; })() : null;
+  const devices = !status.supported ? 'This browser has no Web MIDI. The computer keyboard and mouse still work.'
+    : status.state === 'denied' ? 'MIDI access was refused. Allow MIDI for this site, then look again.'
+    : status.devices.length ? `Connected: ${status.devices.join(', ')}` : 'No MIDI keyboard found. Plug one in; it should appear here by itself.';
+
+  return (
+    <div className="settings">
+      <section className="card" aria-labelledby="set-sound">
+        <h2 id="set-sound" className="eyebrow">Sound</h2>
+        <div className="set-row">
+          <button className="toggle" aria-pressed={!muted} onClick={() => onMuted(!muted)}>{muted ? 'Sound off' : 'Sound on'}</button>
+          <button className="btn" onClick={testChord}>Play a test chord</button>
+        </div>
+        {LEVELS.map(([k, label]) => (
+          <label key={k} className="slider">
+            <span>{label}</span>
+            <input type="range" min={0} max={100} step={5} value={Math.round(levels[k] * 100)}
+              onChange={(e) => onLevels({ ...levels, [k]: Number(e.target.value) / 100 })} />
+            <output>{Math.round(levels[k] * 100)}%</output>
+          </label>
+        ))}
+        <p className="hint">
+          {latency == null ? 'Output latency is shown once sound has started.' : `Output latency reported by the browser: ${latency} ms.`}
+        </p>
+      </section>
+
+      <section className="card" aria-labelledby="set-look">
+        <h2 id="set-look" className="eyebrow">Appearance</h2>
+        <div className="seg" role="group" aria-label="Theme">
+          {THEMES.map(([t, label]) => <button key={t} aria-pressed={theme === t} onClick={() => onTheme(t)}>{label}</button>)}
+        </div>
+        <p className="hint">Auto follows your system setting.</p>
+      </section>
+
+      <section className="card" aria-labelledby="set-input">
+        <h2 id="set-input" className="eyebrow">Keyboard input</h2>
+        <p>{devices}</p>
+        <button className="btn" onClick={onRescan}>Look for MIDI devices again</button>
+        <div className="last-note" aria-live="polite">
+          {last && lastName
+            ? <>Last note: <b>{lastName}</b> · velocity {Math.round(last.velocity * 127)} of 127 · from {sourceName(last.source)}</>
+            : 'Play a key to check that it arrives.'}
+        </div>
+        <p className="hint">The computer keyboard always works too: A to K are the white keys from middle C.</p>
+      </section>
+
+      <section className="card wide" aria-labelledby="set-timing">
+        <h2 id="set-timing" className="eyebrow">Timing</h2>
+        <p>
+          Tempo mode checks your notes against the beat. Sound output, your keyboard and your own habit add a small delay.
+          This test measures it so the timing feedback is fair. Use the keyboard you practise on.
+        </p>
+        <div className="set-row">
+          <span>Timing correction: <b className="offset">{signed(offsetMs)}</b></span>
+          <button className="btn" aria-label="Less correction" onClick={() => onOffset(clampOffset(offsetMs - 5))}>−5</button>
+          <button className="btn" aria-label="More correction" onClick={() => onOffset(clampOffset(offsetMs + 5))}>+5</button>
+          <button className="btn" onClick={() => onOffset(0)} disabled={offsetMs === 0}>Reset</button>
+        </div>
+
+        <div className="taptest" aria-live="polite">
+          {tap.running ? (
+            <>
+              <p>{tap.beat < 0 ? `Get ready: ${-tap.beat}` : 'Play any key on each click.'} {tap.taps ? `${tap.taps} taps` : ''}</p>
+              <div className="tap-dots" aria-hidden="true">
+                {Array.from({ length: tap.beats }, (_, i) => <span key={i} className={i <= tap.beat ? 'on' : ''} />)}
+              </div>
+              <button className="btn" onClick={tap.cancel}>Stop</button>
+            </>
+          ) : tap.result === undefined ? (
+            <>
+              <p>You will hear four clicks to count you in, then {tap.beats} more. Play any key on each of those {tap.beats}.</p>
+              <button className="btn primary" onClick={tap.start}>Start the latency test</button>
+            </>
+          ) : tap.result === null ? (
+            <>
+              <p className="result">Not enough taps matched the clicks. Try again and play on every click.</p>
+              <button className="btn primary" onClick={tap.start}>Try again</button>
+            </>
+          ) : (
+            <>
+              <p className="result">
+                Your notes arrived {tap.result.offsetMs === 0 ? 'right on' : `${Math.abs(tap.result.offsetMs)} ms ${tap.result.offsetMs > 0 ? 'after' : 'before'}`} the click
+                {' '}(taps varied by about {tap.result.spreadMs} ms, {tap.result.taps} of {tap.beats} counted).
+                {tap.result.spreadMs > UNEVEN_MS ? ' Your taps were uneven, so this may not be reliable. Try again with a steady pulse.' : ''}
+              </p>
+              <div className="set-row">
+                <button className="btn primary" onClick={() => onOffset(clampOffset(tap.result!.offsetMs))}>Use {signed(clampOffset(tap.result.offsetMs))}</button>
+                <button className="btn" onClick={tap.start}>Try again</button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

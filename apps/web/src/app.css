@@ -106,3 +106,23 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .part-line { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--rh); text-decoration: underline; font-size: inherit; }
 .recall-note { color: var(--muted); margin: 18px 0; }
+
+/* Settings */
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.settings .card { display: grid; gap: 10px; }
+.settings .card.wide { grid-column: 1 / -1; }
+.settings h2 { margin: 0; font-weight: 600; }
+.settings p { margin: 0; }
+.set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings .card > .btn { justify-self: start; }
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
+.slider input { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; accent-color: var(--rh); }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); }
+.last-note { padding: 8px 12px; border-radius: 8px; background: var(--lane); border: 1px solid var(--line); }
+.offset { font-variant-numeric: tabular-nums; }
+.taptest { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); }
+.tap-dots { display: flex; gap: 6px; }
+.tap-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rh); }
+.tap-dots span.on { background: var(--rh); }
+.taptest .result { font-weight: 600; }

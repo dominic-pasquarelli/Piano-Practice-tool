@@ -8,6 +8,8 @@ export interface RunOptions {
   countIn?: number;
   /** Play only steps `from` to `to` (inclusive, 0-based), e.g. to loop one awkward change. */
   range?: { from: number; to: number };
+  /** The player's measured latency (see `TapTest`): tempo mode judges notes as if played this many ms earlier. */
+  offsetMs?: number;
 }
 
 /** Speed up after a run of clean passes: `step` bpm after every `after` clean passes in a row, up to `max`. */
@@ -50,6 +52,7 @@ export class DrillRun {
   mode: Mode;
   bpm: number;
   loop: boolean;
+  offsetMs: number;
 
   step = 0;
   pass = 0;
@@ -81,6 +84,7 @@ export class DrillRun {
     this.mode = opts.mode;
     this.bpm = opts.bpm;
     this.loop = opts.loop;
+    this.offsetMs = opts.offsetMs ?? 0;
     this.countIn = opts.countIn ?? 4;
     this.playhead = this.mode === 'tempo' ? -this.countIn : 0;
     const n = exercise.steps.length;
@@ -123,8 +127,11 @@ export class DrillRun {
     this.playhead = -this.countIn;
   }
 
+  /** The playhead the judge uses: `playhead` moved back by the player's latency. Beats and the waterfall use `playhead`. */
+  private get judgeHead(): number { return this.playhead - this.offsetMs / this.beatMs; }
+
   private get live(): boolean {
-    return !this.finished && (this.mode === 'wait' || (this.running && this.playhead >= this.due - EARLY_WINDOW));
+    return !this.finished && (this.mode === 'wait' || (this.running && this.judgeHead >= this.due - EARLY_WINDOW));
   }
 
   /**
@@ -158,13 +165,13 @@ export class DrillRun {
       events.push({ type: 'beat', beat, accent: ((beat % 4) + 4) % 4 === 0 });
     }
     events.push(...this.evaluate());
-    while (!this.finished && this.running && this.playhead > this.due + LATE_WINDOW) events.push(...this.judge('miss'));
+    while (!this.finished && this.running && this.judgeHead > this.due + LATE_WINDOW) events.push(...this.judge('miss'));
     return events;
   }
 
   private evaluate(): RunEvent[] {
     if (!this.live || !this.targets.every((m) => this.isHeld(m))) return [];
-    return this.judge('hit', this.mode === 'tempo' ? (this.playhead - this.due) * this.beatMs : undefined);
+    return this.judge('hit', this.mode === 'tempo' ? (this.judgeHead - this.due) * this.beatMs : undefined);
   }
 
   private judge(status: StepStatus, timingMs?: number): RunEvent[] {

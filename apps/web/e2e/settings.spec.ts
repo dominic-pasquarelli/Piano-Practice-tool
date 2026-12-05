@@ -1,0 +1,41 @@
+import { expect, test } from './fixtures';
+
+test.describe('Settings', () => {
+  test.beforeEach(async ({ app }) => { await app.screen('Settings'); });
+
+  test('shows the last note played and where it came from', async ({ page }) => {
+    await expect(page.locator('.last-note')).toHaveText('Play a key to check that it arrives.');
+    await page.keyboard.press('d');                                        // E above middle C
+    await expect(page.locator('.last-note')).toContainText('E4');
+    await expect(page.locator('.last-note')).toContainText('from computer keyboard');
+  });
+
+  test('timing correction can be nudged, survives a reload and resets', async ({ page }) => {
+    const offset = page.locator('.offset');
+    await expect(offset).toHaveText('0 ms');
+    await page.getByRole('button', { name: 'More correction' }).click();
+    await page.getByRole('button', { name: 'More correction' }).click();
+    await expect(offset).toHaveText('+10 ms');
+    await page.reload();
+    await expect(offset).toHaveText('+10 ms');
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(offset).toHaveText('0 ms');
+  });
+
+  test('the latency test counts in and can be stopped', async ({ page }) => {
+    await page.getByRole('button', { name: 'Start the latency test' }).click();
+    await expect(page.locator('.taptest')).toContainText('Get ready');
+    await expect(page.locator('.tap-dots span')).toHaveCount(16);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByRole('button', { name: 'Start the latency test' })).toBeVisible();
+  });
+
+  test('theme and volume settings persist', async ({ page }) => {
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByLabel('Metronome click').fill('40');
+    await page.reload();
+    await expect(page.getByLabel('Metronome click')).toHaveValue('40');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+});
