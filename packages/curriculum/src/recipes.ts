@@ -2,7 +2,7 @@ import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering } from '@ppt/fingering';
 import {
   type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
-  diatonicChords, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
+  diatonicChords, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 
 /** Which hand(s) play: left, right or both. */
@@ -201,6 +201,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     ...describeSkill(template, key, hand),
     kind: d.kind,
     context: ctx,
+    signature: keySignature(tonic, scale),
     steps,
   };
 }

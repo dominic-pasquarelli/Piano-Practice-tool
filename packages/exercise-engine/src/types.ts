@@ -1,5 +1,5 @@
 import type { FingeredNote } from '@ppt/fingering';
-import type { Spelled, SpelledPitch } from '@ppt/theory';
+import type { KeySignature, Spelled, SpelledPitch } from '@ppt/theory';
 
 export interface ExpectedNote extends FingeredNote {
   /** How the note is written, for labels and the staff. */
@@ -28,6 +28,8 @@ export interface Exercise {
   kind: 'sequence' | 'chords';
   /** Scale of the key the drill is in, for spelling and highlighting. */
   context: Spelled[];
+  /** Key signature the staff is written in. Without one, every accidental is written on its note. */
+  signature?: KeySignature;
   steps: Step[];
 }
 

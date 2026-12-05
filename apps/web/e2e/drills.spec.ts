@@ -29,7 +29,17 @@ test.describe('Curriculum drills', () => {
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
     await expect(app.prompt).toHaveText('C♯');
     await expect(page.locator('.strip .chip').nth(6)).toContainText('B♯');
+    // Written in E major's four sharps: only the raised seventh (B♯) carries an accidental.
+    await expect(page.locator('.staff text.sig')).toHaveCount(4);
+    await expect(page.locator('.staff text.acc')).toHaveText(['♯']);
     await app.click(61, 63, 64, 66, 68, 69, 72, 73);
     await expect(app.summary).toContainText('8 of 8 steps clean');
+  });
+
+  test('both-hands lines show left-hand fingers under the bass staff', async ({ app, page }) => {
+    await app.drill('Major scale, up').click();
+    await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();
+    await expect(page.locator('.staff .h-R text.lab')).toHaveCount(8);
+    await expect(page.locator('.staff .h-L text.lab').first()).toHaveText('5');
   });
 });

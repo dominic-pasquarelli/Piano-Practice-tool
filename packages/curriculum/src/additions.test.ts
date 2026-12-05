@@ -47,3 +47,13 @@ describe('left-hand patterns', () => {
     expect(ex('lh.broken.1451', 'C', 'L').kind).toBe('sequence');
   });
 });
+
+describe('key signatures', () => {
+  const sig = (id: string, key: string) => expand(drillById(id)!, key, 'R').signature;
+  it('writes major drills in their key and minor drills in the relative major', () => {
+    expect(sig('scale.up', 'Eb')).toEqual({ accidental: -1, count: 3 });
+    expect(sig('minor.up', 'Db')).toEqual({ accidental: 1, count: 4 });      // C♯ minor: E major's four sharps
+    expect(sig('minor.up', 'C')).toEqual({ accidental: -1, count: 3 });
+    expect(sig('prog.1564', 'C')).toEqual({ accidental: 0, count: 0 });
+  });
+});

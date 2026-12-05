@@ -108,7 +108,9 @@ export function Practice(props: PracticeProps): ReactElement {
 
   const prev = fin ? null : run.step > run.first ? steps[run.step - 1] : run.pass > 0 ? steps[run.last] : null;
   const motions = useMemo(() => (fin ? [] : motionBetween(prev?.expect ?? null, step.expect, nameOf)), [fin, prev, step, nameOf]);
-  const cue = motions.map((m) => (m.gesture && m.gesture !== 'shift' ? GESTURE_LABEL[m.gesture] : '')).filter(Boolean)[0];
+  const cueMotion = motions.find((m) => m.gesture && m.gesture !== 'shift');
+  // Hand colour for the play line and the current chip: the left hand's when it plays alone.
+  const lead: Hand = steps.every((s) => s.expect.every((n) => n.hand === 'L')) ? 'L' : 'R';
 
   const marks = new Map<number, KeyMark>();
   if (!fin && !recall) {
@@ -172,18 +174,18 @@ export function Practice(props: PracticeProps): ReactElement {
         </aside>
       )}
 
-      <main>
+      <main className={`h-${lead}`}>
         <div className="top">
           <section className="card prompt">
             <div className="eyebrow">Play now</div>
             <div className="row" aria-live="polite">
               <span className="name">{fin ? '✓' : step.label}</span>
               <span className="fn">{fin ? 'All steps played' : step.detail}</span>
-              {cue && !fin ? <span className="cue">{cue}</span> : null}
+              {cueMotion?.gesture && !fin ? <span className={`cue h-${cueMotion.hand}`}>{GESTURE_LABEL[cueMotion.gesture]}</span> : null}
             </div>
             {recall && !fin
               ? <p className="recall-note">Recall: find the notes from the name alone. The staff comes back when you finish.</p>
-              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={exercise.kind === 'chords' ? 'names' : 'fingers'} />}
+              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} />}
           </section>
           <section className="card">
             <div className="eyebrow">{exercise.title} · {exercise.subtitle}</div>

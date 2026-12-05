@@ -53,7 +53,7 @@
 
 /* P12 Waterfall */
 .lane { position: relative; height: 200px; overflow: hidden; background: var(--lane);
-  border: 1px solid var(--line); border-bottom: 3px solid var(--rh); border-radius: 8px 8px 0 0; }
+  border: 1px solid var(--line); border-bottom: 3px solid var(--hc, var(--rh)); border-radius: 8px 8px 0 0; }
 .fall { position: absolute; left: 0; right: 0; bottom: 0; height: 0; will-change: transform; }
 .beat { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
 .beat.bar { height: 2px; }
@@ -73,17 +73,18 @@
 .staff .ln.end { stroke-width: 3; }
 .staff .clef { fill: var(--ink); font-size: 74px; font-family: "Noto Music", "Bravura", "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif; }
 .staff g.n { color: var(--ink); }
-.staff g.n.now { color: var(--rh); }
+.staff g.n.now, .staff g.n.now .hp { color: var(--hc); }
 .staff g.n.hit { color: var(--ok); }
 .staff g.n.miss { color: var(--bad); }
 .staff .head { fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
 .staff .head.open { fill: var(--panel); }
-.staff g.n.now .head.open { fill: var(--rh-soft); }
+.staff g.n.now .head.open { fill: var(--hs); }
 .staff .stem, .staff .ledger { stroke: currentColor; stroke-width: 1.5; }
 .staff text.lab { fill: currentColor; font-size: 13px; font-weight: 700; text-anchor: middle; }
 .staff text.lab.sm { font-size: 10px; }
 .staff text.acc { fill: currentColor; font-size: 13px; text-anchor: end; }
-.staff rect.cur { fill: var(--rh-soft); }
+.staff text.sig { fill: var(--ink); font-size: 14px; text-anchor: middle; }
+.staff rect.cur { fill: var(--hs); }
 
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }

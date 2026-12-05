@@ -1,7 +1,7 @@
 import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Step, StepStatus } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
-import { accidentalSign, staffStep } from '@ppt/theory';
+import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 
 export interface StaffProps {
   steps: Step[];
@@ -9,6 +9,8 @@ export interface StaffProps {
   current: number | null;
   /** Text above each step: finger numbers (as printed music does for lines) or the step label (chord symbols). */
   labels: 'fingers' | 'names';
+  /** Key signature after the clef. Without one, every accidental is written on its note. */
+  signature?: KeySignature;
 }
 
 const GAP = 10;                       // distance between staff lines
@@ -16,6 +18,16 @@ const CLEF = {
   R: { glyph: '\u{1D11E}', bottomStep: 30, dy: 1 },   // treble: bottom line is E4
   L: { glyph: '\u{1D122}', bottomStep: 18, dy: -9 },  // bass: bottom line is G2
 } as const;
+
+/** Staff positions (0 = bottom line, 1 = first space) of the signature's sharps or flats on the treble staff; bass is two lower. */
+const SIG_POS = { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] } as const;
+const NO_SIGNATURE: KeySignature = { accidental: 0, count: 0 };
+
+/** Where each sharp or flat of a key signature sits on a staff, in writing order. */
+export function signaturePositions(sig: KeySignature, hand: Hand): number[] {
+  const n = signatureLetters(sig).length;
+  return (sig.accidental > 0 ? SIG_POS.sharp : SIG_POS.flat).slice(0, n).map((p) => (hand === 'L' ? p - 2 : p));
+}
 
 const HEAD_W = 11;
 /**
@@ -39,12 +51,15 @@ export function secondOffsets(ps: number[], stemUp: boolean): number[] {
 }
 
 /** P13: the drill in standard notation, current step highlighted. Right hand on a treble staff, left hand on a bass staff. */
-export const Staff = memo(function Staff({ steps, status, current, labels }: StaffProps): ReactElement {
+export const Staff = memo(function Staff({ steps, status, current, labels, signature = NO_SIGNATURE }: StaffProps): ReactElement {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
-  const x0 = 62, width = Math.max(460, x0 + steps.length * 30 + 10), dx = (width - x0 - 10) / steps.length;
+  const sigCount = signatureLetters(signature).length;
+  const x0 = 62 + (sigCount ? sigCount * 8 + 4 : 0), width = Math.max(460, x0 + steps.length * 30 + 10), dx = (width - x0 - 10) / steps.length;
   const bottoms: Partial<Record<Hand, number>> = {};
   hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
-  const height = 112 + (hands.length - 1) * 104 + 36;
+  // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
+  const lhBelow = labels === 'fingers' && hands.length === 2;
+  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 : 0);
   const out: ReactElement[] = [];
 
   if (current != null) out.push(<rect key="cur" className="cur" x={x0 + dx * current + 2} y={4} width={dx - 4} height={height - 8} rx={8} />);
@@ -52,6 +67,9 @@ export const Staff = memo(function Staff({ steps, status, current, labels }: Sta
     const bottom = bottoms[h]!;
     for (let l = 0; l < 5; l++) out.push(<line key={`${h}l${l}`} className="ln" x1={4} x2={width - 4} y1={bottom - l * GAP} y2={bottom - l * GAP} />);
     out.push(<text key={`${h}clef`} className="clef" x={10} y={bottom + CLEF[h].dy}>{CLEF[h].glyph}</text>);
+    signaturePositions(signature, h).forEach((p, k) => out.push(
+      <text key={`${h}sig${k}`} className="sig" x={50 + k * 8} y={bottom - (p * GAP) / 2 + 4.5}>{accidentalSign(signature.accidental)}</text>,
+    ));
   }
   const top = bottoms[hands[0]]! - 4 * GAP, bot = bottoms[hands[hands.length - 1]]!;
   out.push(<line key="b0" className="ln" x1={4} x2={4} y1={top} y2={bot} />, <line key="b1" className="ln end" x1={width - 4} x2={width - 4} y1={top} y2={bot} />);
@@ -62,6 +80,7 @@ export const Staff = memo(function Staff({ steps, status, current, labels }: Sta
     for (const h of hands) {
       const notes = s.expect.filter((n) => n.hand === h);
       if (!notes.length) continue;
+      const hp: ReactElement[] = [];
       const bottom = bottoms[h]!;
       const pos = (n: ExpectedNote): number => staffStep(n.spelling) - CLEF[h].bottomStep;      // 0 = bottom line
       const y = (p: number): number => bottom - (p * GAP) / 2;
@@ -69,21 +88,26 @@ export const Staff = memo(function Staff({ steps, status, current, labels }: Sta
       const up = (lo + hi) / 2 < 4;
       const shift = secondOffsets(ps, up);
       const anyLeft = shift.some((d) => d < 0);
-      for (let q = -2; q >= lo; q -= 2) parts.push(<line key={`${h}a${q}`} className="ledger" x1={x - (anyLeft ? 21 : 10)} x2={x + 10 + Math.max(0, ...shift)} y1={y(q)} y2={y(q)} />);
-      for (let q = 10; q <= hi; q += 2) parts.push(<line key={`${h}b${q}`} className="ledger" x1={x - (anyLeft ? 21 : 10)} x2={x + 10 + Math.max(0, ...shift)} y1={y(q)} y2={y(q)} />);
+      for (let q = -2; q >= lo; q -= 2) hp.push(<line key={`${h}a${q}`} className="ledger" x1={x - (anyLeft ? 21 : 10)} x2={x + 10 + Math.max(0, ...shift)} y1={y(q)} y2={y(q)} />);
+      for (let q = 10; q <= hi; q += 2) hp.push(<line key={`${h}b${q}`} className="ledger" x1={x - (anyLeft ? 21 : 10)} x2={x + 10 + Math.max(0, ...shift)} y1={y(q)} y2={y(q)} />);
       notes.forEach((n, k) => {
         const yy = y(ps[k]), cx = x + shift[k];
-        parts.push(<ellipse key={`${h}h${k}`} className={`head${s.dur >= 2 ? ' open' : ''}`} cx={cx} cy={yy} rx={5.6} ry={4.1} transform={`rotate(-20 ${cx} ${yy})`} />);
-        if (n.spelling.accidental) parts.push(<text key={`${h}x${k}`} className="acc" x={x - (anyLeft ? 20 : 9)} y={yy + 4.5}>{accidentalSign(n.spelling.accidental)}</text>);
+        hp.push(<ellipse key={`${h}h${k}`} className={`head${s.dur >= 2 ? ' open' : ''}`} cx={cx} cy={yy} rx={5.6} ry={4.1} transform={`rotate(-20 ${cx} ${yy})`} />);
+        const acc = writtenAccidental(n.spelling, signature);
+        if (acc !== null) hp.push(<text key={`${h}x${k}`} className="acc" x={x - (anyLeft ? 20 : 9)} y={yy + 4.5}>{acc === 0 ? '\u266E' : accidentalSign(acc)}</text>);
       });
-      parts.push(up
+      hp.push(up
         ? <line key={`${h}s`} className="stem" x1={x + 5.4} x2={x + 5.4} y1={y(lo) - 1} y2={y(hi) - 29} />
         : <line key={`${h}s`} className="stem" x1={x - 5.4} x2={x - 5.4} y1={y(hi) + 1} y2={y(lo) + 29} />);
+      if (labels === 'fingers' && (h === 'R' || lhBelow || hands.length === 1)) {
+        const f = notes.map((n) => n.finger).join(' ');
+        hp.push(<text key={`${h}lab`} className="lab" x={x} y={h === 'L' && lhBelow ? height - 8 : 20}>{f}</text>);
+      }
+      parts.push(<g key={h} className={`hp h-${h}`}>{hp}</g>);
     }
-    const label = labels === 'names' ? s.label : (s.expect.find((n) => n.hand === 'R') ?? s.expect[0]).finger;
-    parts.push(<text key="lab" className={`lab${labels === 'names' && dx < 60 ? ' sm' : ''}`} x={x} y={20}>{label}</text>);
+    if (labels === 'names') parts.push(<text key="lab" className={`lab${dx < 60 ? ' sm' : ''}`} x={x} y={20}>{s.label}</text>);
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);
   });
 
-  return <svg className="staff" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Staff notation for this drill">{out}</svg>;
+  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Staff notation for this drill">{out}</svg>;
 });
