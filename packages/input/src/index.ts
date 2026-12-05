@@ -72,9 +72,14 @@ export class KeyboardSource extends Emitter {
   }
 }
 
-function isTyping(ev: KeyboardEvent): boolean {
-  const t = ev.target as { tagName?: string; isContentEditable?: boolean } | null;
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable);
+/** Inputs that take no letters, so the computer keyboard can still play while one has focus (e.g. after dragging a slider). */
+const KEYLESS_INPUTS = ['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color'];
+
+export function isTyping(ev: Pick<KeyboardEvent, 'target'>): boolean {
+  const t = ev.target as { tagName?: string; type?: string; isContentEditable?: boolean } | null;
+  if (!t) return false;
+  if (t.tagName === 'INPUT') return !KEYLESS_INPUTS.includes(t.type ?? 'text');
+  return t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable;
 }
 
 export interface MidiStatus {

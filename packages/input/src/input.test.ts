@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PointerSource, decodeMidi, mergeSources } from './index';
+import { PointerSource, decodeMidi, isTyping, mergeSources } from './index';
 
 describe('input', () => {
   it('decodes note on, note off and note-on-with-zero-velocity', () => {
@@ -13,5 +13,17 @@ describe('input', () => {
     const off = mergeSources(a, b).subscribe((e) => e.kind === 'on' && seen.push(e.midi));
     a.press(60); b.press(62); off(); a.press(64);
     expect(seen).toEqual([60, 62]);
+  });
+});
+
+describe('isTyping', () => {
+  const at = (tagName: string, type?: string) => ({ target: { tagName, type } as unknown as EventTarget });
+  it('leaves letters to text fields but not to sliders and buttons', () => {
+    expect(isTyping(at('INPUT', 'text'))).toBe(true);
+    expect(isTyping(at('INPUT'))).toBe(true);
+    expect(isTyping(at('TEXTAREA'))).toBe(true);
+    expect(isTyping(at('INPUT', 'range'))).toBe(false);
+    expect(isTyping(at('INPUT', 'checkbox'))).toBe(false);
+    expect(isTyping(at('BUTTON'))).toBe(false);
   });
 });

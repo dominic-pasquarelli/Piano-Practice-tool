@@ -139,3 +139,12 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 /* Titles inside small-caps headings keep their case: in minor keys "i – iv – V" means something different from "I – IV – V". */
 .eyebrow .as-written { text-transform: none; letter-spacing: normal; }
 .jam-stats { margin: 0; color: var(--muted); }
+
+/* Keyboard navigation: a clear focus ring, and a skip link that appears when tabbed to. */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+main:focus-visible { outline: none; }
+.skip { position: absolute; left: 12px; top: -48px; z-index: 10; padding: 8px 14px; border-radius: 8px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.skip:focus { top: 8px; }
+.shortcuts { display: grid; gap: 2px; margin: 0; }
+.shortcuts dd { margin: 0 0 8px; font-size: 14px; }

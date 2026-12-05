@@ -55,7 +55,7 @@ export function Settings(props: SettingsProps): ReactElement {
     : status.devices.length ? `Connected: ${status.devices.join(', ')}` : 'No MIDI keyboard found. Plug one in; it should appear here by itself.';
 
   return (
-    <div className="settings">
+    <main className="settings">
       <section className="card" aria-labelledby="set-sound">
         <h2 id="set-sound" className="eyebrow">Sound</h2>
         <div className="set-row">
@@ -93,6 +93,18 @@ export function Settings(props: SettingsProps): ReactElement {
             : 'Play a key to check that it arrives.'}
         </div>
         <p className="hint">The computer keyboard always works too: A to K are the white keys from middle C.</p>
+      </section>
+
+      <section className="card" aria-labelledby="set-keys">
+        <h2 id="set-keys" className="eyebrow">Keyboard shortcuts</h2>
+        <dl className="shortcuts">
+          <dt><kbd>1</kbd> to <kbd>6</kbd></dt><dd>Switch screen, in the order of the tabs</dd>
+          <dt><kbd>A</kbd> to <kbd>K</kbd> · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd></dt><dd>Play the white keys · the black keys</dd>
+          <dt><kbd>Space</kbd></dt><dd>Practice: restart, or start in Tempo mode. Jam: start and stop</dd>
+          <dt><kbd>L</kbd></dt><dd>Practice: loop on or off</dd>
+          <dt><kbd>Tab</kbd></dt><dd>Move between controls; <kbd>Enter</kbd> or <kbd>Space</kbd> presses the one in focus</dd>
+        </dl>
+        <p className="hint">While a button has keyboard focus, Space presses it instead of its shortcut. After a mouse click the shortcuts work straight away. The first Tab on a page offers a link that skips past the header.</p>
       </section>
 
       <section className="card wide" aria-labelledby="set-timing">
@@ -142,6 +154,6 @@ export function Settings(props: SettingsProps): ReactElement {
           )}
         </div>
       </section>
-    </div>
+    </main>
   );
 }

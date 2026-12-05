@@ -8,6 +8,7 @@ import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, typ
 import { KeyPicker } from './KeyPicker';
 import { usePersistent, useProgressVersion } from './hooks';
 import { keyboard, pointer, progress } from './services';
+import { useShortcuts } from './shortcuts';
 import { type AttemptInfo, useDrill } from './useDrill';
 import { type SessionControls, listItems } from './useSession';
 
@@ -102,15 +103,7 @@ export function Practice(props: PracticeProps): ReactElement {
   }, [steps]);
   useEffect(() => { keyboard.base = keysBase; }, [keysBase]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.repeat || e.metaKey || e.ctrlKey || (e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.code === 'Space') { e.preventDefault(); if (mode === 'tempo') start(); else reset(); }
-      else if (e.key.toLowerCase() === 'l') setLoop((v) => !v);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, start, reset, setLoop]);
+  useShortcuts({ Space: () => (mode === 'tempo' ? start() : reset()), l: () => setLoop((v) => !v) });
 
   const prev = fin ? null : run.step > run.first ? steps[run.step - 1] : run.pass > 0 ? steps[run.last] : null;
   const motions = useMemo(() => (fin ? [] : motionBetween(prev?.expect ?? null, step.expect, nameOf)), [fin, prev, step, nameOf]);

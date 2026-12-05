@@ -9,6 +9,7 @@ import { Settings } from './Settings';
 import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
+import { focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
 import { useSession } from './useSession';
 
 type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'settings';
@@ -32,8 +33,11 @@ export function App(): ReactElement {
     const wake = (): void => audio.resume();
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
-    return () => { detach(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+    const release = releaseMouseFocus();
+    return () => { detach(); release(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
   }, []);
+  // Number keys 1 to 6 switch screens, in the order of the tabs.
+  useShortcuts(Object.fromEntries(SCREENS.map(([s], i) => [String(i + 1), () => setScreen(s)])));
   useEffect(() => { audio.muted = muted; }, [muted]);
   useEffect(() => { audio.levels = { ...DEFAULT_LEVELS, ...levels }; }, [levels]);
 
@@ -60,10 +64,13 @@ export function App(): ReactElement {
 
   return (
     <div className="app">
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>Skip to the screen</a>
       <header>
         <h1>Piano Practice Tool</h1>
         <nav className="seg" aria-label="Screen">
-          {SCREENS.map(([s, label]) => <button key={s} aria-pressed={screen === s} onClick={() => setScreen(s)}>{label}</button>)}
+          {SCREENS.map(([s, label], i) => (
+            <button key={s} aria-pressed={screen === s} aria-keyshortcuts={String(i + 1)} title={`${label} (${i + 1})`} onClick={() => setScreen(s)}>{label}</button>
+          ))}
         </nav>
         <span className="spacer" />
         <button className="pill" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound: off' : 'Sound: on'}</button>
