@@ -74,3 +74,39 @@ test.describe('Jam in minor and call and response', () => {
     await expect(page.locator('.call-feedback')).toHaveText('No answer heard. Play anything while it says "Your turn".', { timeout: 5000 });
   });
 });
+
+test.describe('Jam stats', () => {
+  test.beforeEach(async ({ app, page }) => {
+    await app.screen('Jam');
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster' }).click();
+  });
+
+  test('saves time played, dots-off time and calls, per progression and key', async ({ app, page }) => {
+    const stats = page.getByLabel('Your stats for this progression and key');
+    const name = page.locator('.jam-now .name');
+    await expect(stats).toHaveText('Not played in this key yet.');
+
+    // Stopping during the count-in does not count as a run.
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(stats).toHaveText('Not played in this key yet.');
+
+    // With both kinds of dots off, the time counts as dots-off time.
+    await page.getByRole('button', { name: 'Scale tones' }).click();
+    await page.getByRole('button', { name: 'Chord tones' }).click();
+    await page.getByRole('group', { name: 'Call and response' }).getByRole('button', { name: 'Echo' }).click();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('.call-phase')).toHaveText('Your turn: play it back', { timeout: 8000 });
+    await app.tap('d');
+    await expect(page.locator('.call-feedback')).toHaveText(/^Echo:/, { timeout: 5000 });
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(stats).toHaveText('Played under a minute, under a minute of it with the dots off · 1 of 1 calls answered');
+
+    // Kept after a reload, and separate for another key.
+    await page.reload();
+    await expect(stats).toContainText('1 of 1 calls answered');
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'G', exact: true }).click();
+    await expect(stats).toHaveText('Not played in this key yet.');
+    await expect(name).toHaveText('—');
+  });
+});

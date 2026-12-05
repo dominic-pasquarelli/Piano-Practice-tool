@@ -138,3 +138,4 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .call-feedback { font-size: 14px; }
 /* Titles inside small-caps headings keep their case: in minor keys "i – iv – V" means something different from "I – IV – V". */
 .eyebrow .as-written { text-transform: none; letter-spacing: normal; }
+.jam-stats { margin: 0; color: var(--muted); }

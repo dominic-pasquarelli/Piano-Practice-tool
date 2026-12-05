@@ -19,6 +19,16 @@ export interface CallView {
   onNote(midi: number): void;
 }
 
+/** How one call went, for statistics. */
+export interface CallResult {
+  mode: 'echo' | 'answer';
+  /** The player played something in the answer window. */
+  answered: boolean;
+  /** Echo: notes of the call played back in order, and notes in the call. */
+  matched: number;
+  total: number;
+}
+
 const CALL_VELOCITY = 0.75;
 /** The answer window opens this many beats before the answer bar, for players who come in early. */
 const EARLY_BEATS = 0.5;
@@ -58,13 +68,13 @@ export function callFeedback(mode: CallMode, jam: Jam, call: number[], answer: n
  * Call and response over a running jam: on every other chord the app plays a short phrase, and on the
  * chord after it the player answers. Driven by the jam's clock through `listener`.
  */
-export function useCallResponse(jam: Jam, mode: CallMode): CallView {
+export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallResult) => void): CallView {
   const [phase, setPhase] = useState<CallView['phase']>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [lit, setLit] = useState<Map<number, 'hit'>>(() => new Map());
   const st = useRef<CallState>(fresh());
-  const cur = useRef({ jam, mode });
-  cur.current = { jam, mode };
+  const cur = useRef({ jam, mode, onJudged });
+  cur.current = { jam, mode, onJudged };
   const timers = useRef<number[]>([]);
 
   const listener = useMemo<JamListener>(() => {
@@ -77,7 +87,11 @@ export function useCallResponse(jam: Jam, mode: CallMode): CallView {
       const s = st.current;
       if (!s.answering) return;
       s.answering = false;
-      setFeedback(callFeedback(cur.current.mode, cur.current.jam, s.call, s.answer, s.answerChord));
+      const { mode: m, jam: j, onJudged: report } = cur.current;
+      if (m === 'off') return;
+      setFeedback(callFeedback(m, j, s.call, s.answer, s.answerChord));
+      const echo = echoScore(s.call, s.answer);
+      report?.({ mode: m, answered: s.answer.length > 0, matched: echo.matched, total: echo.total });
     };
     return {
       segment(index, beat) {

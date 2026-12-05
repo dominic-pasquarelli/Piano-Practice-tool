@@ -14,12 +14,24 @@ const BACKING_VELOCITY = 0.45;
 
 /** Follows the jam's clock, e.g. to play calls in call and response. */
 export interface JamListener {
+  /** The jam started (the count-in begins). */
+  start?(): void;
   /** A chord starts `beat` beats after the count-in ended. */
   segment?(index: number, beat: number): void;
   /** Every animation frame while the jam runs. */
   frame?(playhead: number, beatMs: number): void;
   /** The jam stopped. */
   stop?(): void;
+}
+
+/** One listener that forwards to several, in order. */
+export function combineListeners(...ls: JamListener[]): JamListener {
+  return {
+    start: () => ls.forEach((l) => l.start?.()),
+    segment: (index, beat) => ls.forEach((l) => l.segment?.(index, beat)),
+    frame: (playhead, beatMs) => ls.forEach((l) => l.frame?.(playhead, beatMs)),
+    stop: () => ls.forEach((l) => l.stop?.()),
+  };
 }
 
 /**
@@ -69,7 +81,7 @@ export function useJam(jam: Jam, bpm: number, sound: JamSound, listener?: JamLis
     return () => { cancelAnimationFrame(raf); clock.stop(); silence(); current.current.listener?.stop?.(); };
   }, [clock, play, silence]);
 
-  const start = useCallback(() => { audio.resume(); clock.start(performance.now()); bump(); }, [clock]);
+  const start = useCallback(() => { audio.resume(); clock.start(performance.now()); current.current.listener?.start?.(); bump(); }, [clock]);
   const stop = useCallback(() => { clock.stop(); silence(); current.current.listener?.stop?.(); bump(); }, [clock, silence]);
   return { clock, start, stop };
 }

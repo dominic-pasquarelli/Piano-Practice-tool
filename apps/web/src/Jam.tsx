@@ -6,7 +6,8 @@ import { KeyPicker } from './KeyPicker';
 import { useNotes, usePersistent } from './hooks';
 import { keyboard, pointer } from './services';
 import { type CallMode, useCallResponse } from './useCallResponse';
-import { useJam } from './useJam';
+import { combineListeners, useJam } from './useJam';
+import { jamStatsText, useJamStats } from './useJamStats';
 
 const TOGGLES = [['scale', 'Scale tones'], ['chord', 'Chord tones'], ['names', 'Note names']] as const;
 const CALL_MODES: [CallMode, string, string][] = [
@@ -31,8 +32,11 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const template = JAMS.find((j) => j.id === jamId) ?? JAMS[0];
   const scales = jamScales(template), jamScale = scales.includes(scale) ? scale : scales[0];
   const jam = useMemo(() => expandJam(template, keyName, jamScale), [template, keyName, jamScale]);
-  const call = useCallResponse(jam, callMode);
-  const { clock, start, stop } = useJam(jam, bpm, sound, call.listener);
+  const stats = useJamStats(jam.id, !show.scale && !show.chord);
+  const call = useCallResponse(jam, callMode, stats.onCall);
+  const listener = useMemo(() => combineListeners(call.listener, stats.listener), [call.listener, stats.listener]);
+  const { clock, start, stop } = useJam(jam, bpm, sound, listener);
+  const statsText = jamStatsText(stats.stat);
   const down = useNotes((e) => { if (e.kind === 'on') { setLast(e.midi); call.onNote(e.midi); } });
   useEffect(() => { keyboard.base = 60; }, []);
 
@@ -81,6 +85,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
           {jam.chords.map((c, i) => <div key={i} className={`chip${i === seg ? ' now' : ''}`}><small>{c.numeral}</small><b>{c.symbol}</b></div>)}
         </div>
         <p className="muted small">{jam.subtitle}.{lastText ? ` Last note ${lastText}.` : ''}</p>
+        <p className="jam-stats small" aria-label="Your stats for this progression and key">{statsText ?? 'Not played in this key yet.'}</p>
       </section>
 
       <section className="card">
