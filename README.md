@@ -4,8 +4,8 @@ A desktop/browser trainer for learning to play piano **freely** rather than lear
 finger position first, then scales, chords and chord progressions, built around a
 Novation Launchkey 49.
 
-Status: **working first version**. Guided drills in all 12 major keys, Wait / Tempo / Loop,
-an Explore screen, and saved progress. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
+Status: **working first version**. Guided drills in all 12 keys, Wait / Tempo / Recall / Loop,
+a daily session, a skill map, Explore and Jam screens, a latency test in Settings, and saved progress. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
 
 ## Run it
 
@@ -42,13 +42,13 @@ pnpm --filter @ppt/web exec playwright install chromium
 ## Layout
 
 ```
-apps/web           React app: Home, Practice, Skill map, Explore and Jam screens
+apps/web           React app: Home, Practice, Skill map, Explore, Jam and Settings screens
 apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
 packages/fingering         fingering tables, hand-motion derivation               (pure)
-packages/exercise-engine   drill state machine: wait, tempo, loop                 (pure)
-packages/curriculum        drill recipes and the catalogue                        (pure)
+packages/exercise-engine   drill state machine, latency tap test, echo scoring    (pure)
+packages/curriculum        drill recipes, the catalogue, Jam progressions         (pure)
 packages/input             Web MIDI, computer keyboard, on-screen keys
 packages/audio             synth instrument and metronome
 packages/progress          per-skill mastery and review schedule, persisted locally
