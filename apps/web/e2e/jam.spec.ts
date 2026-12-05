@@ -35,3 +35,42 @@ test.describe('Jam', () => {
     await expect(page.locator('.kb .key.tone')).toHaveCount(0);
   });
 });
+
+test.describe('Jam in minor and call and response', () => {
+  test.beforeEach(async ({ app, page }) => {
+    await app.screen('Jam');
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster' }).click();
+  });
+
+  test('a minor progression plays in the parallel minor with minor scales', async ({ page }) => {
+    await page.getByRole('group', { name: 'Minor progressions' }).getByRole('button', { name: 'i – iv – V – i' }).click();
+    await expect(page.locator('.jam-now .eyebrow')).toHaveText('Jam · i – iv – V – i in C minor');
+    await expect(page.locator('.jam-now .chip b')).toHaveText(['Cm', 'Fm', 'G', 'Cm']);
+    const scales = page.getByRole('group', { name: 'Scale' }).getByRole('button');
+    await expect(scales).toHaveText(['harmonic minor', 'minor pentatonic', 'blues']);
+    await expect(scales.first()).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
+    await expect(page.locator('.jam-now .eyebrow')).toHaveText('Jam · i – iv – V – i in C♯ minor');
+  });
+
+  test('echo: the app plays a call, then judges the answer', async ({ app, page }) => {
+    await page.getByRole('group', { name: 'Call and response' }).getByRole('button', { name: 'Echo' }).click();
+    const phase = page.locator('.call-phase');
+    await expect(phase).toHaveText('Calls start with the first chord');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(phase).toHaveText('Listen', { timeout: 5000 });
+    await expect(page.locator('.kb .key.held').first()).toBeAttached();   // the call lights its keys
+    await expect(phase).toHaveText('Your turn: play it back', { timeout: 5000 });
+    await app.tap('adg');
+    await expect(page.locator('.call-feedback')).toHaveText(/^Echo: (all \d notes, in order|\d of \d notes\. The call was .+)\.$/, { timeout: 5000 });
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(phase).toHaveText('Calls start with the first chord');
+  });
+
+  test('answer: says whether the answer landed on a chord tone', async ({ page }) => {
+    await page.getByRole('group', { name: 'Call and response' }).getByRole('button', { name: 'Answer' }).click();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('.call-phase')).toHaveText('Your turn: answer', { timeout: 8000 });
+    await expect(page.locator('.call-feedback')).toHaveText('No answer heard. Play anything while it says "Your turn".', { timeout: 5000 });
+  });
+});

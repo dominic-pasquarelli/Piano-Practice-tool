@@ -109,3 +109,17 @@ describe('harmonic minor and seventh chords', () => {
   });
 });
 
+
+describe('numerals in minor keys', () => {
+  it('reads the key\'s own chords, and a capital V as the major dominant', () => {
+    const sym = (n: string) => chordSymbol(chordFromNumeral('A', n, 'minor'));
+    expect(['i', 'iv', 'v', 'VI', 'III', 'VII'].map(sym)).toEqual(['Am', 'Dm', 'Em', 'F', 'C', 'G']);
+    expect(sym('V')).toBe('E');
+    expect(chordFromNumeral('A', 'V', 'minor').tones.map(noteName)).toEqual(['E', 'G♯', 'B']);
+    expect(chordFromNumeral('C', 'V7', 'minor').numeral).toBe('V7');
+    expect(chordFromNumeral('C', 'V7', 'minor').tones.map(noteName)).toEqual(['G', 'B', 'D', 'F']);
+  });
+  it('leaves major-key numerals as they were', () => {
+    expect(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'].map((n) => chordSymbol(chordFromNumeral('C', n)))).toEqual(['C', 'Dm', 'Em', 'F', 'G', 'Am', 'B°']);
+  });
+});

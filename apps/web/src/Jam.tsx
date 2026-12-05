@@ -1,13 +1,20 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
-import { JAMS, JAM_SCALES, expandJam } from '@ppt/curriculum';
+import { JAMS, expandJam, jamScales } from '@ppt/curriculum';
 import { type ScaleType, SCALE_LABEL, mod, noteName, spellMidi } from '@ppt/theory';
 import { Keyboard, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { useNotes, usePersistent } from './hooks';
 import { keyboard, pointer } from './services';
+import { type CallMode, useCallResponse } from './useCallResponse';
 import { useJam } from './useJam';
 
 const TOGGLES = [['scale', 'Scale tones'], ['chord', 'Chord tones'], ['names', 'Note names']] as const;
+const CALL_MODES: [CallMode, string, string][] = [
+  ['off', 'Off', 'Improvise freely'],
+  ['echo', 'Echo', 'The app plays a short phrase; play it back'],
+  ['answer', 'Answer', 'The app plays a short phrase; answer with your own, ending on a chord tone'],
+];
+const MODES = [['major', 'Major'], ['minor', 'Minor']] as const;
 
 /**
  * Jam: the app loops a progression; the player improvises over it. Scale tones are lit and the
@@ -20,10 +27,13 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const [show, setShow] = usePersistent('ppt.jam.show', { scale: true, chord: true, names: true });
   const [sound, setSound] = usePersistent('ppt.jam.sound', { backing: true, click: true });
   const [last, setLast] = useState<number | null>(null);
+  const [callMode, setCallMode] = usePersistent<CallMode>('ppt.jam.call', 'off');
   const template = JAMS.find((j) => j.id === jamId) ?? JAMS[0];
-  const jam = useMemo(() => expandJam(template, keyName, JAM_SCALES.includes(scale) ? scale : JAM_SCALES[0]), [template, keyName, scale]);
-  const { clock, start, stop } = useJam(jam, bpm, sound);
-  const down = useNotes((e) => { if (e.kind === 'on') setLast(e.midi); });
+  const scales = jamScales(template), jamScale = scales.includes(scale) ? scale : scales[0];
+  const jam = useMemo(() => expandJam(template, keyName, jamScale), [template, keyName, jamScale]);
+  const call = useCallResponse(jam, callMode);
+  const { clock, start, stop } = useJam(jam, bpm, sound, call.listener);
+  const down = useNotes((e) => { if (e.kind === 'on') { setLast(e.midi); call.onNote(e.midi); } });
   useEffect(() => { keyboard.base = 60; }, []);
 
   useEffect(() => {
@@ -58,6 +68,14 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
           <div className="beats" aria-label={clock.running ? `Beat ${clock.beatInBar + 1}` : 'Stopped'}>
             {[0, 1, 2, 3].map((b) => <span key={b} className={clock.running && clock.beatInBar === b ? 'on' : ''} />)}
           </div>
+          {callMode !== 'off' ? (
+            <div className="call">
+              <span className={`call-phase ${call.phase ?? 'idle'}`}>
+                {call.phase === 'listen' ? 'Listen' : call.phase === 'answer' ? (callMode === 'echo' ? 'Your turn: play it back' : 'Your turn: answer') : 'Calls start with the first chord'}
+              </span>
+              {call.feedback ? <span className="call-feedback">{call.feedback}</span> : null}
+            </div>
+          ) : null}
         </div>
         <div className="strip">
           {jam.chords.map((c, i) => <div key={i} className={`chip${i === seg ? ' now' : ''}`}><small>{c.numeral}</small><b>{c.symbol}</b></div>)}
@@ -70,17 +88,30 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
           <div><div className="eyebrow">Key</div><KeyPicker value={keyName} onChange={onKey} /></div>
           <div>
             <div className="eyebrow">Progression</div>
-            <div className="keys">{JAMS.map((j) => <button key={j.id} className="chipbtn wide" aria-pressed={j.id === template.id} onClick={() => setJamId(j.id)}>{j.title}</button>)}</div>
+            {MODES.map(([m, label]) => (
+              <div key={m} className="keys" role="group" aria-label={`${label} progressions`}>
+                <span className="keys-label">{label}</span>
+                {JAMS.filter((j) => (j.mode ?? 'major') === m).map((j) => (
+                  <button key={j.id} className="chipbtn wide" aria-pressed={j.id === template.id} onClick={() => setJamId(j.id)}>{j.title}</button>
+                ))}
+              </div>
+            ))}
           </div>
           <div>
             <div className="eyebrow">Scale</div>
-            <div className="keys">{JAM_SCALES.map((s) => <button key={s} className="chipbtn wide" aria-pressed={s === scale} onClick={() => setScale(s)}>{SCALE_LABEL[s]}</button>)}</div>
+            <div className="keys" role="group" aria-label="Scale">{scales.map((s) => <button key={s} className="chipbtn wide" aria-pressed={s === jamScale} onClick={() => setScale(s)}>{SCALE_LABEL[s]}</button>)}</div>
+          </div>
+          <div>
+            <div className="eyebrow">Call and response</div>
+            <div className="seg" role="group" aria-label="Call and response">
+              {CALL_MODES.map(([m, label, title]) => <button key={m} aria-pressed={callMode === m} title={title} onClick={() => setCallMode(m)}>{label}</button>)}
+            </div>
           </div>
         </div>
         <div className="kb-tools">
           {TOGGLES.map(([k, label]) => <button key={k} className="toggle" aria-pressed={show[k]} onClick={() => setShow({ ...show, [k]: !show[k] })}>{label}</button>)}
         </div>
-        <Keyboard marks={marks} pressed={down} showNames={show.names} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
+        <Keyboard marks={marks} pressed={down} flash={show.scale ? call.lit : undefined} showNames={show.names} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <div className="transport">
           <button className={`btn${clock.running ? '' : ' primary'}`} onClick={clock.running ? stop : start}>{clock.running ? 'Stop' : 'Start'}</button>
           <div className="tempo">
@@ -94,6 +125,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
         <p className="note">
           Small dots are notes of the scale; large dots are the notes of the chord playing now. Any dotted note fits; chord tones are the safest place to land.
           Turn the dots off when you can find the notes without them. <kbd>Space</kbd> starts and stops.
+          With call and response on, the app plays a short phrase over one chord and you reply over the next; with the scale dots on, its keys light as it plays.
         </p>
       </section>
     </main>

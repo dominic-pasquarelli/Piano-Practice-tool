@@ -57,11 +57,14 @@ export const DRILLS: DrillTemplate[] = [
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);
 
-/** Backing progressions for Jam mode. Each works in all 12 major keys. */
+/** Backing progressions for Jam mode. Each works in all 12 keys; minor ones are played in the key's parallel minor. */
 export const JAMS: JamTemplate[] = [
   { id: 'jam.1564', title: 'I – V – vi – IV', numerals: ['I', 'V', 'vi', 'IV'], beats: 4 },
   { id: 'jam.1451', title: 'I – IV – V – I', numerals: ['I', 'IV', 'V', 'I'], beats: 4 },
   { id: 'jam.6415', title: 'vi – IV – I – V', numerals: ['vi', 'IV', 'I', 'V'], beats: 4 },
   { id: 'jam.251', title: 'ii – V – I', numerals: ['ii', 'V', 'I', 'I'], beats: 4 },
   { id: 'jam.1645', title: 'I – vi – IV – V', numerals: ['I', 'vi', 'IV', 'V'], beats: 4 },
+  { id: 'jam.m.1673', title: 'i – VI – III – VII', numerals: ['i', 'VI', 'III', 'VII'], beats: 4, mode: 'minor' },
+  { id: 'jam.m.1767', title: 'i – VII – VI – VII', numerals: ['i', 'VII', 'VI', 'VII'], beats: 4, mode: 'minor' },
+  { id: 'jam.m.1451', title: 'i – iv – V – i', numerals: ['i', 'iv', 'V', 'i'], beats: 4, mode: 'minor', scales: ['harmonicMinor', 'minorPentatonic', 'blues'] },
 ];

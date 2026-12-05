@@ -61,11 +61,13 @@ function upDown<T>(items: T[], direction: 'up' | 'upDown'): T[] {
 
 /** Minor drills on these keys use the enharmonic tonic that is easier to read (C♯ minor, not D♭ minor). */
 const MINOR_TONIC: Record<string, string> = { Db: 'C#', Ab: 'G#' };
+/** Tonic of the parallel minor of a major key, as minor drills and jams spell it. */
+export const minorTonic = (key: string): string => MINOR_TONIC[key] ?? key;
 
 /** The scale a drill is in, and its tonic: the key itself, or its parallel minor. */
 function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string } {
   const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality : recipe.kind === 'scale' ? recipe.quality ?? 'major' : 'major';
-  return { scale, tonic: scale === 'major' ? key : MINOR_TONIC[key] ?? key };
+  return { scale, tonic: scale === 'major' ? key : minorTonic(key) };
 }
 
 /** Where left-hand bass notes sit: root between F2 and E3. */

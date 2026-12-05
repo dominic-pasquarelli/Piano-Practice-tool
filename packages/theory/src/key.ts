@@ -37,11 +37,20 @@ export function diatonicChords(tonic: string, mode: Extract<ScaleType, 'major' |
 }
 
 /**
- * Look up a diatonic chord by Roman numeral: "I", "vi", "vii°" for triads, any numeral with a 7
- * ("ii7", "V7", "Imaj7", "viiø7") for the diatonic seventh chord. Case and quality marks are ignored.
+ * Look up a chord by Roman numeral: "I", "vi", "vii°" for triads, any numeral with a 7 ("ii7", "V7",
+ * "Imaj7", "viiø7") for the seventh chord. The chord is the key's own, except where the numeral's case
+ * says otherwise: in a minor key "V" is the major dominant (E in A minor) and "V7" the dominant seventh.
+ * Quality marks (°, ø, +, maj) are not read.
  */
 export function chordFromNumeral(tonic: string, numeral: string, mode: Extract<ScaleType, 'major' | 'minor'> = 'major'): DiatonicChord {
-  const degree = NUMERALS.indexOf(numeral.replace(/maj|[°ø+]|7/g, '').toUpperCase());
+  const core = numeral.replace(/maj|[°ø+]|7/g, '');
+  const degree = NUMERALS.indexOf(core.toUpperCase());
   if (degree < 0) throw new Error(`Bad Roman numeral: ${numeral}`);
-  return diatonicChords(tonic, mode, numeral.includes('7'))[degree];
+  const sevenths = numeral.includes('7');
+  const d = diatonicChords(tonic, mode, sevenths)[degree];
+  const upper = core === core.toUpperCase();
+  const quality: ChordQuality | null = upper && (d.quality === 'minor' || d.quality === 'min7') ? (sevenths ? 'dom7' : 'major')
+    : !upper && (d.quality === 'major' || d.quality === 'dom7' || d.quality === 'maj7') ? (sevenths ? 'min7' : 'minor')
+    : null;
+  return quality ? { ...buildChord(d.root, quality), degree, numeral: numeralFor(degree, quality) } : d;
 }
