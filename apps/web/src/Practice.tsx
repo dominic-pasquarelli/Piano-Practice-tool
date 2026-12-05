@@ -3,8 +3,8 @@ import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curricu
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { partWeight } from '@ppt/progress';
-import { noteName, spellMidi } from '@ppt/theory';
-import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle } from '@ppt/ui';
+import { noteName, pitchName, spellMidi } from '@ppt/theory';
+import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { usePersistent, useProgressVersion } from './hooks';
 import { keyboard, pointer, progress } from './services';
@@ -88,7 +88,7 @@ export function Practice(props: PracticeProps): ReactElement {
   const steps = exercise.steps, total = steps.length, fin = run.finished;
   const step = steps[run.step];
   const nameOf = useCallback((m: number) => noteName(spellMidi(m, exercise.context)), [exercise]);
-  const keyLabel = useCallback((m: number) => nameOf(m) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), [nameOf]);
+  const keyLabel = useMemo(() => keyNamer(exercise.context), [exercise]);
 
   // Computer-keyboard input covers one octave: park it on the C that reaches the most notes of this drill.
   const keysBase = useMemo(() => {
@@ -194,7 +194,7 @@ export function Practice(props: PracticeProps): ReactElement {
               : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} />}
           </section>
           <section className="card">
-            <div className="eyebrow">{exercise.title} · {exercise.subtitle}</div>
+            <div className="eyebrow"><span className="as-written">{exercise.title}</span> · {exercise.subtitle}</div>
             <div className="strip" role="group" aria-label="Steps: click two to loop just that part">
               {steps.map((s, i) => {
                 const inPart = !!range && i >= range.from && i <= range.to;
@@ -273,7 +273,7 @@ export function Practice(props: PracticeProps): ReactElement {
             </div>
           ) : null}
           <p className="note">
-            Computer keyboard: <kbd>A</kbd> to <kbd>K</kbd> are the white keys from {keyLabel(keysBase)}, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
+            Computer keyboard: <kbd>A</kbd> to <kbd>K</kbd> are the white keys from {pitchName(spellMidi(keysBase))}, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
             {' '}<kbd>Space</kbd> restarts (or starts Tempo mode), <kbd>L</kbd> toggles Loop. Clicked keys stay down in Wait mode so chords can be built with a mouse.
           </p>
         </section>

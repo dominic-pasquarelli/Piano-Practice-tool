@@ -15,7 +15,7 @@ export const STAGES: Stage[] = [
   { n: 4, title: 'Chords in a key', blurb: 'The seven chords that belong to a key, by Roman numeral.' },
   { n: 5, title: 'Progressions', blurb: 'Common chord progressions with the smoothest hand movement.' },
   { n: 6, title: 'Two hands, two jobs', blurb: 'Left hand holds the bass while the right hand plays the chords.' },
-  { n: 8, title: 'Widening', blurb: 'Harmonic minor and two-octave scales, seventh chords and left-hand shells.' },
+  { n: 8, title: 'Widening', blurb: 'Harmonic minor and two-octave scales, seventh chords, left-hand shells, and progressions in minor keys.' },
 ];
 
 const LRB: HandChoice[] = ['R', 'L', 'B'];
@@ -53,6 +53,13 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'prog7.251', stage: 8, title: 'ii7 – V7 – Imaj7', recipe: { kind: 'progression', numerals: ['ii7', 'V7', 'Imaj7'] }, hands: ['R', 'L'], requires: ['prog.251'] },
   { id: 'scale2.updown', stage: 8, title: 'Major scale, two octaves', recipe: { kind: 'scale', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['scale.updown'] },
   { id: 'lh.shell.251', stage: 8, title: 'Left-hand shells: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shell' }, hands: ['L'], requires: ['prog7.251'] },
+  { id: 'prog7.1625', stage: 8, title: 'Imaj7 – vi7 – ii7 – V7', recipe: { kind: 'progression', numerals: ['Imaj7', 'vi7', 'ii7', 'V7'] }, hands: ['R', 'L'], requires: ['prog7.251'] },
+  { id: 'prog7.36251', stage: 8, title: 'iii7 – vi7 – ii7 – V7 – Imaj7', recipe: { kind: 'progression', numerals: ['iii7', 'vi7', 'ii7', 'V7', 'Imaj7'] }, hands: ['R', 'L'] },
+  // Minor keys: the drills play in the key's parallel minor (C → C minor), like the harmonic minor scales.
+  { id: 'mprog.1451', stage: 8, title: 'i – iv – V – i (minor)', recipe: { kind: 'progression', numerals: ['i', 'iv', 'V', 'i'], mode: 'minor' }, hands: ['R', 'L'], requires: ['minor.up', 'prog.1451'] },
+  { id: 'mprog.1673', stage: 8, title: 'i – VI – III – VII (minor)', recipe: { kind: 'progression', numerals: ['i', 'VI', 'III', 'VII'], mode: 'minor' }, hands: ['R', 'L'] },
+  { id: 'mbass.1451', stage: 8, title: 'i – iv – V – i with bass (minor)', recipe: { kind: 'progression', numerals: ['i', 'iv', 'V', 'i'], bass: true, mode: 'minor' }, hands: ['B'], requires: ['mprog.1451', 'bass.1451'] },
+  { id: 'mprog7.251', stage: 8, title: 'iiø7 – V7 – i7 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'i7'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog.1451', 'prog7.251'] },
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);

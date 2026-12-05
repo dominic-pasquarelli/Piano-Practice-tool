@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import { JAMS, expandJam, jamScales } from '@ppt/curriculum';
 import { type ScaleType, SCALE_LABEL, mod, noteName, spellMidi } from '@ppt/theory';
-import { Keyboard, toneMarks } from '@ppt/ui';
+import { Keyboard, keyNamer, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { useNotes, usePersistent } from './hooks';
 import { keyboard, pointer } from './services';
@@ -52,7 +52,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const next = jam.chords[seg >= 0 ? (seg + 1) % n : 0];
   const countIn = clock.running && clock.playhead < 0 ? Math.ceil(-clock.playhead) : null;
   const marks = useMemo(() => toneMarks(show.scale ? jam.scaleTones : [], show.chord ? shown.tones : []), [jam, shown, show]);
-  const nameOf = (m: number): string => noteName(spellMidi(m, jam.context)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : '');
+  const nameOf = useMemo(() => keyNamer(jam.context), [jam]);
   const lastText = last == null ? '' : `${noteName(spellMidi(last, jam.context))}: ${
     shown.tones.includes(mod(last, 12)) ? 'chord tone' : jam.scaleTones.includes(mod(last, 12)) ? 'in the scale' : 'outside the scale'}`;
 
@@ -60,7 +60,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
     <main className="jam">
       <section className="card jam-now" aria-live="polite">
         <div>
-          <div className="eyebrow">Jam · {jam.title}</div>
+          <div className="eyebrow">Jam · <span className="as-written">{jam.title}</span></div>
           <div className="row">
             <span className="name">{countIn != null ? countIn : now ? now.symbol : '—'}</span>
             <span className="fn">{countIn != null ? 'Count-in' : now ? `${now.numeral} · next ${next.symbol}` : 'Press Start or Space'}</span>

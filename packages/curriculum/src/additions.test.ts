@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { noteName } from '@ppt/theory';
 import { drillById, expand } from './index';
 
 const ex = (id: string, key: string, hand: 'L' | 'R' | 'B') => expand(drillById(id)!, key, hand);
@@ -113,5 +114,52 @@ describe('left-hand patterns', () => {
     expect(e.steps.slice(0, 4).map((s) => s.label).join(' ')).toBe('C E G E');
     expect(e.steps.slice(1, 4).every((s) => s.expect.every((n) => n.hand === 'R'))).toBe(true);
     expect(e.steps[4].expect.map((n) => `${n.hand}${n.midi}`)).toEqual(['L43', 'R59']);   // G in the bass, G/B voicing
+  });
+});
+
+describe('progressions in minor keys', () => {
+  const romans = (id: string, key: string) => ex(id, key, 'R').steps.map((s) => s.roman).join(' ');
+  const names = (id: string, key: string, step: number) => ex(id, key, 'R').steps[step].expect.map((n) => noteName(n.spelling)).sort().join(' ');
+
+  it('plays in the parallel minor with a major dominant', () => {
+    expect(ex('mprog.1451', 'C', 'R').title).toBe('i – iv – V – i in C minor');
+    expect(romans('mprog.1451', 'C')).toBe('i iv V i');
+    expect(names('mprog.1451', 'C', 2)).toBe('B D G');
+    expect(romans('mprog.1673', 'C')).toBe('i VI III VII');
+    expect(names('mprog.1673', 'C', 3)).toBe('B♭ D F');
+    expect(names('mprog.1451', 'C', 0)).toBe('C E♭ G');
+  });
+
+  it('spells the dominant from the chord: B♯ in C♯ minor, not C', () => {
+    expect(ex('mprog.1451', 'Db', 'R').title).toBe('i – iv – V – i in C♯ minor');
+    expect(names('mprog.1451', 'Db', 2)).toBe('B♯ D♯ G♯');
+    expect(names('mprog.1673', 'Db', 3)).toBe('B D♯ F♯');            // VII: the natural seventh
+    expect(ex('mprog.1451', 'Db', 'R').signature).toEqual({ accidental: 1, count: 4 });
+  });
+
+  it('adds the bass in the left hand, and plays the minor ii–V–i in sevenths', () => {
+    const bass = ex('mbass.1451', 'A', 'B').steps.map((s) => s.expect.find((n) => n.hand === 'L')!.midi);
+    expect(bass).toEqual([45, 50, 52, 45]);                          // A2 D3 E3 A2
+    expect(romans('mprog7.251', 'C')).toBe('iiø7 V7 i7');
+    expect(names('mprog7.251', 'C', 0)).toBe('A♭ C D F');
+    expect(names('mprog7.251', 'C', 1)).toBe('B D F G');
+    expect(ex('mprog7.251', 'C', 'R').steps.every((s) => s.expect.length === 4)).toBe(true);
+  });
+});
+
+describe('more seventh-chord progressions', () => {
+  it('voice-leads the turnaround and the circle of fifths', () => {
+    expect(ex('prog7.1625', 'C', 'R').steps.map((s) => s.roman).join(' ')).toBe('Imaj7 vi7 ii7 V7');
+    expect(ex('prog7.36251', 'F', 'R').steps.map((s) => s.roman).join(' ')).toBe('iii7 vi7 ii7 V7 Imaj7');
+    for (const id of ['prog7.1625', 'prog7.36251']) {
+      for (const hand of ['R', 'L'] as const) {
+        const m = midis(id, 'C', hand);
+        // Closest voicings: no voice moves more than a third between chords.
+        for (let i = 1; i < m.length; i++) {
+          const moves = m[i].map((x, j) => Math.abs(x - m[i - 1][j]));
+          expect(Math.max(...moves)).toBeLessThanOrEqual(4);
+        }
+      }
+    }
   });
 });

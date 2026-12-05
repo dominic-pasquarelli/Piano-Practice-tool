@@ -34,6 +34,8 @@ export function accidentalSign(accidental: number): string {
   return accidental > 0 ? '♯'.repeat(accidental) : '♭'.repeat(-accidental);
 }
 export const noteName = (s: Spelled): string => LETTERS[s.letter] + accidentalSign(s.accidental);
+/** Name with octave, in scientific pitch notation: C4 is middle C, and B♯3 sounds the same. */
+export const pitchName = (p: SpelledPitch): string => noteName(p) + p.octave;
 
 /** MIDI number of a spelled note in an octave. */
 export const midiOf = (s: Spelled, octave: number): number => (octave + 1) * 12 + LETTER_PC[s.letter] + s.accidental;

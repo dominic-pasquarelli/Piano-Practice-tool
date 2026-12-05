@@ -32,6 +32,9 @@ const CLEF = {
 const SIG_POS = { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] } as const;
 const NO_SIGNATURE: KeySignature = { accidental: 0, count: 0 };
 
+/** Where the key signature starts (clear of the treble clef's bulge, which the first flat, B♭, would touch) and its spacing. */
+const SIG_X = 56, SIG_DX = 8;
+
 /** Where each sharp or flat of a key signature sits on a staff, in writing order. */
 export function signaturePositions(sig: KeySignature, hand: Hand): number[] {
   const n = signatureLetters(sig).length;
@@ -66,7 +69,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const steps = all.slice(first, first + pageSize), slots = Math.min(all.length, pageSize);
   const status = allStatus.slice(first, first + pageSize), current = allCurrent == null ? null : allCurrent - first;
   const sigCount = signatureLetters(signature).length;
-  const x0 = 62 + (sigCount ? sigCount * 8 + 4 : 0), width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
+  const x0 = sigCount ? SIG_X + sigCount * SIG_DX + 6 : 62, width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
   const bottoms: Partial<Record<Hand, number>> = {};
   hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
@@ -80,7 +83,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     for (let l = 0; l < 5; l++) out.push(<line key={`${h}l${l}`} className="ln" x1={4} x2={width - 4} y1={bottom - l * GAP} y2={bottom - l * GAP} />);
     out.push(<text key={`${h}clef`} className="clef" x={10} y={bottom + CLEF[h].dy}>{CLEF[h].glyph}</text>);
     signaturePositions(signature, h).forEach((p, k) => out.push(
-      <text key={`${h}sig${k}`} className="sig" x={50 + k * 8} y={bottom - (p * GAP) / 2 + 4.5}>{accidentalSign(signature.accidental)}</text>,
+      <text key={`${h}sig${k}`} className="sig" x={SIG_X + k * SIG_DX} y={bottom - (p * GAP) / 2 + 4.5}>{accidentalSign(signature.accidental)}</text>,
     ));
   }
   if (pages > 1) out.push(<text key="page" className="page" x={8} y={20}>{`${page + 1} / ${pages}`}</text>);

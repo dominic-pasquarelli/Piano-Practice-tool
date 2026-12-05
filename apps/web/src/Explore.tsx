@@ -2,7 +2,7 @@ import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import {
   type ScaleType, SCALE_LABEL, chordSymbol, diatonicChords, mod, noteName, numeralFor, pcOf, recogniseChord, scaleNotes, spellMidi,
 } from '@ppt/theory';
-import { Keyboard, toneMarks } from '@ppt/ui';
+import { Keyboard, keyNamer, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { useNotes } from './hooks';
 import { keyboard, pointer } from './services';
@@ -29,7 +29,7 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
   const chord = recogniseChord(held, context);
   const inKey = chord && chords.find((c) => pcOf(c.root) === pcOf(chord.chord.root) && c.quality === chord.chord.quality);
   const outside = held.filter((m) => !tones.includes(mod(m, 12))).length;
-  const nameOf = (m: number): string => noteName(spellMidi(m, context)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : '');
+  const nameOf = useMemo(() => keyNamer(context), [context]);
 
   return (
     <main className="explore">

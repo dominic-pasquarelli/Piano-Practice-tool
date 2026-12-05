@@ -1,5 +1,5 @@
 import type { Hand } from '@ppt/fingering';
-import { mod } from '@ppt/theory';
+import { type Spelled, mod, noteName, pitchName, spellMidi } from '@ppt/theory';
 import { type KeyRange, RANGE_49 } from './geometry';
 import type { KeyMark } from './Keyboard';
 
@@ -15,3 +15,12 @@ export function toneMarks(tones: number[], strong: number[], range: KeyRange = R
   }
   return m;
 }
+
+/**
+ * Labels for the keyboard's keys, spelled for a key: every key gets its note name, and the keys where C sits also
+ * get the octave, in the key's spelling (middle C reads B♯3 in C♯ minor, the octave B♯ belongs to).
+ */
+export const keyNamer = (context: Spelled[]) => (midi: number): string => {
+  const p = spellMidi(midi, context);
+  return mod(midi, 12) === 0 ? pitchName(p) : noteName(p);
+};

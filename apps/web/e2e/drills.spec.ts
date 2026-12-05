@@ -46,6 +46,17 @@ test.describe('Curriculum drills', () => {
     await expect(app.summary).toContainText('8 of 8 steps clean');
   });
 
+  test('a minor progression in D♭ plays C♯ minor with a G♯ major dominant', async ({ app, page }) => {
+    await app.drill('i – iv – V – i (minor)').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
+    await expect(page.locator('.eyebrow .as-written')).toHaveText('i – iv – V – i in C♯ minor');   // keeps its case
+    await expect(page.locator('.strip .chip b')).toHaveText(['C♯m', 'F♯m/C♯', 'G♯/B♯', 'C♯m']);
+    await expect(app.key(60).locator('.nm')).toHaveText('B♯3');                                   // middle C, spelled in the key
+    const chords = [[61, 64, 68], [61, 66, 69], [60, 63, 68], [61, 64, 68]];
+    for (const chord of chords) await app.click(...chord);
+    await expect(app.summary).toContainText('4 of 4 steps clean');
+  });
+
   test('both-hands lines show left-hand fingers under the bass staff', async ({ app, page }) => {
     await app.drill('Major scale, up').click();
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();

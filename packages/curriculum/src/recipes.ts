@@ -21,7 +21,8 @@ export type Recipe =
   | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
   | { kind: 'diatonic'; sevenths?: boolean }
-  | { kind: 'progression'; numerals: string[]; bass?: boolean }
+  /** Chords by numeral. `mode: 'minor'` plays them in the key's parallel minor, where a capital V is the major dominant. */
+  | { kind: 'progression'; numerals: string[]; bass?: boolean; mode?: 'major' | 'minor' }
   /**
    * Left hand alone: the root of each chord; root and fifth; root and octave; broken (root, fifth, octave, fifth);
    * or shells for seventh chords (root with the seventh or the third, alternating so the top note moves little).
@@ -66,7 +67,11 @@ export const minorTonic = (key: string): string => MINOR_TONIC[key] ?? key;
 
 /** The scale a drill is in, and its tonic: the key itself, or its parallel minor. */
 function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string } {
-  const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality : recipe.kind === 'scale' ? recipe.quality ?? 'major' : 'major';
+  // Minor progressions are spelled against harmonic minor, so the dominant's raised seventh (B♯ in C♯ minor) is in the context.
+  const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality
+    : recipe.kind === 'scale' ? recipe.quality ?? 'major'
+    : recipe.kind === 'progression' && recipe.mode === 'minor' ? 'harmonicMinor'
+    : 'major';
   return { scale, tonic: scale === 'major' ? key : minorTonic(key) };
 }
 
@@ -87,10 +92,14 @@ function lineSteps(
   });
 }
 
+/** Spelling context for a chord's notes: its own tones first, so borrowed chords (V in minor) are spelled as the chord. */
+const chordContext = (chord: DiatonicChord, ctx: Spelled[]): Spelled[] => [...chord.tones, ...ctx];
+
 function chordStep(chord: DiatonicChord, voicing: { midis: number[]; inversion: number }, hand: Hand, ctx: Spelled[], dur = 2): Step {
   const fingers = chordFingering(hand, voicing.inversion, voicing.midis.length, voicing.midis);
+  const spell = chordContext(chord, ctx);
   return {
-    expect: voicing.midis.map((m, i) => note(m, hand, fingers[i], ctx)),
+    expect: voicing.midis.map((m, i) => note(m, hand, fingers[i], spell)),
     dur,
     label: chordSymbol(chord, voicing.inversion),
     roman: chord.numeral,
@@ -128,7 +137,8 @@ const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 function describe(recipe: Recipe, key: string): { title: string; what: string; kind: Exercise['kind'] } {
   const { tonic } = scaleOf(recipe, key);
   const k = noteName(scaleNotes(tonic)[0]);
-  const prog = (numerals: string[]): string => `${numerals.join(' – ')} in ${k} major`;
+  const mode = recipe.kind === 'progression' && recipe.mode === 'minor' ? 'minor' : 'major';
+  const prog = (numerals: string[]): string => `${numerals.join(' – ')} in ${k} ${mode}`;
   switch (recipe.kind) {
     case 'fingerNumbers': return { title: `Finger numbers in ${k} position`, what: 'play the finger the prompt names', kind: 'sequence' };
     case 'findNotes': return { title: `Find the notes of ${k} major`, what: 'find each note from its name', kind: 'sequence' };
@@ -240,7 +250,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       const chordHands: Hand[] = recipe.bass ? ['R'] : handsOf(hand);
       const prev: Partial<Record<Hand, number[]>> = {};
       steps = recipe.numerals.map((numeral) => {
-        const chord = chordFromNumeral(key, numeral);
+        const chord = chordFromNumeral(tonic, numeral, recipe.mode ?? 'major');
         const pcs = chord.tones.map(pcOf);
         const perHand = chordHands.map((h) => {
           const v = closestVoicing(pcs, prev[h] ?? CENTRE[h]);
@@ -250,7 +260,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
         const expect = perHand.flatMap((s) => s.expect);
         if (recipe.bass) {
           const bass = 41 + mod(pcs[0] - 41, 12);             // root between F2 and E3
-          expect.unshift(note(bass, 'L', 5, ctx));
+          expect.unshift(note(bass, 'L', 5, chordContext(chord, ctx)));
         }
         return { ...perHand[0], expect };
       });
