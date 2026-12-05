@@ -21,6 +21,8 @@ export interface AttemptInfo {
   end: 'pass' | 'finish';
   /** True when only a range of steps was played. */
   partial: boolean;
+  /** Steps in one pass (all of them unless only a range was played). */
+  steps: number;
 }
 
 export interface DrillView {
@@ -81,8 +83,8 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
       changed = true;
       if (e.type === 'wrong') flashKey(e.midi, 'wrong');
       else if (e.type === 'step' && e.result.status === 'hit') e.notes.forEach((m) => flashKey(m, 'hit'));
-      else if (e.type === 'pass') attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange });
-      else if (e.type === 'finish') attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange });
+      else if (e.type === 'pass') attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
+      else if (e.type === 'finish') attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
     }
     if (changed) bump();
   }, [run, flashKey]);

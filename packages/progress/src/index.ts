@@ -15,6 +15,10 @@ export interface SkillRecord {
   step?: number;
   /** When the skill is next due for review (ms since epoch). Missing on old records: see `dueAt`. */
   due?: number;
+  /** Practice from looping parts of the drill, in full-run equivalents (see `Attempt.weight`). */
+  partPractice?: number;
+  /** When a part of the drill was last looped. */
+  lastPart?: number;
 }
 
 export interface Attempt {
@@ -24,7 +28,17 @@ export interface Attempt {
   bpm?: number;
   /** ms since epoch */
   at: number;
+  /**
+   * 1 (the default) for a run of the whole drill. Less for a looped part: its share of the drill's steps,
+   * at most PART_WEIGHT_MAX. A part counts as practice but cannot make a skill solid or move its review.
+   */
+  weight?: number;
 }
+
+export const PART_WEIGHT_MAX = 0.5;
+/** Weight of a part of `partSteps` out of `totalSteps` steps. */
+export const partWeight = (partSteps: number, totalSteps: number): number =>
+  Math.min(PART_WEIGHT_MAX, totalSteps > 0 ? partSteps / totalSteps : 0);
 
 export const RECENT_KEPT = 5;
 export const SOLID_ACCURACY = 0.9;
@@ -51,13 +65,14 @@ function nextStep(prev: SkillRecord | undefined, a: Attempt): number {
 }
 
 export function masteryOf(r: SkillRecord | undefined, now: number): Mastery {
-  if (!r || r.attempts === 0) return 'new';
+  if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
   const run = r.recent.slice(-SOLID_RUN);
   if (run.length < SOLID_RUN || run.some((a) => a < SOLID_ACCURACY)) return 'learning';
   return now - r.lastPlayed > STALE_AFTER_MS ? 'stale' : 'solid';
 }
 
 export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
+  if ((a.weight ?? 1) < 1) return applyPart(prev, skill, a);
   const r = prev ?? { skill, attempts: 0, recent: [], best: 0, bestBpm: null, lastPlayed: 0 };
   const fast = a.mode === 'tempo' && a.bpm != null && a.accuracy >= SOLID_ACCURACY ? a.bpm : null;
   const step = nextStep(prev, a);
@@ -70,7 +85,18 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
     lastPlayed: a.at,
     step,
     due: a.at + REVIEW_DAYS[step] * DAY_MS,
+    ...(r.partPractice ? { partPractice: r.partPractice, lastPart: r.lastPart } : {}),
   };
+}
+
+/**
+ * A looped part: adds to `partPractice` only. Accuracy, mastery, staleness and the review schedule follow
+ * whole runs, so looping one easy bar cannot stand in for the drill. A skill first met as a part is due
+ * for review the next day, like any skill just started.
+ */
+function applyPart(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
+  const r = prev ?? { skill, attempts: 0, recent: [], best: 0, bestBpm: null, lastPlayed: 0, due: a.at + REVIEW_DAYS[0] * DAY_MS };
+  return { ...r, partPractice: (r.partPractice ?? 0) + Math.max(0, a.weight ?? 0), lastPart: a.at };
 }
 
 /** Read access to progress: what the session builder and the skill map need. `ProgressStore` provides it. */

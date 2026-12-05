@@ -2,6 +2,7 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
+import { partWeight } from '@ppt/progress';
 import { noteName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
@@ -69,14 +70,16 @@ export function Practice(props: PracticeProps): ReactElement {
   const streak = useRef(0);
   useEffect(() => { streak.current = 0; }, [exercise, mode, range?.from, range?.to]);
   const { record } = session;
-  const onAttempt = useCallback(({ accuracy, end, partial }: AttemptInfo) => {
+  const onAttempt = useCallback(({ accuracy, end, partial, steps: played }: AttemptInfo) => {
     if (end === 'pass' && speedUp && mode === 'tempo') {
       const next = rampTempo(bpm, streak.current, accuracy === 1);
       streak.current = next.streak;
       if (next.bpm !== bpm) setBpm(next.bpm);
     }
-    if (partial) return;                                  // part of a drill is practice, not an attempt at the skill
-    progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now() });
+    // A looped part is saved as practice at a lower weight; it cannot make the skill solid or count for the session.
+    const weight = partial ? partWeight(played, exercise.steps.length) : 1;
+    progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight });
+    if (partial) return;
     if (item?.skill === exercise.skill) record(accuracy);
   }, [exercise, mode, bpm, item, record, speedUp, setBpm]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
@@ -204,7 +207,7 @@ export function Practice(props: PracticeProps): ReactElement {
             </div>
             <div className="part-line">
               {part?.open ? 'Now click the last step of the part (or the same one to loop just that step).'
-                : range ? <>Looping steps {range.from + 1}–{range.to + 1}. Progress is saved only for whole drills. <button className="linkbtn" onClick={() => setPart(null)}>Whole drill</button></>
+                : range ? <>Looping steps {range.from + 1}–{range.to + 1}. Each pass is saved as practice; only whole drills count towards solid. <button className="linkbtn" onClick={() => setPart(null)}>Whole drill</button></>
                 : 'Tip: click two steps to loop just the part between them.'}
             </div>
             <div className="hands">

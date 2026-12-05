@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, type KeyValue, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue } from './index';
+import { DAY_MS, type KeyValue, PART_WEIGHT_MAX, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue, masteryOf, partWeight } from './index';
 
 const mem = (): KeyValue & { data: Record<string, string> } => {
   const data: Record<string, string> = {};
@@ -49,5 +49,23 @@ describe('progress', () => {
     const old: SkillRecord = { skill: 'x', attempts: 1, recent: [1], best: 1, bestBpm: null, lastPlayed: 5 };
     expect(dueAt(old)).toBe(5 + DAY_MS);
     expect(applyAttempt(old, 'x', { accuracy: 1, mode: 'wait', at: 5 + DAY_MS }).step).toBe(0);
+  });
+  it('counts looped parts as practice at a lower weight, without making a skill solid', () => {
+    const at = 1_000_000;
+    expect(partWeight(2, 8)).toBe(0.25);
+    expect(partWeight(7, 8)).toBe(PART_WEIGHT_MAX);
+    let r = applyAttempt(undefined, 's', { accuracy: 1, mode: 'wait', at, weight: 0.25 });
+    expect([masteryOf(r, at), r.attempts, r.partPractice, dueAt(r)]).toEqual(['learning', 0, 0.25, at + DAY_MS]);
+    for (let i = 0; i < 5; i++) r = applyAttempt(r, 's', { accuracy: 1, mode: 'wait', at, weight: 0.5 });
+    expect([masteryOf(r, at), r.recent, r.partPractice]).toEqual(['learning', [], 2.75]);
+    r = applyAttempt(r, 's', { accuracy: 1, mode: 'wait', at: at + 10 });          // a whole run keeps the part practice
+    expect([r.attempts, r.recent, r.partPractice, r.lastPart]).toEqual([1, [1], 2.75, at]);
+  });
+  it('leaves accuracy and the review schedule alone after a poor part', () => {
+    const at = 1_000_000;
+    const solid = [1, 1, 1].reduce<SkillRecord | undefined>((r, acc, i) => applyAttempt(r, 's', { accuracy: acc, mode: 'wait', at: at + i * 3 * DAY_MS }), undefined)!;
+    const after = applyAttempt(solid, 's', { accuracy: 0.2, mode: 'wait', at: at + 7 * DAY_MS, weight: 0.5 });
+    expect([after.recent, after.step, after.due, after.lastPlayed]).toEqual([solid.recent, solid.step, solid.due, solid.lastPlayed]);
+    expect(masteryOf(after, at + 7 * DAY_MS)).toBe('solid');
   });
 });

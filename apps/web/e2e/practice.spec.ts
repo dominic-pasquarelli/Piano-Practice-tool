@@ -86,7 +86,7 @@ test.describe('Practice screen', () => {
     await expect(page.locator('.staff')).toBeVisible();
   });
 
-  test('loops just a part of the drill and does not save it as an attempt', async ({ app, page }) => {
+  test('loops just a part of the drill and saves it as practice, not as a solid run', async ({ app, page }) => {
     const chips = page.locator('.strip .chip');
     await chips.nth(1).click();               // G/B
     await chips.nth(2).click();               // Am/C
@@ -97,7 +97,9 @@ test.describe('Practice screen', () => {
     await app.click(60, 64, 69);
     await expect(app.stats).toContainText('Pass 2 (last: 2/2 clean)');
     await expect(app.prompt).toHaveText('G/B');
-    await expect(app.drill('I – V – vi – IV').locator('.mastery')).toHaveClass(/new/);
+    await expect(app.drill('I – V – vi – IV').locator('.mastery')).toHaveClass(/learning/);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}')['prog.1564.C.R']);
+    expect(saved).toMatchObject({ attempts: 0, recent: [], partPractice: 0.5 });   // 2 of 4 steps
     await page.getByRole('button', { name: 'Whole drill' }).click();
     await expect(app.prompt).toHaveText('C');
   });
