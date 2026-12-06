@@ -6,6 +6,7 @@ import { type SessionItem, planSession } from '@ppt/session';
 import { SessionList } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
+import { PracticeMix } from './PracticeMix';
 import { StageTests } from './StageTests';
 import { type StageTestControls, useGateBook } from './useStageTest';
 import { progress } from './services';
@@ -82,6 +83,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
 
   return (
     <main id="main" className="home">
+      <div className="home-main">
       <section className="card today">
         {active ? (
           <>
@@ -105,6 +107,8 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
           </>
         )}
       </section>
+      <PracticeMix session={session} onPlay={onPlay} />
+      </div>
       <div className="home-side">
         <StageTests tests={tests} onOpen={onTest} />
         <PracticeCard goalMin={goalMin} onStats={onStats} />

@@ -217,3 +217,10 @@ main:focus-visible { outline: none; }
 .tr-sections .ok { color: var(--ok-ink); }
 .tr-sections .miss { color: var(--bad-ink); }
 .tr-missed { margin: 0; padding-left: 18px; font-size: 14px; }
+
+/* Practice mix on Home. */
+.home-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.practice-mix .pm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.practice-mix .seg button { padding: 6px 12px; }
+.pm-weak-title { font-size: 13px; margin: 14px 0 4px; }
+.pm-weak { margin: 0; padding-left: 18px; font-size: 13px; }

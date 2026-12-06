@@ -47,9 +47,12 @@ export interface PracticeProps {
 
 export function Practice(props: PracticeProps): ReactElement {
   const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
+  // In a session the item decides drill, key and hand (and, for refresh and mix items, how it is played);
+  // otherwise the library, key picker and the Show and Timing buttons do.
+  const active = session.active, item = active ? active.items[active.index] : null;
   const [savedMode, setMode] = usePersistent<Timing | 'recall'>('ppt.mode', 'wait');
   const [sight, setSight] = usePersistent<Sight>('ppt.see', savedMode === 'recall' ? 'memory' : 'keys');
-  const mode: Timing = savedMode === 'tempo' ? 'tempo' : 'wait';
+  const mode: Timing = item?.timing ?? (savedMode === 'tempo' ? 'tempo' : 'wait');
   useEffect(() => { if (savedMode === 'recall') setMode('wait'); }, [savedMode, setMode]);
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);
@@ -57,14 +60,12 @@ export function Practice(props: PracticeProps): ReactElement {
   const [show, setShow] = usePersistent('ppt.show', { fall: !prefersReducedMotion(), names: true, fingers: true });
   const progressVersion = useProgressVersion();
 
-  // In a session the item decides drill, key and hand; otherwise the library and key picker do.
-  const active = session.active, item = active ? active.items[active.index] : null;
   const template = (item && drillById(item.drill)) || drillById(drillId) || DRILLS[0];
   const key = item?.key ?? keyName;
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
   /** A refresh item in a session is played the way it was tested; otherwise the player chooses. */
-  const shown: Sight = item?.see === 'memory' || item?.see === 'staff' ? item.see : sight;
+  const shown: Sight = item?.see === 'memory' || item?.see === 'staff' || item?.see === 'keys' ? item.see : sight;
   /** From memory, or a drill that is always played from the name alone (finding notes). */
   const recall = shown === 'memory' || !!template.recall;
   /** Reading: the staff, and nothing on the keys. */
@@ -247,7 +248,7 @@ export function Practice(props: PracticeProps): ReactElement {
               ))}
             </div>
             <div className="seg" role="group" aria-label="Timing">
-              {TIMINGS.map(([m, label, title]) => <button key={m} aria-pressed={mode === m} title={title} onClick={() => setMode(m)}>{label}</button>)}
+              {TIMINGS.map(([m, label, title]) => <button key={m} aria-pressed={mode === m} disabled={!!item?.timing && m !== mode} title={title} onClick={() => setMode(m)}>{label}</button>)}
             </div>
             <div className="seg" role="group" aria-label="Hand">
               {HAND_BUTTONS.map(([h, label]) => (

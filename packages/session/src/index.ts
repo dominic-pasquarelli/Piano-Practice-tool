@@ -8,16 +8,21 @@ import { type StageOpen, isLearned } from './map';
 
 export * from './map';
 
-/** Why an item is in the session: 'refresh' is an item missed in a stage test, played again the way it was tested. */
-export type Reason = 'review' | 'new' | 'practice' | 'refresh';
+/**
+ * Why an item is in the session: 'refresh' is an item missed in a stage test, played again the way it was tested;
+ * 'mix' is from a practice mix (one stage, or everything tested), in the way of playing the mix chose.
+ */
+export type Reason = 'review' | 'new' | 'practice' | 'refresh' | 'mix';
 
 export interface SessionItem extends SkillRef {
   skill: string;
   reason: Reason;
   /** Mastery when the session was planned, so the end-of-session summary can show what moved. */
   before: Mastery;
-  /** Play it this way (from memory, from the staff) instead of the player's choice. */
-  see?: GateSection;
+  /** Play it this way (lit keys, from the staff, from memory) instead of the player's choice. */
+  see?: GateSection | 'keys';
+  /** Play it in this timing instead of the player's choice. */
+  timing?: 'wait' | 'tempo';
 }
 
 export interface PlanOptions {

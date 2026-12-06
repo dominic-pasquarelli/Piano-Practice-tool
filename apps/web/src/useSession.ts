@@ -38,9 +38,9 @@ export interface SessionControls {
   finish(): void;
 }
 
-const REASON_TAG = { review: 'Review', new: 'New', practice: 'Practice', refresh: 'Refresh' } as const;
+const REASON_TAG = { review: 'Review', new: 'New', practice: 'Practice', refresh: 'Refresh', mix: 'Mix' } as const;
 /** How a refresh item is played, after the hand. */
-const SEE_WORDS = { memory: 'from memory', staff: 'from the staff', listening: 'by ear' } as const;
+const SEE_WORDS = { keys: 'with lit keys', memory: 'from memory', staff: 'from the staff', listening: 'by ear' } as const;
 
 /** Display rows for a list of session items. Pass the active session to mark progress through it. */
 export function listItems(items: SessionItem[], active?: ActiveSession | null): SessionListItem[] {
@@ -50,7 +50,7 @@ export function listItems(items: SessionItem[], active?: ActiveSession | null): 
     const result = active?.results[i];
     return {
       title: text.title,
-      detail: text.subtitle.split(' · ')[0] + (it.see ? `, ${SEE_WORDS[it.see]}` : ''),
+      detail: text.subtitle.split(' · ')[0] + (it.see ? `, ${SEE_WORDS[it.see]}` : '') + (it.timing === 'tempo' ? ', at tempo' : ''),
       tag: REASON_TAG[it.reason],
       tagKind: it.reason,
       state: !active ? undefined : i === active.index ? 'now' : result != null ? 'done' : 'next',
