@@ -5,8 +5,10 @@ Each phase ends with something playable. Phases are small enough to stop after a
 **Status:** phases 0 to 4 are built in the browser (home screen, session builder, skill map, Jam, recall, range loop, auto tempo-up),
 plus a Settings screen with a latency test, stage 0 orientation drills, the stage 6 exit check, and part of stage 8's content
 (harmonic minor and two-octave scales, seventh chords and seventh-chord progressions, left-hand shells, progressions in minor keys).
-Jam has minor progressions, call and response, and stats. The app can be used from the keyboard alone.
-It plays a recorded piano (CC0) with the synth as an option, and `pnpm desktop:package` builds a desktop installer.
+Jam has minor progressions, call and response, and stats. The app can be used from the keyboard alone, and an
+accessibility pass (contrast, screen-reader text for the staff, arrow keys in button groups, reduced motion) is done.
+It plays a recorded piano (CC0) with the synth as an option, and `pnpm desktop:package` builds a desktop installer with the app icon.
+The fingerings and teaching choices were checked against published sources ([06-research.md](06-research.md)).
 Hardware checks in phase 0's exit are still open.
 See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.
 

@@ -28,16 +28,17 @@ Plug in the keyboard and allow MIDI access; without one, click the on-screen key
 | `pnpm dev` | Web app with hot reload |
 | `pnpm build` | Production build into `apps/web/dist` |
 | `pnpm test` | Unit tests for the core packages |
-| `pnpm e2e` | Browser smoke tests (Playwright) for the web app; starts its own dev server on port 5174 |
+| `pnpm e2e` | Browser tests (Playwright) for the web app, including accessibility checks; starts its own dev server on port 5174 |
 | `pnpm typecheck` | TypeScript check across the workspace |
 | `pnpm desktop` | Build the web app and open it in Electron |
 | `pnpm desktop:dev` | Open Electron against the running dev server |
 | `pnpm desktop:package` | Build an installer for this computer's system into `apps/desktop/release` (Windows: NSIS installer, macOS: DMG, Linux: AppImage) |
-| `pnpm desktop:smoke` | Launch the unpacked desktop build and check that it loads, with the recorded piano and storage working |
+| `pnpm desktop:smoke` | Launch the unpacked desktop build and check that it loads, with its icons, the recorded piano and storage working |
 
 Installers are built on the system they are for: build the Windows installer on Windows and the DMG on a Mac.
 They are not code-signed, so Windows SmartScreen and macOS Gatekeeper will ask for confirmation the first time.
 `pnpm --filter @ppt/desktop package:dir` builds the app without an installer, which is what `desktop:smoke` launches.
+The app icon's source is `apps/web/public/icon.svg`; after changing it, run `pnpm --filter @ppt/desktop icons` to redraw the PNGs.
 
 The browser tests need Playwright's Chromium once per machine:
 
@@ -79,4 +80,5 @@ A synthesised piano is also built in; choose between them in Settings.
 | [docs/03-ui-primitives.md](docs/03-ui-primitives.md) | UI/UX primitives, screens, practice modes |
 | [docs/04-curriculum.md](docs/04-curriculum.md) | Learning path from near-beginner to freestyle |
 | [docs/05-roadmap.md](docs/05-roadmap.md) | Phased build plan with exit criteria |
+| [docs/06-research.md](docs/06-research.md) | Fingerings and teaching choices checked against published sources |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, known gaps, next steps |
