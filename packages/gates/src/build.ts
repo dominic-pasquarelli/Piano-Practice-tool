@@ -3,7 +3,7 @@
  * a quarter from earlier passed stages, weighted towards what is weak or least recently played. Pure: the
  * random numbers come from `rand`, so a test can be rebuilt from a seed.
  */
-import { GATES, type GateSection, type GateSpec, type SkillRef, drillById } from '@ppt/curriculum';
+import { GATES, type GateSection, type GateSpec, type SkillRef, drillById, isListening } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView } from '@ppt/progress';
 import { CHECK_ITEMS, type GateBook, GUIDED_WAIT_MS, testSet } from './rules';
 
@@ -38,8 +38,19 @@ export function shuffle<T>(items: T[], rand: () => number): T[] {
   return a;
 }
 
-/** Can this drill be shown this way? Drills that are always played from the name have no staff to read. */
-const fits = (drill: string, see: GateSection): boolean => see !== 'staff' || !drillById(drill)?.recall;
+/**
+ * Can this drill be tested this way? Listening drills go in the listening section only, and only they do.
+ * Drills that are always played from the name have no staff to read.
+ */
+export function fits(drill: string, see: GateSection): boolean {
+  const d = drillById(drill);
+  if (!d) return false;
+  if (see === 'listening' || isListening(d)) return see === 'listening' && isListening(d);
+  return see !== 'staff' || !d.recall;
+}
+
+/** Listening drills and drills played from the name alone are never played at tempo. */
+const untimed = (drill: string): boolean => { const d = drillById(drill); return !d || !!d.recall || isListening(d); };
 
 /**
  * How much an item needs checking: more for low recent accuracy, a long time since it was played, a place on
@@ -81,7 +92,7 @@ function spread<T extends SkillRef>(items: T[], n: number): T[] {
 }
 
 const playAs = (spec: GateSpec | undefined, drill: string): { timing: 'wait' | 'tempo'; bpm?: number } =>
-  spec?.bpm && !drillById(drill)?.recall ? { timing: 'tempo', bpm: spec.bpm } : { timing: 'wait' };
+  spec?.bpm && !untimed(drill) ? { timing: 'tempo', bpm: spec.bpm } : { timing: 'wait' };
 
 /** Earlier stages whose test was taken: their items are mixed in. */
 const earlierSpecs = (stage: number, book: GateBook, gates: GateSpec[]): GateSpec[] =>

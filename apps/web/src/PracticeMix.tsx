@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo } from 'react';
-import { HAND_LABEL, STAGES, drillById } from '@ppt/curriculum';
+import { HAND_LABEL, STAGES, drillById, handFree } from '@ppt/curriculum';
 import { type MixScope, buildMix, mixPool, seeded, testedStages, weakAreas } from '@ppt/gates';
 import type { SessionItem } from '@ppt/session';
 import { usePersistent, useProgressVersion } from './hooks';
@@ -65,7 +65,7 @@ export function PracticeMix({ session, onPlay }: { session: SessionControls; onP
           <ul className="pm-weak">
             {view.weak.map((w) => (
               <li key={`${w.drill}|${w.hand}`}>
-                Stage {w.stage} · {drillById(w.drill)?.title}, {HAND_LABEL[w.hand].toLowerCase()}: {pct(w.accuracy)}{w.missed ? ` · ${w.missed} missed in tests` : ''}
+                Stage {w.stage} · {drillById(w.drill)?.title}{handFree(drillById(w.drill)!) ? '' : `, ${HAND_LABEL[w.hand].toLowerCase()}`}: {pct(w.accuracy)}{w.missed ? ` · ${w.missed} missed in tests` : ''}
               </li>
             ))}
           </ul>

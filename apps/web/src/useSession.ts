@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { describeSkill, drillById } from '@ppt/curriculum';
+import { describeSkill, drillById, handFree } from '@ppt/curriculum';
 import type { Mastery } from '@ppt/progress';
 import { DAY_MS } from '@ppt/progress';
 import { type SessionItem, dueBy } from '@ppt/session';
@@ -50,7 +50,8 @@ export function listItems(items: SessionItem[], active?: ActiveSession | null): 
     const result = active?.results[i];
     return {
       title: text.title,
-      detail: text.subtitle.split(' · ')[0] + (it.see ? `, ${SEE_WORDS[it.see]}` : '') + (it.timing === 'tempo' ? ', at tempo' : ''),
+      // A listening drill answered by name already says "By ear".
+      detail: text.subtitle.split(' · ')[0] + (it.see && !(d && handFree(d)) ? `, ${SEE_WORDS[it.see]}` : '') + (it.timing === 'tempo' ? ', at tempo' : ''),
       tag: REASON_TAG[it.reason],
       tagKind: it.reason,
       state: !active ? undefined : i === active.index ? 'now' : result != null ? 'done' : 'next',

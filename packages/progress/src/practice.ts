@@ -48,7 +48,8 @@ export interface RunInfo {
   skill: string;
   accuracy: number;
   timing: 'wait' | 'tempo';
-  see: Sight;
+  /** How it was shown; 'listening' for a listening drill, which is heard. */
+  see: Sight | 'listening';
   bpm?: number;
   /** Skills solid after this run, if known. */
   solid?: number;

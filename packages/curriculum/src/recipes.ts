@@ -29,7 +29,14 @@ export type Recipe =
    */
   | { kind: 'bassLine'; numerals: string[]; pattern: BassPattern; mode?: Mode }
   /** Both hands: the left hand plays each chord's root while the right hand plays its chord tones, one a beat. */
-  | { kind: 'bassAndTones'; numerals: string[]; mode?: Mode };
+  | { kind: 'bassAndTones'; numerals: string[]; mode?: Mode }
+  /**
+   * Listening: the app plays a major or minor five-finger pattern on the tonic, or a major or minor triad of the
+   * key, and the player says which. The questions are built by `earRound` (listening.ts).
+   */
+  | { kind: 'hearQuality'; of: 'five' | 'triad' }
+  /** Listening: the app plays the key chord, then a tune of `notes` notes in the five-finger position twice; the player plays it back. */
+  | { kind: 'playBack'; notes: number };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -54,6 +61,11 @@ export interface DrillTemplate {
   /** Always played from the name alone: keys, staff and waterfall stay hidden, as in Recall mode. */
   recall?: boolean;
 }
+
+/** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
+export const isListening = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'playBack';
+/** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
+export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality';
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
 export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
@@ -173,13 +185,17 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       kind: recipe.pattern === 'broken' ? 'sequence' : 'chords',
     };
     case 'bassAndTones': return { title: `Bass and chord tones: ${prog(recipe.numerals)}`, what: 'left-hand root, right-hand chord tones', kind: 'sequence' };
+    case 'hearQuality': return recipe.of === 'five'
+      ? { title: `Major or minor? Five-finger patterns on ${k}`, what: 'say major or minor', kind: 'sequence' }
+      : { title: `Major or minor? Triads in ${k} major`, what: 'say major or minor', kind: 'sequence' };
+    case 'playBack': return { title: `Play it back in ${k} major`, what: `${recipe.notes} notes by ear, heard twice`, kind: 'sequence' };
   }
 }
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
 export function describeSkill(template: DrillTemplate, key: string, hand: HandChoice): { title: string; subtitle: string } {
   const d = describe(template.recipe, key);
-  return { title: d.title, subtitle: `${HAND_LABEL[hand]} · ${d.what}` };
+  return { title: d.title, subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${d.what}` };
 }
 
 /** Turn a template into a concrete exercise in a key, for a hand choice. */
@@ -327,6 +343,12 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       });
       break;
     }
+    // Listening drills have no steps to follow: their exercise is the key's five-finger position, where tunes are
+    // played back (and where the computer keyboard is parked). What is heard comes from `earRound`.
+    case 'hearQuality':
+    case 'playBack':
+      steps = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
+      break;
   }
 
   return {

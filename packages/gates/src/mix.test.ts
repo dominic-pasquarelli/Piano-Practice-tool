@@ -34,6 +34,15 @@ describe('practice mixes', () => {
     expect(repeats).toBe(Math.max(0, 2 * Math.max(...['five.major', 'five.minor'].map((d) => drills.filter((x) => x === d).length)) - drills.length - 1));
   });
 
+  it('plays listening drills by ear, whatever the turn', () => {
+    const p = progressOf({ 'hear.five.C.R': 1, 'echo.3.C.R': 1, 'echo.3.G.L': 1, 'five.major.C.R': 1 });
+    const mix = buildMix(mixPool({ kind: 'stage', stage: 1 }, emptyBook(), p), emptyBook(), p, NOW, seeded(9), 0, 4);
+    for (const m of mix) {
+      if (m.drill === 'five.major') expect(m.see).not.toBe('listening');
+      else expect([m.see, m.timing]).toEqual(['listening', 'wait']);
+    }
+  });
+
   it('names the weakest areas: missed items first, then lowest accuracy', () => {
     const p = progressOf({ 'five.major.C.L': 0.6, 'five.major.G.L': 0.8, 'five.major.C.R': 1, 'five.minor.D.L': 0.95 });
     const pool = mixPool({ kind: 'stage', stage: 1 }, book, p);

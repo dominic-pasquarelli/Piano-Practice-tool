@@ -1,0 +1,33 @@
+import { EAR_BPM, type HeardNote, soundBeats } from '@ppt/curriculum';
+import { START_LEAD_MS } from '@ppt/exercise-engine';
+import { audio } from './services';
+
+const VELOCITY = 0.72;
+/** Notes stop this much before their length is up, so a key played again starts cleanly. */
+const GAP_MS = 40;
+
+export interface Playing {
+  /** Milliseconds from now until the last note has finished. */
+  ms: number;
+  /** Silence it now, including notes not yet started. */
+  stop(): void;
+}
+
+/**
+ * Play notes the app gives the player to listen to, on the call voice (so the player's own keys never cut them
+ * off), all scheduled ahead on the audio clock. Must first be called from a click or key press, which starts the sound.
+ */
+export function playHeard(notes: HeardNote[], bpm = EAR_BPM): Playing {
+  audio.resume();
+  const beatMs = 60_000 / bpm, t0 = performance.now() + START_LEAD_MS + (audio.latencyMs ?? 0);
+  // In time order, and a key's stop before its next start: the voices need each key's calls in order.
+  const events = notes.flatMap((n) => [
+    { t: t0 + n.beat * beatMs, on: true, midi: n.midi },
+    { t: t0 + (n.beat + n.beats) * beatMs - GAP_MS, on: false, midi: n.midi },
+  ]).sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
+  for (const e of events) {
+    if (e.on) audio.call.noteOn(e.midi, VELOCITY, audio.timeAt(e.t));
+    else audio.call.noteOff(e.midi, audio.timeAt(e.t));
+  }
+  return { ms: t0 - performance.now() + soundBeats(notes) * beatMs, stop: () => audio.call.allOff() };
+}

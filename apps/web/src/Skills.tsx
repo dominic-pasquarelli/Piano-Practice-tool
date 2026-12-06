@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo } from 'react';
-import { prerequisites, skillOf, skillTitle } from '@ppt/curriculum';
+import { drillById, handFree, prerequisites, skillOf, skillTitle } from '@ppt/curriculum';
 import { buildSkillMap, type MapCell } from '@ppt/session';
 import { noteName, parseNote } from '@ppt/theory';
 import { type SkillChip, SkillMap } from '@ppt/ui';
@@ -16,7 +16,8 @@ const name = (c: Pick<MapCell, 'drill' | 'key' | 'hand'>): string => skillTitle(
 
 function chip(c: MapCell): SkillChip {
   const why = c.state === 'locked' ? ` until ${prerequisites(c).map(name).join(' and ')} is solid` : '';
-  return { id: c.skill, label: c.hand, state: c.state, title: `${name(c)}: ${STATE_TEXT[c.state]}${why}` };
+  const d = drillById(c.drill);
+  return { id: c.skill, label: d && handFree(d) ? '♪' : c.hand, state: c.state, title: `${name(c)}: ${STATE_TEXT[c.state]}${why}` };
 }
 
 /** Skill map screen: where the player stands across drills and keys; click a skill to practise it. */
@@ -41,7 +42,7 @@ export function Skills({ session, current, onOpen, tests, onTest }: { session: S
           <span className="sm-chip stale">R</span> due a refresh
           <span className="sm-chip">R</span> open, not started
           <span className="sm-chip locked">R</span> locked
-          <span className="muted"> · R, L, B = right hand, left hand, both. Click a skill to practise it.</span>
+          <span className="muted"> · R, L, B = right hand, left hand, both; ♪ = by ear. Click a skill to practise it.</span>
         </p>
         {session.active ? <p className="muted small">A session is in progress. Picking a skill here ends it; drills already played are kept.</p> : null}
         <div className="map-scroll">

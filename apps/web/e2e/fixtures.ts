@@ -56,7 +56,7 @@ export class App {
 
   /** A drill in the Practice library, matched on its exact title (the button also says its mastery to screen readers). */
   drill(title: string): Locator {
-    return this.page.locator('button.drill').filter({ hasText: new RegExp(`^${title.replace(/[()]/g, '\\$&')}, (new|learning|solid|stale)$`) });
+    return this.page.locator('button.drill').filter({ hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, (new|learning|solid|stale)$`) });
   }
 
   get prompt(): Locator { return this.page.locator('.prompt .name'); }

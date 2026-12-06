@@ -224,3 +224,23 @@ main:focus-visible { outline: none; }
 .practice-mix .seg button { padding: 6px 12px; }
 .pm-weak-title { font-size: 13px; margin: 14px 0 4px; }
 .pm-weak { margin: 0; padding-left: 18px; font-size: 13px; }
+
+/* Listening drills: practice and test items. */
+.ear-practice .summary { margin-top: 0; }
+.ear-heading { font-size: 26px; font-weight: 600; margin: 6px 0 4px; }
+.ear-what { margin: 0 0 12px; max-width: 64ch; }
+.ear-dots { display: flex; gap: 6px; list-style: none; margin: 0 0 10px; padding: 0; }
+.ear-dots li { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+.ear-dots li.now { border-color: var(--ink); }
+.ear-dots li.done { background: var(--muted); border-color: var(--muted); }
+.ear-dots li.ok { background: var(--ok); border-color: var(--ok); }
+.ear-dots li.miss { background: var(--bad); border-color: var(--bad); }
+.ear-status { min-height: 1.5em; font-size: 17px; margin: 0 0 12px; max-width: 64ch; }
+.ear-status.ok { color: var(--ok-ink); }
+.ear-status.miss { color: var(--bad-ink); }
+.ear-answers button { min-width: 96px; padding: 8px 18px; font-size: 16px; }
+.ear-notes { display: flex; gap: 8px; margin: 0 0 4px; min-height: 18px; }
+.ear-notes span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); }
+.ear-notes span.on { background: var(--ink); border-color: var(--ink); }
+.ear .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ear-practice > .transport, .test-screen > .transport { margin-top: 0; }

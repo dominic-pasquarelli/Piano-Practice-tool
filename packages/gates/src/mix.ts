@@ -4,13 +4,13 @@
  * not played for a while) and rotate through ways of playing, so the same drill comes back read from the
  * staff, from memory, or at tempo. Pure: progress, the test record and random numbers are passed in.
  */
-import { DRILLS, GATES, type GateSpec, type HandChoice, KEY_ORDER, STAGES, type SkillRef, drillById, skillOf } from '@ppt/curriculum';
+import { DRILLS, GATES, type GateSpec, type HandChoice, KEY_ORDER, STAGES, type SkillRef, drillById, isListening, skillOf } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView } from '@ppt/progress';
 import { needWeight, shuffle, weightedPick } from './build';
 import { type GateBook, PASS_MARK } from './rules';
 
-/** How a mix item is shown: lit keys, the staff alone, or nothing. */
-export type MixSight = 'keys' | 'staff' | 'memory';
+/** How a mix item is shown: lit keys, the staff alone, or nothing; listening drills are heard. */
+export type MixSight = 'keys' | 'staff' | 'memory' | 'listening';
 
 /** Ways of playing a mix rotates through. */
 export const MIX_FORMATS: { see: MixSight; timing: 'wait' | 'tempo' }[] = [
@@ -70,9 +70,10 @@ export function buildMix(pool: (SkillRef & { skill: string; stage: number })[], 
   const order = interleave(shuffle(picked, rand));
   return order.map((s, i) => {
     const missed = book.refresh.find((f) => f.skill === s.skill && (f.see === 'memory' || f.see === 'staff'));
-    const f = MIX_FORMATS[(turn + i) % MIX_FORMATS.length];
-    const see: MixSight = drillById(s.drill)?.recall ? 'memory' : missed ? (missed.see as MixSight) : f.see;
-    return { drill: s.drill, key: s.key, hand: s.hand, skill: s.skill, stage: s.stage, see, timing: drillById(s.drill)?.recall ? 'wait' : f.timing, why: whyOf(s.skill, book, progress, now) };
+    const f = MIX_FORMATS[(turn + i) % MIX_FORMATS.length], d = drillById(s.drill);
+    const ear = !!d && isListening(d);
+    const see: MixSight = ear ? 'listening' : d?.recall ? 'memory' : missed ? (missed.see as MixSight) : f.see;
+    return { drill: s.drill, key: s.key, hand: s.hand, skill: s.skill, stage: s.stage, see, timing: ear || d?.recall ? 'wait' : f.timing, why: whyOf(s.skill, book, progress, now) };
   });
 }
 

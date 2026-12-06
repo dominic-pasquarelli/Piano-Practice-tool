@@ -1,13 +1,14 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
+import { DRILLS, type HandChoice, drillById, expand, isListening } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
-import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
-import { KeyPicker } from './KeyPicker';
+import { HandDiagram, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
+import { ListeningPractice } from './ListeningPractice';
+import { PracticeAside } from './PracticeAside';
 import { keysBaseFor } from './keysBase';
-import { prefersReducedMotion, usePersistent, useProgressVersion } from './hooks';
+import { prefersReducedMotion, usePersistent } from './hooks';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { useShortcuts } from './shortcuts';
 import { type AttemptInfo, useDrill } from './useDrill';
@@ -45,7 +46,14 @@ export interface PracticeProps {
   offsetMs?: number;
 }
 
+/** Practice: a listening drill gets the listening player, every other drill the drill player. */
 export function Practice(props: PracticeProps): ReactElement {
+  const item = props.session.active ? props.session.active.items[props.session.active.index] : null;
+  const template = (item && drillById(item.drill)) || drillById(props.drillId) || DRILLS[0];
+  return isListening(template) ? <ListeningPractice {...props} template={template} /> : <DrillPractice {...props} />;
+}
+
+function DrillPractice(props: PracticeProps): ReactElement {
   const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
   // In a session the item decides drill, key and hand (and, for refresh and mix items, how it is played);
   // otherwise the library, key picker and the Show and Timing buttons do.
@@ -58,7 +66,6 @@ export function Practice(props: PracticeProps): ReactElement {
   const [loop, setLoop] = usePersistent('ppt.loop', false);
   const [speedUp, setSpeedUp] = usePersistent('ppt.speedUp', false);
   const [show, setShow] = usePersistent('ppt.show', { fall: !prefersReducedMotion(), names: true, fingers: true });
-  const progressVersion = useProgressVersion();
 
   const template = (item && drillById(item.drill)) || drillById(drillId) || DRILLS[0];
   const key = item?.key ?? keyName;
@@ -147,42 +154,10 @@ export function Practice(props: PracticeProps): ReactElement {
   const sessionNext = upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null;
   const waiting = mode === 'tempo' && !run.running;
 
-  const library = useMemo(() => STAGES.map((stage) => (
-    <section key={stage.n}>
-      <h3 title={stage.blurb}>{stage.n} · {stage.title}</h3>
-      {DRILLS.filter((d) => d.stage === stage.n).map((d) => {
-        const h = d.hands.includes(handPref) ? handPref : d.hands[0];
-        const mastery = progress.mastery(`${d.id}.${keyName}.${h}`);
-        return (
-          <button key={d.id} className="drill" aria-pressed={d.id === template.id} onClick={() => setDrillId(d.id)}>
-            <span className={`mastery ${mastery}`} title={mastery} />{d.title}<span className="sr-only">, {mastery}</span>
-          </button>
-        );
-      })}
-    </section>
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  )), [handPref, keyName, template, progressVersion, setDrillId]);
-
   return (
     <div className="layout">
-      {active ? (
-        <aside className="card library">
-          <div className="eyebrow">Today's session · drill {active.index + 1} of {active.items.length}</div>
-          <SessionList items={listItems(active.items, active)} label="Today's session" />
-          <div className="actions">
-            <button className="btn" onClick={onSessionNext}>Skip drill</button>
-            <button className="btn" onClick={onSessionEnd}>End session</button>
-          </div>
-        </aside>
-      ) : (
-        <aside className="card library">
-          <div className="eyebrow">Key</div>
-          <KeyPicker value={keyName} onChange={onKey} />
-          <h2 className="eyebrow">Drills</h2>
-          {library}
-          <div className="legend"><span className="mastery new" /> new <span className="mastery learning" /> learning <span className="mastery solid" /> solid <span className="mastery stale" /> stale</div>
-        </aside>
-      )}
+      <PracticeAside session={session} onSessionNext={onSessionNext} onSessionEnd={onSessionEnd} keyName={keyName} onKey={onKey}
+        handPref={handPref} current={template.id} onDrill={setDrillId} />
 
       <main id="main" className={`h-${lead}`}>
         <div className="top">

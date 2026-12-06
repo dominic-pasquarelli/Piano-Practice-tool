@@ -89,7 +89,7 @@ test.describe('Stage tests', () => {
     await seed(page, STAGE0, { gates: { 0: { stage: 0, passes: [now - 2 * DAY, now - DAY], passed: true, passedAt: now - DAY, strikes: [], check: { step: 0, due: now + 29 * DAY }, history: [] } }, refresh: [] });
     const card = page.getByRole('region', { name: 'Stage tests' });
     await expect(card).toContainText('Stage 1 · Five-finger patterns');
-    await expect(card).toContainText('Opens when 30 more of its 30 skills are solid.');
+    await expect(card).toContainText('Opens when 36 more of its 36 skills are solid.');
     await app.screen('Skill map');
     await expect(page.getByRole('region', { name: 'Stage tests' })).toContainText(/Passed .*Next spot check/);
     await expect(page.getByRole('button', { name: /^C major five-finger pattern, right hand: not started/ }).first()).toBeVisible();

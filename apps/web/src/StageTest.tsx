@@ -1,9 +1,10 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HAND_LABEL, STAGES, describeSkill, drillById, expand, gateFor, skillTitle } from '@ppt/curriculum';
+import { HAND_LABEL, STAGES, describeSkill, drillById, expand, gateFor, isListening, skillTitle } from '@ppt/curriculum';
 import { SECTION_NAME, type TestItem, gateStatus, scoreItems, statusWords } from '@ppt/gates';
 import { solidCount } from '@ppt/progress';
 import { Keyboard, Staff, type WaterfallHandle } from '@ppt/ui';
 import { keysBaseFor } from './keysBase';
+import { EarRound } from './Listening';
 import { useShortcuts } from './shortcuts';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { type AttemptInfo, useDrill } from './useDrill';
@@ -62,6 +63,26 @@ function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem
         </div>
         <p className="note">No restarts and no marks while you play: the first try counts, and you see the score at the end.</p>
       </section>
+    </>
+  );
+}
+
+/** A listening item: one round of the drill, with no marks until the end and one extra listen to each question. */
+function EarTestItem({ item, index, count, seed, onDone }: { item: TestItem; index: number; count: number; seed: number; onDone: (accuracy: number) => void }): ReactElement {
+  const onRound = useCallback((accuracy: number) => {
+    const now = Date.now();
+    progress.record(item.skill, { accuracy, mode: 'wait', at: now });
+    practiceLog.run(now, { skill: item.skill, accuracy, timing: 'wait', see: 'listening', solid: solidCount(progress, now) });
+    onDone(accuracy);
+  }, [item, onDone]);
+  return (
+    <>
+      <EarRound template={drillById(item.drill)!} keyName={item.key} hand={item.hand} seed={seed} test onDone={onRound}
+        eyebrow={`Item ${index + 1} of ${count} · ${SECTION_NAME.listening}`} />
+      <div className="card transport">
+        <span className="spacer" />
+        <button className="btn" onClick={() => onDone(0)} title="Counts as missed">Skip this item</button>
+      </div>
     </>
   );
 }
@@ -129,7 +150,9 @@ export function StageTest({ tests, onLeave, offsetMs = 0 }: { tests: StageTestCo
             <button className="btn" onClick={() => setStopping(false)}>Keep going</button></span>
         ) : <button className="btn" onClick={() => setStopping(true)}>Stop…</button>}
       </div>
-      <TestItemView key={index} item={item} index={index} count={test.items.length} onDone={tests.record} offsetMs={offsetMs} />
+      {isListening(drillById(item.drill)!)
+        ? <EarTestItem key={index} item={item} index={index} count={test.items.length} seed={test.startedAt + index} onDone={tests.record} />
+        : <TestItemView key={index} item={item} index={index} count={test.items.length} onDone={tests.record} offsetMs={offsetMs} />}
     </main>
   );
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GATES, type GateSpec, drillById } from '@ppt/curriculum';
+import { GATES, type GateSpec, drillById, isListening } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView, type SkillRecord, dayStart, localDay } from '@ppt/progress';
 import {
   CHECK_DAYS, CHECK_ITEMS, GUIDED_WAIT_MS, type GateBook, type ItemResult, applyResult, buildCheck, buildTest, clearRefresh,
-  emptyBook, gateBefore, gateStatus, scoreItems, seeded, stageOpen, testSet, weightedPick,
+  emptyBook, fits, gateBefore, gateStatus, scoreItems, seeded, stageOpen, testSet, weightedPick,
 } from './index';
 
 /** Local times, so day boundaries match `localDay`. */
@@ -28,8 +28,9 @@ const passed = (stage: number, book: GateBook = emptyBook()): GateBook =>
 describe('test sets and the stages they open', () => {
   it('lists each drill, key and hand the drill has', () => {
     const set = testSet(spec(1));
-    expect(set).toHaveLength(2 * 5 * 3);
+    expect(set).toHaveLength(2 * 5 * 3 + 2 * 3);                               // playing drills, then listening drills
     expect(set[0]).toEqual({ drill: 'five.major', key: 'C', hand: 'R', skill: 'five.major.C.R' });
+    expect(set.filter((s) => s.drill === 'echo.3').map((s) => s.skill)).toEqual(['echo.3.C.R', 'echo.3.G.R', 'echo.3.D.R']);
     expect(testSet(spec(5)).every((s) => s.hand !== 'B')).toBe(true);          // progressions have no Both
     for (const g of GATES) for (const part of g.set) for (const d of part.drills) expect(drillById(d), d).toBeDefined();
   });
@@ -49,7 +50,7 @@ describe('test sets and the stages they open', () => {
 describe('when a test opens', () => {
   it('waits until every skill in the set is solid', () => {
     const some = progressWith(allOf(1).slice(0, 10));
-    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 20, total: 30 });
+    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 26, total: 36 });
   });
 
   it('waits 20 hours after practice with lit keys', () => {
@@ -133,10 +134,11 @@ describe('building tests', () => {
   it('draws each section from the set, in mixed order, at the stage’s tempo, and the same seed gives the same test', () => {
     const p = progressWith(allOf(1));
     const items = buildTest(spec(1), emptyBook(), p, at(3), seeded(7));
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(10);
     expect(items.filter((i) => i.see === 'memory')).toHaveLength(4);
-    expect(items.every((i) => i.stage === 1 && i.timing === 'tempo' && i.bpm === 100)).toBe(true);
-    expect(new Set(items.map((i) => `${i.skill}|${i.see}`)).size).toBe(8);
+    const played = items.filter((i) => i.see !== 'listening');
+    expect(played.every((i) => i.stage === 1 && i.timing === 'tempo' && i.bpm === 100)).toBe(true);
+    expect(new Set(items.map((i) => `${i.skill}|${i.see}`)).size).toBe(10);
     expect(buildTest(spec(1), emptyBook(), p, at(3), seeded(7))).toEqual(items);
     expect(buildTest(spec(1), emptyBook(), p, at(3), seeded(8))).not.toEqual(items);
   });
@@ -147,6 +149,28 @@ describe('building tests', () => {
     expect(items.filter((i) => i.stage === 0)).toHaveLength(2);                 // one in each section of four
     expect(items.filter((i) => i.see === 'staff').every((i) => !drillById(i.drill)?.recall)).toBe(true);
     expect(items.filter((i) => i.stage === 0).every((i) => i.timing === 'wait')).toBe(true);
+  });
+
+  it('fills the listening section with listening drills only, never at tempo, and keeps them out of the others', () => {
+    const p = progressWith(allOf(1));
+    for (let seed = 1; seed < 20; seed++) {
+      const items = buildTest(spec(1), emptyBook(), p, at(3), seeded(seed));
+      const ear = items.filter((i) => i.see === 'listening');
+      expect(ear).toHaveLength(2);
+      expect(ear.every((i) => isListening(drillById(i.drill)!) && i.timing === 'wait' && i.bpm == null)).toBe(true);
+      expect(items.filter((i) => i.see !== 'listening').some((i) => isListening(drillById(i.drill)!))).toBe(false);
+    }
+    expect(fits('hear.five', 'listening')).toBe(true);
+    expect(fits('hear.five', 'memory')).toBe(false);
+    expect(fits('five.major', 'listening')).toBe(false);
+    expect(fits('orient.find', 'staff')).toBe(false);
+  });
+
+  it('mixes earlier stages’ listening drills into a later listening section', () => {
+    const book = passed(1, passed(0)), p = progressWith([...allOf(0), ...allOf(1), ...allOf(2)]);
+    const items = buildTest(spec(2), book, p, at(3), seeded(5));
+    const ear = items.filter((i) => i.see === 'listening');
+    expect(ear.map((i) => i.stage).sort()).toEqual([1, 2]);
   });
 
   it('builds a spot check of a few of the stage’s items', () => {
