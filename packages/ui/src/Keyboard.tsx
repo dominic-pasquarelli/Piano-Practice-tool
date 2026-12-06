@@ -15,6 +15,8 @@ export interface KeyMark {
 
 export interface KeyboardProps {
   range?: KeyRange;
+  /** Keys the player's own keyboard has; the others are striped as missing. Omit to show every key as playable. */
+  playable?: KeyRange;
   marks?: Map<number, KeyMark>;
   /** Keys physically down right now, shown when they carry no mark. */
   pressed?: Set<number>;
@@ -29,13 +31,14 @@ export interface KeyboardProps {
 
 /** P1: the on-screen keyboard. Driven entirely by props. */
 export const Keyboard = memo(function Keyboard(props: KeyboardProps): ReactElement {
-  const { range = RANGE_49, marks, pressed, flash, showNames = true, showFingers = true, nameOf, onPress, onRelease } = props;
+  const { range = RANGE_49, playable, marks, pressed, flash, showNames = true, showFingers = true, nameOf, onPress, onRelease } = props;
   const layout = useMemo(() => layoutKeys(range), [range]);
 
   const key = (m: number, black: boolean): ReactElement => {
     const mark = marks?.get(m), fl = flash?.get(m);
     const cls = ['key', black ? 'b' : 'w'];
     if (m === 60) cls.push('midc');
+    if (playable && (m < playable.lo || m > playable.hi)) cls.push('off');
     if (mark) cls.push(mark.state, mark.hand ? `h-${mark.hand}` : '');
     if (mark?.strong) cls.push('strong');
     if (mark?.held || fl === 'hit') cls.push('held');

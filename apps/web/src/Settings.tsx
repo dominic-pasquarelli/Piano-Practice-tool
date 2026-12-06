@@ -5,6 +5,7 @@ import { noteName, spellMidi } from '@ppt/theory';
 import { type Theme, useNotes, useSampleStatus } from './hooks';
 import { audio, keyboard } from './services';
 import { useTapTest } from './useTapTest';
+import { KeyboardSize } from './KeyboardSize';
 
 export interface SettingsProps {
   muted: boolean;
@@ -127,6 +128,8 @@ export function Settings(props: SettingsProps): ReactElement {
         </div>
         <p className="hint">The computer keyboard always works too: A to K are the white keys from middle C.</p>
       </section>
+
+      <KeyboardSize />
 
       <section className="card" aria-labelledby="set-keys">
         <h2 id="set-keys" className="eyebrow">Keyboard shortcuts</h2>

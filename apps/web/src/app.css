@@ -244,3 +244,7 @@ main:focus-visible { outline: none; }
 .ear-notes span.on { background: var(--ink); border-color: var(--ink); }
 .ear .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .ear-practice > .transport, .test-screen > .transport { margin-top: 0; }
+
+/* The player's keyboard size. */
+.kb-hint { margin: 0 0 8px; font-size: 14px; color: var(--warn-ink); }
+.size-pick select { margin-left: 6px; font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }

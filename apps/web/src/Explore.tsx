@@ -6,6 +6,7 @@ import { Keyboard, keyNamer, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { useNotes } from './hooks';
 import { keyboard, pointer } from './services';
+import { useKeyRange } from './keyRange';
 
 const SCALES: ScaleType[] = ['major', 'majorPentatonic', 'minor', 'harmonicMinor', 'minorPentatonic', 'blues'];
 
@@ -22,7 +23,8 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
   const chords = useMemo(() => diatonicChords(keyName, minorish ? 'minor' : 'major'), [keyName, minorish]);
   const strong = focus == null ? [tones[0]] : chords[focus].tones.map(pcOf);
 
-  const marks = useMemo(() => toneMarks(tones, strong), [tones, strong]);
+  const { device, view } = useKeyRange();
+  const marks = useMemo(() => toneMarks(tones, strong, view), [tones, strong, view]);
 
   const held = [...down].sort((a, b) => a - b);
   const names = held.map((m) => noteName(spellMidi(m, context)));
@@ -68,7 +70,7 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
         </div>
       </section>
       <section className="card">
-        <Keyboard marks={marks} pressed={down} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
+        <Keyboard range={view} playable={device} marks={marks} pressed={down} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <p className="note">Small dots are notes of the scale; large dots are the tonic, or the notes of the chord you clicked. Play anything: notes with a dot will fit.</p>
       </section>
     </main>

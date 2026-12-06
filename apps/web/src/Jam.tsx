@@ -9,6 +9,7 @@ import { type CallMode, useCallResponse } from './useCallResponse';
 import { useShortcuts } from './shortcuts';
 import { combineListeners, useJam } from './useJam';
 import { jamStatsText, useJamStats } from './useJamStats';
+import { useKeyRange } from './keyRange';
 
 const TOGGLES = [['scale', 'Scale tones'], ['chord', 'Chord tones'], ['names', 'Note names']] as const;
 const CALL_MODES: [CallMode, string, string][] = [
@@ -49,7 +50,8 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const next = jam.chords[seg >= 0 ? (seg + 1) % n : 0];
   const countIn = clock.running && clock.playhead < 0 ? Math.ceil(-clock.playhead) : null;
   const scaleNow = useMemo(() => chordScaleTones(jam, Math.max(0, seg)), [jam, seg]);
-  const marks = useMemo(() => toneMarks(show.scale ? scaleNow : [], show.chord ? shown.tones : []), [scaleNow, shown, show]);
+  const { device, view } = useKeyRange();
+  const marks = useMemo(() => toneMarks(show.scale ? scaleNow : [], show.chord ? shown.tones : [], view), [scaleNow, shown, show, view]);
   const nameOf = useMemo(() => keyNamer(jam.context), [jam]);
   const lastText = last == null ? '' : `${noteName(spellMidi(last, jam.context))}: ${
     shown.tones.includes(mod(last, 12)) ? 'chord tone' : scaleNow.includes(mod(last, 12)) ? 'in the scale' : 'outside the scale'}`;
@@ -110,7 +112,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
         <div className="kb-tools">
           {TOGGLES.map(([k, label]) => <button key={k} className="toggle" aria-pressed={show[k]} onClick={() => setShow({ ...show, [k]: !show[k] })}>{label}</button>)}
         </div>
-        <Keyboard marks={marks} pressed={down} flash={show.scale ? call.lit : undefined} showNames={show.names} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
+        <Keyboard range={view} playable={device} marks={marks} pressed={down} flash={show.scale ? call.lit : undefined} showNames={show.names} nameOf={nameOf} onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <div className="transport">
           <button className={`btn${clock.running ? '' : ' primary'}`} onClick={clock.running ? stop : start}>{clock.running ? 'Stop' : 'Start'}</button>
           <div className="tempo">

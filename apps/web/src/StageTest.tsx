@@ -5,6 +5,7 @@ import { solidCount } from '@ppt/progress';
 import { Keyboard, Staff, type WaterfallHandle } from '@ppt/ui';
 import { keysBaseFor } from './keysBase';
 import { EarRound } from './Listening';
+import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { useShortcuts } from './shortcuts';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { type AttemptInfo, useDrill } from './useDrill';
@@ -35,6 +36,8 @@ function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem
   const tempo = item.timing === 'tempo', waiting = tempo && !run.running;
   useShortcuts({ Space: () => { if (waiting) start(); } });
   const name = describeSkill(template, item.key, item.hand).title;
+  const { device, view } = useKeyRange();
+  const rangeHint = fitHint(device, useMemo(() => spanOf(exercise.steps.flatMap((s) => s.expect.map((n) => n.midi))), [exercise]), false);
 
   return (
     <>
@@ -54,7 +57,8 @@ function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem
         {tempo ? <p className="test-overlay" aria-live="polite">{overlay}</p> : null}
       </section>
       <section className="card">
-        <Keyboard marks={NO_MARKS} pressed={down} flash={NO_FLASH} showNames={false} showFingers={false} nameOf={() => ''}
+        {rangeHint ? <p className="kb-hint" role="status">{rangeHint}</p> : null}
+        <Keyboard range={view} playable={device} marks={NO_MARKS} pressed={down} flash={NO_FLASH} showNames={false} showFingers={false} nameOf={() => ''}
           onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <div className="transport">
           {waiting ? <button className="btn primary" onClick={start}>Start</button> : null}

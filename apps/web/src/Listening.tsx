@@ -8,6 +8,7 @@ import { type KeyMark, Keyboard, keyNamer } from '@ppt/ui';
 import { type Playing, playHeard } from './earPlayer';
 import { useNotes } from './hooks';
 import { keysBaseFor } from './keysBase';
+import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { keyboard, pointer } from './services';
 import { useShortcuts } from './shortcuts';
 
@@ -42,6 +43,9 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const position = useMemo(() => expand(template, keyName, hand), [template, keyName, hand]);
   useEffect(() => { keyboard.base = keysBaseFor(position.steps); }, [position]);
   const nameOf = useMemo(() => keyNamer(position.context), [position]);
+  const { device, view } = useKeyRange();
+  const tuneSpan = useMemo(() => (template.recipe.kind === 'playBack' ? spanOf(position.steps.map((s) => s.expect[0].midi)) : null), [template, position]);
+  const rangeHint = fitHint(device, tuneSpan, !test);
   const spell = useCallback((m: number) => noteName(spellMidi(m, position.context)), [position]);
 
   const [index, setIndex] = useState(0);
@@ -177,7 +181,8 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
         </div>
       </section>
       <section className="card">
-        <Keyboard marks={lit} pressed={down} flash={NO_FLASH} showNames={lit.size > 0} showFingers={lit.size > 0} nameOf={nameOf}
+        {rangeHint ? <p className="kb-hint" role="status">{rangeHint}</p> : null}
+        <Keyboard range={view} playable={device} marks={lit} pressed={down} flash={NO_FLASH} showNames={lit.size > 0} showFingers={lit.size > 0} nameOf={nameOf}
           onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <p className="note">
           {q.kind === 'tune' ? 'Play the tune back once it has finished. Notes played while it plays are not counted. ' : ''}

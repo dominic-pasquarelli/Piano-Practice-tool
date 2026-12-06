@@ -8,6 +8,7 @@ import { HandDiagram, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHa
 import { ListeningPractice } from './ListeningPractice';
 import { PracticeAside } from './PracticeAside';
 import { keysBaseFor } from './keysBase';
+import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { prefersReducedMotion, usePersistent } from './hooks';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { useShortcuts } from './shortcuts';
@@ -117,6 +118,11 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const nameOf = useCallback((m: number) => noteName(spellMidi(m, exercise.context)), [exercise]);
   const keyLabel = useMemo(() => keyNamer(exercise.context), [exercise]);
 
+  // The player's own keyboard: the on-screen keyboard spans it, and says which octave button reaches the drill.
+  const { device, view } = useKeyRange();
+  const span = useMemo(() => spanOf(steps.flatMap((s) => s.expect.map((n) => n.midi))), [steps]);
+  const rangeHint = fitHint(device, span);
+
   // Computer-keyboard input covers one octave: park it on the C that reaches the most notes of this drill.
   const keysBase = useMemo(() => keysBaseFor(steps), [steps]);
   useEffect(() => { keyboard.base = keysBase; }, [keysBase]);
@@ -211,10 +217,11 @@ function DrillPractice(props: PracticeProps): ReactElement {
             <span className="stats">{passText}{partText}Step {Math.min(run.step + 1, total)} of {total} · {wrong}{off}{rampText}</span>
           </div>
           {show.fall && guided ? (
-            <Waterfall ref={waterfall} steps={steps} starts={run.starts} total={run.passBeats} first={run.first} last={run.last} base={run.base} loop={loop} countIn={run.countIn}
+            <Waterfall ref={waterfall} range={view} steps={steps} starts={run.starts} total={run.passBeats} first={run.first} last={run.last} base={run.base} loop={loop} countIn={run.countIn}
               status={run.status} current={fin ? null : run.step} overlay={overlay} />
           ) : null}
-          <Keyboard marks={marks} pressed={down} flash={flash} showNames={show.names && guided} showFingers={show.fingers} nameOf={keyLabel}
+          {rangeHint ? <p className="kb-hint" role="status">{rangeHint}</p> : null}
+          <Keyboard range={view} playable={device} marks={marks} pressed={down} flash={flash} showNames={show.names && guided} showFingers={show.fingers} nameOf={keyLabel}
             onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
           <div className="transport">
             <div className="seg" role="group" aria-label="Show">

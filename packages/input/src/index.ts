@@ -157,3 +157,4 @@ export function mergeSources(...sources: NoteSource[]): NoteSource {
     },
   };
 }
+export * from './range';
