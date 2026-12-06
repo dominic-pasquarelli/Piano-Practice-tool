@@ -262,6 +262,24 @@ test.describe('Listening', () => {
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
   });
 
+  test('five kinds of chord in the stage 8 test: augmented and diminished 7th too', async ({ app: _app, page }) => {
+    const startedAt = 1_765_600_000_000;
+    await oneItemTest(page, { drill: 'hear.chords7', key: 'C', hand: 'R', skill: 'hear.chords7.C.R', see: 'listening', stage: 8, timing: 'wait' }, 8, startedAt);
+    await expect(page.locator('.ear-what')).toHaveText('A chord, its notes played together once, with its root at the bottom. Name it: major, minor, augmented, dominant 7th or diminished 7th.');
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    await expect(answers.getByRole('button')).toHaveText(['Major', 'Minor', 'Augmented', 'Dominant 7th', 'Diminished 7th']);
+    const round = earRound(drillById('hear.chords7')!, 'C', 'R', seeded(startedAt)) as ChordQualityQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (const q of round) {
+      await page.clock.runFor(10_000);
+      await expect(page.locator('.ear-status')).toHaveText('Which kind of chord?');
+      const name = CHORD_NAME[q.quality];
+      await answers.getByRole('button', { name: name[0].toUpperCase() + name.slice(1), exact: true }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
   test('clap back a rhythm: one skill in C whatever key is picked, counted in, tapped on any key', async ({ app, page }) => {
     await fakeMidi(page);
     await page.clock.install();

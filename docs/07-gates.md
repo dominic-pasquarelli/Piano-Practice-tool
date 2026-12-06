@@ -158,7 +158,8 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   with i, iv and V in minor keys in stage 8). Stages 1 to 6 also name intervals, adding them as RCM Levels 1 to 6
   do (3rds; 5th; 4th; octave; 6ths, then heard together; 2nds), named or played back from any key; stage 8 adds
   the 7ths and the tritone (Levels 7 and 8). Stage 5 names a chord's kind, major, minor or dominant 7th, heard
-  once with its notes together (Level 5); stage 8 practises the four seventh chords it plays. A round
+  once with its notes together (Level 5); stage 8 practises the four seventh chords it plays and names the
+  five kinds of Levels 7 and 8 (with augmented and diminished 7th), played first on one root. A round
   (6 questions, 3 tunes, 6 cadences, 4 progressions, 8 intervals or 8 chords) is one run. Stages 1 to 6 and 8 have a listening section of 2
   items; stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line

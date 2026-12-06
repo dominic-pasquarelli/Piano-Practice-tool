@@ -45,6 +45,8 @@ const INTERVAL_TIP: Record<number, string> = {
 const CHORD_QUALITY_TIP: Partial<Record<ChordQuality, string>> = {
   major: 'A major chord is bright and settled: a major 3rd, then a minor 3rd on top.',
   minor: 'A minor chord is darker: a minor 3rd, then a major 3rd on top.',
+  augmented: 'An augmented chord is two major 3rds stacked: bright but uneasy, as if it is stretching upward.',
+  dim7: 'A diminished 7th stacks minor 3rds all the way up: the most tense of them, as if it could go anywhere next.',
   dom7: 'A dominant 7th is a major chord with a minor 7th on top. It sounds unfinished and pulls onward, like V7 going home to I.',
   maj7: 'A major 7th is a major chord with a major 7th on top, a half step below the root: soft and dreamy, with no pull.',
   min7: 'A minor 7th is a minor chord with a minor 7th on top: mellow, darker than the dominant 7th and without its pull.',
@@ -350,7 +352,7 @@ function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
     if (notes) return `${notes} of 2 notes played`;
     return q.choices.length === 2 ? `${intervalLabel(q.choices[0])} or ${intervalOf(q.choices[1]).name}?` : 'Which interval?';
   }
-  if (q.kind === 'chordQuality') return `${capital(orList(q.choices.map((c) => CHORD_NAME[c])))}?`;
+  if (q.kind === 'chordQuality') return q.choices.length > 4 ? 'Which kind of chord?' : `${capital(orList(q.choices.map((c) => CHORD_NAME[c])))}?`;
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
   if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);

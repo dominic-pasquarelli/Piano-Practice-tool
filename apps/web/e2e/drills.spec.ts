@@ -34,6 +34,17 @@ test.describe('Curriculum drills', () => {
     await expect(app.summary).toContainText('3 of 3 steps clean');
   });
 
+  test('chord kinds on one root: each a half step lower in one note, the diminished 7th spelled with B♭♭', async ({ app, page }) => {
+    await app.drill('Major 7th down to diminished 7th').click();
+    const steps: [string, number[]][] = [['Cmaj7', [60, 64, 67, 71]], ['C7', [60, 64, 67, 70]], ['Cm7', [60, 63, 67, 70]], ['Cm7♭5', [60, 63, 66, 70]], ['C°7', [60, 63, 66, 69]]];
+    for (const [i, [name, chord]] of steps.entries()) {
+      await expect(app.prompt).toHaveText(name);
+      if (i === 4) await expect(page.locator('.staff')).toHaveAttribute('aria-label', /chord C 4 E flat 4 G flat 4 B double flat 4/);
+      await app.click(...chord);
+    }
+    await expect(app.summary).toContainText('5 of 5 steps clean');
+  });
+
   test('harmonic minor in D♭ is spelled as C♯ minor with B♯', async ({ app, page }) => {
     await app.drill('Harmonic minor scale, up').click();
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();

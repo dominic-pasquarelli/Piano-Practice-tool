@@ -1,8 +1,8 @@
 import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
-  type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
-  diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
+  type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
+  diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, parseNote, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
 import { SIGHT_LEVELS, type SightLevelId, noteBars, sightTune } from './sightReading';
@@ -22,6 +22,11 @@ export type Recipe =
   | { kind: 'fiveFinger'; quality: 'major' | 'minor'; direction: 'up' | 'upDown' }
   | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
+  /**
+   * Several kinds of chord on the key note, in root position, in the order given: each a half step lower in one note
+   * than the last (C+ C Cm C°), so the kinds are learnt by how they differ.
+   */
+  | { kind: 'chordKinds'; qualities: ChordQuality[] }
   | { kind: 'diatonic'; sevenths?: boolean }
   /** Chords by numeral, with closest voicings. */
   | { kind: 'progression'; numerals: string[]; bass?: boolean; mode?: Mode }
@@ -221,6 +226,11 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         kind: 'sequence',
       };
     }
+    case 'chordKinds': return {
+      title: recipe.qualities.map((q) => chordSymbol(buildChord(parseNote(key), q))).join(' – '),
+      what: 'one note a half step lower each time, root position',
+      kind: 'chords',
+    };
     case 'triadInversions': return { title: `${chordSymbol(chordFromNumeral(key, recipe.numeral))} triad inversions`, what: 'root position, first, second, root', kind: 'chords' };
     case 'diatonic': return recipe.sevenths
       ? { title: `Seventh chords of ${k} major`, what: 'Imaj7 to viiø7 in root position, then Imaj7', kind: 'chords' }
@@ -257,7 +267,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       const names = recipe.qualities.map((q) => CHORD_NAME[q]);
       const list = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
       return {
-        title: names.every((n) => n.endsWith('7th')) ? 'Which seventh chord?' : `${list[0].toUpperCase()}${list.slice(1)}?`,
+        title: names.every((n) => n.endsWith('7th')) ? 'Which seventh chord?' : names.length > 4 ? 'Which kind of chord?' : `${list[0].toUpperCase()}${list.slice(1)}?`,
         what: 'name it, heard once with its notes together',
         kind: 'sequence',
       };
@@ -334,6 +344,21 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = recipe.octaves === 2
         ? lineSteps(tonic, scale, 15, (h) => twoOctaveFingering(one(h), h), hand, recipe.direction, ctx, (h) => octaveOf(twoOctaveStart(pcOfName(tonic), h)))
         : lineSteps(tonic, scale, 8, one, hand, recipe.direction, ctx);
+      break;
+    }
+    // Each kind on the key note, root position, around the hand's centre (C4 for the right hand, C3 for the left).
+    case 'chordKinds': {
+      const root = parseNote(tonic);
+      steps = recipe.qualities.map((quality): Step => {
+        const chord = buildChord(root, quality), spell = [...chord.tones, ...ctx];
+        const perHand = handsOf(hand).map((h) => {
+          const floor = CENTRE[h] - 12, low = floor + mod(pcOf(root) - floor, 12);
+          const midis = chord.tones.map((t) => low + mod(pcOf(t) - pcOf(root), 12));
+          const fingers = chordFingering(h, 0, midis.length, midis);
+          return midis.map((m, i) => note(m, h, fingers[i], spell));
+        });
+        return { expect: perHand.flat(), dur: 2, label: chordSymbol(chord), detail: `${CHORD_NAME[quality]} · root position` };
+      });
       break;
     }
     case 'triadInversions': {

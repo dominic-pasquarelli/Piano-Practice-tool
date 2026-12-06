@@ -108,7 +108,13 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'hear.int7', stage: 8, title: 'Intervals with 7ths, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int6', 'seventh.diatonic'] },
   { id: 'hear.int8', stage: 8, title: 'Every interval to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int7', 'prog7.251'] },
   // The seventh chords stage 8 plays, named by ear. Our own step past the RCM's Level 5 test, so not in the stage 8 test.
+  // Every kind of chord the RCM's ear tests ask by Level 8 (augmented, diminished 7th), played before it is named by ear:
+  // on one root, each a half step lower in one note than the last.
+  { id: 'kinds.triads', stage: 8, title: 'Augmented, major, minor, diminished', recipe: { kind: 'chordKinds', qualities: ['augmented', 'major', 'minor', 'diminished'] }, hands: ['R', 'L'], requires: ['seventh.diatonic'] },
+  { id: 'kinds.sevenths', stage: 8, title: 'Major 7th down to diminished 7th', recipe: { kind: 'chordKinds', qualities: ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'] }, hands: ['R', 'L'], requires: ['kinds.triads'] },
   { id: 'hear.sevenths', stage: 8, title: 'Which seventh chord? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['maj7', 'min7', 'dom7', 'm7b5'] }, hands: ['R'], keys: ['C'], requires: ['hear.dom7', 'seventh.diatonic'] },
+  // RCM Levels 7 and 8: major, minor and augmented triads, dominant 7th and diminished 7th, in the stage 8 test.
+  { id: 'hear.chords7', stage: 8, title: 'Which kind of chord? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['major', 'minor', 'augmented', 'dom7', 'dim7'] }, hands: ['R'], keys: ['C'], requires: ['hear.dom7', 'kinds.sevenths'] },
   { id: 'scale2.updown', stage: 8, title: 'Major scale, two octaves', recipe: { kind: 'scale', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['scale.updown'] },
   { id: 'lh.shell.251', stage: 8, title: 'Left-hand shells: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shell' }, hands: ['L'], requires: ['prog7.251'] },
   { id: 'prog7.1625', stage: 8, title: 'Imaj7 – vi7 – ii7 – V7', recipe: { kind: 'progression', numerals: ['Imaj7', 'vi7', 'ii7', 'V7'] }, hands: ['R', 'L'], requires: ['prog7.251'] },
@@ -175,7 +181,7 @@ export const GATES: GateSpec[] = [
     { drills: ['seventh.diatonic', 'prog7.251'], keys: THREE_KEYS, hands: ['R', 'L'] },
     { drills: ['lh.shell.251'], keys: THREE_KEYS, hands: ['L'] },
     { drills: ['hear.mchords4'], keys: MINOR_KEYS, hands: ['R'] },
-    { drills: ['hear.int8'], keys: ['C'], hands: ['R'] },
+    { drills: ['hear.int8', 'hear.chords7'], keys: ['C'], hands: ['R'] },
     { drills: ['sight.mtogether'], keys: MINOR_KEYS, hands: ['B'] },
   ], sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
 ];

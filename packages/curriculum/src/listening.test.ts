@@ -6,7 +6,7 @@ import {
   soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound, playedInterval,
   type ChordQualityQuestion, chordQualityQuestion, chordQualityRound, evenly,
 } from './index';
-import { parseNote } from '@ppt/theory';
+import { noteName, parseNote } from '@ppt/theory';
 
 /** A small seeded generator, so rounds can be compared. */
 function rng(seed: number): () => number {
@@ -19,7 +19,7 @@ describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
     expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual([
       'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.cadence',
-      'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.mcadence', 'hear.mchords4',
+      'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.chords7', 'hear.mcadence', 'hear.mchords4',
     ]);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
@@ -407,6 +407,35 @@ describe('naming chords by their kind', () => {
     const inTest = (id: string): boolean => GATES.some((g) => g.set.some((p) => p.drills.includes(id)));
     expect(inTest('hear.dom7')).toBe(true);
     expect(inTest('hear.sevenths')).toBe(false);
+    // RCM Levels 7 and 8's five kinds, in the stage 8 test, once both kinds-on-one-root drills have been played.
+    const five = get('hear.chords7');
+    expect(five.stage).toBe(8);
+    expect(skillTitle('hear.chords7.C.R')).toBe('Which kind of chord?');
+    expect(inTest('hear.chords7')).toBe(true);
+    expect(prerequisites({ drill: 'hear.chords7', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.dom7', key: 'C', hand: 'R' }, { drill: 'kinds.sevenths', key: 'C', hand: 'R' }]);
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const q of earRound(five, 'C', 'R', rng(seed)) as ChordQualityQuestion[]) {
+        for (const n of q.names) expect(n).toMatch(/^[A-G][♯♭]?$/);                // spelled plainly, augmented and diminished 7ths too
+      }
+    }
+  });
+
+  it('plays each kind on one root first, a half step lower in one note each time', () => {
+    const triads = expand(get('kinds.triads'), 'C', 'R');
+    expect(triads.title).toBe('C+ – C – Cm – C°');
+    expect(triads.steps.map((s) => s.expect.map((n) => n.midi))).toEqual([[60, 64, 68], [60, 64, 67], [60, 63, 67], [60, 63, 66]]);
+    expect(triads.steps.map((s) => s.expect.map((n) => n.finger))).toEqual([[1, 3, 5], [1, 3, 5], [1, 3, 5], [1, 3, 5]]);
+    expect(triads.steps[0].expect.map((n) => noteName(n.spelling))).toEqual(['C', 'E', 'G♯']);
+    const sevenths = expand(get('kinds.sevenths'), 'C', 'L');
+    expect(sevenths.title).toBe('Cmaj7 – C7 – Cm7 – Cm7♭5 – C°7');
+    expect(sevenths.steps.map((s) => s.expect.map((n) => n.midi))).toEqual([[48, 52, 55, 59], [48, 52, 55, 58], [48, 51, 55, 58], [48, 51, 54, 58], [48, 51, 54, 57]]);
+    expect(sevenths.steps[4].expect.map((n) => noteName(n.spelling))).toEqual(['C', 'E♭', 'G♭', 'B♭♭']);   // a diminished 7th, spelled as one
+    expect(sevenths.steps.every((s) => s.expect.every((n) => n.hand === 'L'))).toBe(true);
+    expect(expand(get('kinds.triads'), 'A', 'R').steps[0].expect.map((n) => noteName(n.spelling))).toEqual(['A', 'C♯', 'E♯']);
+    for (let i = 1; i < sevenths.steps.length; i++) {
+      const [a, b] = [sevenths.steps[i - 1], sevenths.steps[i]].map((s) => s.expect.map((n) => n.midi));
+      expect(a.map((m, k) => m - b[k]).sort()).toEqual([0, 0, 0, 1]);          // one note, a half step lower
+    }
   });
 
   it('plays the chord once, its notes together in root position, spelled as the chord', () => {
