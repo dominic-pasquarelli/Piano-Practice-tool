@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, type KeyValue, ProgressStore } from '@ppt/progress';
+import { DAY_MS, type KeyValue, ProgressStore, type SkillRecord, applyAttempt } from '@ppt/progress';
 import { planSession } from './index';
 
 const mem = (): KeyValue => {
@@ -7,13 +7,20 @@ const mem = (): KeyValue => {
   return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
 };
 const NOW = 100 * DAY_MS;
-/** Progress with each skill played `times` times at `accuracy`, the last time `daysAgo` days before NOW. */
+/**
+ * Progress with each skill played `times` times at `accuracy`, the last time `daysAgo` days before NOW.
+ * The attempts are dated a day apart, as solid needs good runs on two days; the review schedule is the
+ * one recorded with the attempts a minute apart, so `daysAgo` alone sets how due a skill is.
+ */
 function store(entries: [skill: string, accuracy: number, daysAgo: number, times?: number][]): ProgressStore {
-  const s = new ProgressStore(mem());
+  const kv = mem(), records: Record<string, SkillRecord> = {};
   for (const [skill, accuracy, daysAgo, times = 3] of entries) {
-    for (let i = times - 1; i >= 0; i--) s.record(skill, { accuracy, mode: 'wait', at: NOW - daysAgo * DAY_MS - i * 60_000 });
+    let r: SkillRecord | undefined;
+    for (let i = times - 1; i >= 0; i--) r = applyAttempt(r, skill, { accuracy, mode: 'wait', at: NOW - daysAgo * DAY_MS - i * 60_000 });
+    records[skill] = { ...r!, recentAt: r!.recentAt!.map((t, k, all) => t - (all.length - 1 - k) * DAY_MS) };
   }
-  return s;
+  kv.setItem('ppt.progress.v1', JSON.stringify(records));
+  return new ProgressStore(kv);
 }
 const plan = (s: ProgressStore, size?: number) => planSession(s, { now: NOW, size }).map((i) => `${i.reason}:${i.skill}`);
 

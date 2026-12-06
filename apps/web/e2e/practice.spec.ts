@@ -86,6 +86,17 @@ test.describe('Practice screen', () => {
     await expect(page.locator('.staff')).toBeVisible();
   });
 
+  test('three good runs in one sitting ask for another day before the drill is solid', async ({ app, page }) => {
+    const chords = [[60, 64, 67], [59, 62, 67], [60, 64, 69], [60, 65, 69]];
+    for (let run = 0; run < 3; run++) {
+      for (const chord of chords) await app.click(...chord);
+      await expect(app.summary).toContainText('4 of 4 steps clean');
+      if (run < 2) await page.getByRole('button', { name: 'Again' }).click();
+    }
+    await expect(page.locator('.another-day')).toContainText('on another day');
+    await expect(app.drill('I – V – vi – IV').locator('.mastery')).toHaveClass(/learning/);
+  });
+
   test('loops just a part of the drill and saves it as practice, not as a solid run', async ({ app, page }) => {
     const chips = page.locator('.strip .chip');
     await chips.nth(1).click();               // G/B

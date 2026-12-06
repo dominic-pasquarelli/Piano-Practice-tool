@@ -90,7 +90,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap }: HomeProps): R
             <div className="actions">
               <button className="btn primary big" disabled={!plan.length} onClick={() => { session.start(plan); onPlay(); }}>Start today's session</button>
             </div>
-            <p className="muted small">Reviews come back after 1, 3, 7 and 16 days while they go well. One new drill unlocks when the one before it is solid.</p>
+            <p className="muted small">Reviews come back after 1, 3, 7 and 16 days while they go well. One new drill unlocks when the one before it is solid: three good runs in a row, on at least two different days.</p>
           </>
         )}
       </section>

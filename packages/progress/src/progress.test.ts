@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, type KeyValue, PART_WEIGHT_MAX, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue, masteryOf, partWeight } from './index';
+import { DAY_MS, type KeyValue, PART_WEIGHT_MAX, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue, masteryOf, partWeight, solidAfterAnotherDay } from './index';
 
 const mem = (): KeyValue & { data: Record<string, string> } => {
   const data: Record<string, string> = {};
@@ -13,10 +13,28 @@ describe('progress', () => {
     s.record('x', { accuracy: 1, mode: 'wait', at: 1 });
     s.record('x', { accuracy: 0.5, mode: 'wait', at: 2 });
     expect(s.mastery('x', 3)).toBe('learning');
-    for (let i = 0; i < 3; i++) s.record('x', { accuracy: 0.95, mode: 'tempo', bpm: 60 + i * 10, at: 10 });
-    expect(s.mastery('x', 11)).toBe('solid');
+    for (let i = 0; i < 3; i++) s.record('x', { accuracy: 0.95, mode: 'tempo', bpm: 60 + i * 10, at: 10 + i * DAY_MS });
+    const last = 10 + 2 * DAY_MS;
+    expect(s.mastery('x', last + 1)).toBe('solid');
     expect(s.get('x')).toMatchObject({ attempts: 5, best: 1, bestBpm: 80 });
-    expect(s.mastery('x', 11 + STALE_AFTER_MS)).toBe('stale');
+    expect(s.mastery('x', last + STALE_AFTER_MS + 1)).toBe('stale');
+  });
+  it('needs the good runs on at least two days before a skill is solid', () => {
+    const day = (d: number, hour: number): number => new Date(2026, 0, 5 + d, hour).getTime();   // local time
+    const s = new ProgressStore(mem());
+    for (const h of [18, 19, 20]) s.record('x', { accuracy: 1, mode: 'wait', at: day(0, h) });
+    expect(s.mastery('x', day(0, 21))).toBe('learning');
+    expect(solidAfterAnotherDay(s.get('x'))).toBe(true);
+    s.record('x', { accuracy: 1, mode: 'wait', at: day(1, 8) });                                 // next morning
+    expect(s.mastery('x', day(1, 9))).toBe('solid');
+    expect(solidAfterAnotherDay(s.get('x'))).toBe(false);
+  });
+  it('keeps records saved before attempt times were kept as they were', () => {
+    const old: SkillRecord = { skill: 'x', attempts: 3, recent: [1, 1, 1], best: 1, bestBpm: null, lastPlayed: 10 };
+    expect(masteryOf(old, 11)).toBe('solid');
+    const next = applyAttempt(old, 'x', { accuracy: 1, mode: 'wait', at: 10 + 3 * DAY_MS });
+    expect(next.recentAt).toEqual([10, 10, 10, 10 + 3 * DAY_MS]);
+    expect(masteryOf(next, 11 + 3 * DAY_MS)).toBe('solid');
   });
   it('does not call a skill stale while it waits for a long review, only once that review is a week overdue', () => {
     let r: SkillRecord | undefined;

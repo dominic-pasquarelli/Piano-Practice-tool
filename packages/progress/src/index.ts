@@ -7,6 +7,8 @@ export interface SkillRecord {
   attempts: number;
   /** Accuracy (0-1) of the most recent attempts, newest last; at most RECENT_KEPT. */
   recent: number[];
+  /** When each attempt in `recent` was played (ms since epoch). Missing on records saved before it existed. */
+  recentAt?: number[];
   best: number;
   /** Fastest tempo at which a tempo-mode attempt reached SOLID_ACCURACY. */
   bestBpm: number | null;
@@ -67,11 +69,38 @@ function nextStep(prev: SkillRecord | undefined, a: Attempt): number {
   return a.at >= dueAt(prev) ? Math.min(prev.step + 1, REVIEW_DAYS.length - 1) : prev.step;
 }
 
-export function masteryOf(r: SkillRecord | undefined, now: number): Mastery {
-  if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
+/** The local calendar day of a time, as a day number: two times on the same date give the same number. */
+export function localDay(ms: number): number {
+  const d = new Date(ms);
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+}
+
+/** The last SOLID_RUN whole runs were all good. */
+const goodRun = (r: SkillRecord): boolean => {
   const run = r.recent.slice(-SOLID_RUN);
-  if (run.length < SOLID_RUN || run.some((a) => a < SOLID_ACCURACY)) return 'learning';
+  return run.length === SOLID_RUN && run.every((a) => a >= SOLID_ACCURACY);
+};
+
+/**
+ * Those good runs were played on at least two different days. Skills are kept better when they are
+ * played well again after a break (spacing research: see docs/06-research.md), so one sitting is not
+ * enough. Records saved before attempt times were kept count as spread out.
+ */
+const onTwoDays = (r: SkillRecord, dayOf: (ms: number) => number): boolean => {
+  if (!r.recentAt || r.recentAt.length !== r.recent.length) return true;
+  const days = r.recentAt.slice(-SOLID_RUN).map(dayOf);
+  return days.some((d) => d !== days[0]);
+};
+
+export function masteryOf(r: SkillRecord | undefined, now: number, dayOf: (ms: number) => number = localDay): Mastery {
+  if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
+  if (!goodRun(r) || !onTwoDays(r, dayOf)) return 'learning';
   return now > Math.max(r.lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS) ? 'stale' : 'solid';
+}
+
+/** Good enough to be solid, but every good run was on one day: play it again on another day. */
+export function solidAfterAnotherDay(r: SkillRecord | undefined, dayOf: (ms: number) => number = localDay): boolean {
+  return !!r && goodRun(r) && !onTwoDays(r, dayOf);
 }
 
 export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
@@ -83,6 +112,8 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
     skill,
     attempts: r.attempts + 1,
     recent: [...r.recent, a.accuracy].slice(-RECENT_KEPT),
+    // Older records have no times: date their attempts to when they were last played.
+    recentAt: [...(r.recentAt?.length === r.recent.length ? r.recentAt : r.recent.map(() => r.lastPlayed)), a.at].slice(-RECENT_KEPT),
     best: Math.max(r.best, a.accuracy),
     bestBpm: fast == null ? r.bestBpm : Math.max(r.bestBpm ?? 0, fast),
     lastPlayed: a.at,

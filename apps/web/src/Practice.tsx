@@ -2,7 +2,7 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
-import { partWeight } from '@ppt/progress';
+import { partWeight, solidAfterAnotherDay } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
@@ -257,6 +257,9 @@ export function Practice(props: PracticeProps): ReactElement {
             <div className="summary card">
               <h2>Drill complete</h2>
               <p>{summary}</p>
+              {solidAfterAnotherDay(progress.get(exercise.skill))
+                ? <p className="another-day">Three good runs in a row. Play it well once more on another day and it counts as solid: skills stick better with a night in between.</p>
+                : null}
               <button className="btn" onClick={mode === 'tempo' ? start : reset}>Again</button>
               {active ? (
                 <button className="btn primary" onClick={onSessionNext}>{sessionNext ? `Next: ${sessionNext}` : 'Finish session'}</button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DRILLS, KEY_ORDER } from '@ppt/curriculum';
-import { type KeyValue, ProgressStore } from '@ppt/progress';
+import { DAY_MS, type KeyValue, ProgressStore } from '@ppt/progress';
 import { buildSkillMap } from './index';
 
 const mem = (): KeyValue => {
@@ -25,7 +25,7 @@ describe('buildSkillMap', () => {
   });
   it('opens what a solid skill unlocks and keeps learning skills marked', () => {
     const p = new ProgressStore(mem());
-    for (let i = 0; i < 3; i++) p.record('orient.fingers.C.R', { accuracy: 1, mode: 'wait', at: NOW - 1000 + i });
+    for (let i = 0; i < 3; i++) p.record('orient.fingers.C.R', { accuracy: 1, mode: 'wait', at: NOW - 1000 + i - (i === 0 ? 1.5 * DAY_MS : 0) });   // good runs on two days
     p.record('orient.fingers.C.L', { accuracy: 0.5, mode: 'wait', at: NOW - 10 });
     const fingers = buildSkillMap(p, NOW).stages[0].rows[0];
     expect(fingers.cells[0].map((c) => c.state)).toEqual(['solid', 'learning']);
