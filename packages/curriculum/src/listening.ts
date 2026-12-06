@@ -75,7 +75,10 @@ export interface RhythmQuestion {
   notes: HeardNote[];
 }
 
-/** Name an interval: two notes, one after the other going up or down, and then together if `together`. */
+/**
+ * Name an interval: two notes, one after the other going up or down, and then together if `together`. It can also be
+ * answered by playing two notes from any key: the shape (size and direction) is marked, not the pitch.
+ */
 export interface IntervalQuestion {
   kind: 'interval';
   /** The answer: the interval's size in semitones. */
@@ -347,18 +350,27 @@ export function tapBeats(q: RhythmQuestion, times: number[]): number[] {
 export const soundBeats = (notes: HeardNote[]): number => Math.max(0, ...notes.map((n) => n.beat + n.beats));
 
 /** Notes the player has to give to answer a question by playing: the tune's length; none for a quality question. */
-export const notesToAnswer = (q: EarQuestion): number => (q.kind === 'tune' ? q.tune.length : q.kind === 'rhythm' ? q.onsets.length : 0);
+export const notesToAnswer = (q: EarQuestion): number =>
+  q.kind === 'tune' ? q.tune.length : q.kind === 'rhythm' ? q.onsets.length : q.kind === 'interval' ? 2 : 0;
+
+/** The interval between the first two notes played, in semitones, up positive; null until two are played. */
+export const playedInterval = (played: number[]): number | null => (played.length >= 2 ? played[1] - played[0] : null);
 
 /** How many chords the player names. */
 export const chordsToName = (q: ChordsQuestion): number => q.asked.length;
 
 /**
- * Marks for one answer: one for the right quality; for a tune, its notes played back in order (any octave); for a
+ * Marks for one answer: one for the right quality, or the right interval named or played; for a tune, its notes played back in order (any octave); for a
  * progression, one for each chord named right in its place.
  */
 export function earMarks(q: EarQuestion, a: EarAnswer | null): { right: number; total: number } {
   if (q.kind === 'quality') return { right: a === q.answer ? 1 : 0, total: 1 };
-  if (q.kind === 'interval') return { right: a === q.semitones ? 1 : 0, total: 1 };
+  if (q.kind === 'interval') {
+    // Named, or played from any key: then its size and direction must match.
+    const played = Array.isArray(a) ? playedInterval(a.filter((m): m is number => typeof m === 'number')) : null;
+    const right = typeof a === 'number' ? a === q.semitones : played === (q.direction === 'up' ? q.semitones : -q.semitones);
+    return { right: right ? 1 : 0, total: 1 };
+  }
   if (q.kind === 'chords') {
     const named = Array.isArray(a) ? a : [];
     return { right: q.asked.filter((at, i) => named[i] === q.numerals[at]).length, total: chordsToName(q) };

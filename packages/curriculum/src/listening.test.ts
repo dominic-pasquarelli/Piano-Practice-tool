@@ -3,7 +3,7 @@ import { MAJOR_KEYS } from '@ppt/theory';
 import {
   type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
-  soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound,
+  soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound, playedInterval,
 } from './index';
 import { parseNote } from '@ppt/theory';
 
@@ -364,6 +364,20 @@ describe('naming intervals', () => {
     expect(earMarks(q, q.semitones)).toEqual({ right: 1, total: 1 });
     expect(earMarks(q, q.semitones === 3 ? 4 : 3)).toEqual({ right: 0, total: 1 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 1 });
-    expect(notesToAnswer(q)).toBe(0);
+  });
+
+  it('can be played back from any key instead: the size and direction are marked, not the pitch', () => {
+    const up = intervalQuestion(4, 'up', parseNote('Eb'), false, [3, 4]);     // E♭ up to G
+    expect(notesToAnswer(up)).toBe(2);
+    expect(playedInterval([60, 64])).toBe(4);
+    expect(playedInterval([60])).toBeNull();
+    expect(earMarks(up, [60, 64])).toEqual({ right: 1, total: 1 });            // C up to E: a major 3rd up
+    expect(earMarks(up, [63, 67])).toEqual({ right: 1, total: 1 });            // the notes heard
+    expect(earMarks(up, [64, 60])).toEqual({ right: 0, total: 1 });            // the right size, the wrong way
+    expect(earMarks(up, [60, 63])).toEqual({ right: 0, total: 1 });            // a minor 3rd
+    expect(earMarks(up, [60])).toEqual({ right: 0, total: 1 });
+    const down = intervalQuestion(7, 'down', parseNote('F'), false, [3, 4, 7]); // C down to F
+    expect(earMarks(down, [72, 65])).toEqual({ right: 1, total: 1 });
+    expect(earMarks(down, [65, 72])).toEqual({ right: 0, total: 1 });
   });
 });

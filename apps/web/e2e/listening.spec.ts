@@ -3,7 +3,7 @@ import { type ChordsQuestion, type IntervalQuestion, type RhythmQuestion, type T
 import { intervalOf } from '@ppt/theory';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
-import { fakeMidi, tapAt } from './midi';
+import { fakeMidi, sendMidi, tapAt } from './midi';
 
 /** Computer keys for the C position from middle C (the keyboard's base for these drills). */
 const LETTER: Record<number, string> = { 60: 'a', 62: 's', 64: 'd', 65: 'f', 67: 'g' };
@@ -183,6 +183,35 @@ test.describe('Listening', () => {
       await answers.getByRole('button', { name: name[0].toUpperCase() + name.slice(1), exact: true }).click();
       await expect(page.locator('.kb .key.target')).toHaveCount(0);              // nothing shown in a test
       if (i < round.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
+  test('an interval can be played back from any key: its shape is marked, in practice and in a stage test', async ({ app, page }) => {
+    await fakeMidi(page);
+    const play = async (...midis: number[]) => { for (const m of midis) { await sendMidi(page, [0x90, m, 100]); await sendMidi(page, [0x80, m, 0]); } };
+    // Practice: C up to E is a major 3rd up, whatever was heard.
+    await app.screen('Practice');
+    await app.drill('Minor or major 3rd? (by ear)').click();
+    await expect(page.locator('.ear-play')).toContainText('Or play it back on the keys, from any note');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.locator('.ear-status')).toHaveText('Minor 3rd or major 3rd?', { timeout: 5000 });
+    await play(60);
+    await expect(page.locator('.ear-status')).toHaveText('1 of 2 notes played');
+    await play(64);
+    // Right only if it was a major 3rd going up: the direction counts too.
+    await expect(page.locator('.ear-status')).toHaveText(/^(✓ Right: a major 3rd up, .*; you played C to E, a major 3rd up\.|✗ It was a (minor 3rd (up|down)|major 3rd down), .*; you played C to E, a major 3rd up\. A (minor|major) 3rd is the)/);
+
+    // A stage test, answered only by playing, each interval from another note than the one heard.
+    const startedAt = 1_765_400_000_000;
+    await oneItemTest(page, { drill: 'hear.int2', key: 'C', hand: 'R', skill: 'hear.int2.C.R', see: 'listening', stage: 2, timing: 'wait' }, 2, startedAt);
+    const round = earRound(drillById('hear.int2')!, 'C', 'R', seeded(startedAt)) as IntervalQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (const q of round) {
+      await page.clock.runFor(10_000);
+      const from = q.direction === 'up' ? 48 : 84;
+      await play(from, q.direction === 'up' ? from + q.semitones : from - q.semitones);
     }
     await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');

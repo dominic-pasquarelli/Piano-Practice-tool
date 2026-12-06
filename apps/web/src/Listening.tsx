@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, HEARD_CHORDS, type HandChoice, type IntervalQuestion, type Quality, chordsToName,
-  countBars, earAccuracy, earClicks, earMarks, earRound, earSound, expand, minorTonic, notesToAnswer, tapBeats,
+  countBars, earAccuracy, earClicks, earMarks, earRound, earSound, expand, minorTonic, notesToAnswer, playedInterval, tapBeats,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { intervalOf, intervalsText, noteName, parseNote, spellMidi } from '@ppt/theory';
@@ -142,10 +142,10 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     else { hush(); setPhase('marked'); phaseRef.current = 'marked'; }
   };
 
-  // A tune is answered by playing it, a rhythm by tapping it (when each key went down): notes count once the
-  // app has finished playing.
+  // A tune is answered by playing it, a rhythm by tapping it (when each key went down), an interval by naming it or
+  // by playing its two notes from any key: notes count once the app has finished playing.
   const down = useNotes((e) => {
-    if (e.kind !== 'on' || (q.kind !== 'tune' && q.kind !== 'rhythm') || phaseRef.current !== 'answer') return;
+    if (e.kind !== 'on' || (q.kind !== 'tune' && q.kind !== 'rhythm' && q.kind !== 'interval') || phaseRef.current !== 'answer') return;
     const notes = [...playedRef.current, q.kind === 'rhythm' ? e.time : e.midi];
     playedRef.current = notes;
     setPlayed(notes);
@@ -223,16 +223,24 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
             ))}
           </div>
         ) : q.kind === 'interval' ? (
-          <div className="ear-choices" role="group" aria-label="Your answer">
-            {q.choices.map((s) => {
-              const shown = phase === 'marked' ? (s === q.semitones ? 'right' : given === s ? 'wrong' : '') : '';
-              return (
-                <button key={s} className={`btn ${shown}`} aria-pressed={given === s} disabled={phase !== 'answer' && phase !== 'playing'} onClick={() => answer(s)}>
-                  {intervalLabel(s)}
-                </button>
-              );
-            })}
-          </div>
+          <>
+            <div className="ear-choices" role="group" aria-label="Your answer">
+              {q.choices.map((s) => {
+                const shown = phase === 'marked' ? (s === q.semitones ? 'right' : given === s ? 'wrong' : '') : '';
+                return (
+                  <button key={s} className={`btn ${shown}`} aria-pressed={given === s} disabled={phase !== 'answer' && phase !== 'playing'} onClick={() => answer(s)}>
+                    {intervalLabel(s)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="ear-play">
+              <span>Or play it back on the keys, from any note</span>
+              <span className="ear-notes" aria-hidden="true">
+                {[0, 1].map((i) => <span key={i} className={i < played.length || (phase === 'marked' && Array.isArray(given)) ? 'on' : ''} />)}
+              </span>
+            </div>
+          </>
         ) : q.kind === 'chords' ? (
           <>
             <ChordSlots q={q} named={phase === 'marked' && Array.isArray(given) ? given.map(String) : named} reveal={phase === 'marked'} />
@@ -266,7 +274,8 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
         <p className="note">
           {q.kind === 'tune' ? 'Play the tune back once it has finished. Notes played while it plays are not counted. ' : ''}
           {q.kind === 'rhythm' ? 'Tap once it has finished. Your speed is up to you: the rhythm is marked, not the tempo. ' : ''}
-          {q.kind === 'interval' && !test ? 'Once you answer, the two notes light up on the keys, so you can see the distance. ' : ''}
+          {q.kind === 'interval' ? 'To play it back, wait until it has finished, then play the two notes going the same way, from any key. ' : ''}
+          {q.kind === 'interval' && !test ? 'Once you answer, the two notes heard light up on the keys, so you can see the distance. ' : ''}
           {test ? 'No marks until the end: the first answer counts.' : 'Space plays the first question and goes to the next one.'}
         </p>
       </section>
@@ -282,6 +291,12 @@ function chordsWhat(q: ChordsQuestion, key: string): string {
     : `${q.numerals.length} chords in ${key} ${q.mode}, played twice. The first is ${home}, the key chord. Name the others in order: ${home}, ${sub} or ${dominant}.`;
 }
 
+/** Two notes played, as an interval: "a major 3rd up", "the same note twice", "14 semitones down". */
+function shapeText(semitones: number): string {
+  const size = Math.abs(semitones), way = semitones > 0 ? 'up' : 'down';
+  return size === 0 ? 'the same note twice' : size <= 12 ? `${anInterval(size)} ${way}` : `${size} semitones ${way}`;
+}
+
 /** What an interval question plays and asks. */
 function intervalWhat(q: IntervalQuestion): string {
   const heard = `Two notes, one after the other going up or down${q.together ? ', then both together' : ''}.`;
@@ -293,7 +308,10 @@ function intervalWhat(q: IntervalQuestion): string {
 /** What to do now, while the answer is awaited. */
 function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
   if (q.kind === 'quality') return 'Major or minor?';
-  if (q.kind === 'interval') return q.choices.length === 2 ? `${intervalLabel(q.choices[0])} or ${intervalOf(q.choices[1]).name}?` : 'Which interval?';
+  if (q.kind === 'interval') {
+    if (notes) return `${notes} of 2 notes played`;
+    return q.choices.length === 2 ? `${intervalLabel(q.choices[0])} or ${intervalOf(q.choices[1]).name}?` : 'Which interval?';
+  }
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
   if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);
@@ -307,8 +325,11 @@ function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: num
   if (q.kind === 'quality') return all ? `✓ Right: ${q.name}.` : `✗ It was ${q.answer}: ${q.name}. ${TIP[q.answer]}`;
   if (q.kind === 'interval') {
     const heard = `${anInterval(q.semitones)} ${q.direction}, ${q.names[0]} to ${q.names[1]}`;
-    return all ? `✓ Right: ${heard}.`
-      : `✗ It was ${heard}; you said ${typeof given === 'number' ? intervalOf(given).name : 'nothing'}. ${INTERVAL_TIP[q.semitones] ?? ''}`.trim();
+    const notes = Array.isArray(given) ? given.filter((m): m is number => typeof m === 'number') : [];
+    const answered = typeof given === 'number' ? `you said ${intervalOf(given).name}`
+      : notes.length >= 2 ? `you played ${spell(notes[0])} to ${spell(notes[1])}, ${shapeText(playedInterval(notes)!)}` : 'no answer';
+    if (all) return typeof given === 'number' ? `✓ Right: ${heard}.` : `✓ Right: ${heard}; ${answered}.`;
+    return `✗ It was ${heard}; ${answered}. ${INTERVAL_TIP[q.semitones] ?? ''}`.trim();
   }
   if (q.kind === 'chords') {
     const heard = `${progressionText(q.numerals)} (${q.names.join(' ')})`;
