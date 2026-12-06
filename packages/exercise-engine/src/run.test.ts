@@ -55,6 +55,20 @@ describe('wait mode', () => {
 });
 
 describe('tempo mode', () => {
+  it('counts in a bar and accents the first beat of each bar in the exercise\'s meter', () => {
+    const accents = (r: DrillRun): number[] => Array.from({ length: 12 }, (_, k) => k - r.countIn).filter((b) => r.clickAt(b)?.accent);
+    const four = new DrillRun(ex, { mode: 'tempo', bpm: 60, loop: true });
+    expect([four.meter, four.countIn]).toEqual([4, 4]);
+    expect(accents(four)).toEqual([-4, 0, 4]);
+    const three = new DrillRun({ ...ex, meter: 3 }, { mode: 'tempo', bpm: 60, loop: true });
+    expect([three.countIn, ...accents(three)]).toEqual([3, -3, 0, 3, 6]);
+    const two = new DrillRun({ ...ex, meter: 2 }, { mode: 'tempo', bpm: 60, loop: true });
+    expect([two.countIn, ...accents(two)]).toEqual([4, -4, -2, 0, 2, 4, 6]);    // two bars of 2/4 to count in
+    three.start(0);
+    expect(three.tick(0)).toEqual([{ type: 'beat', beat: -3, accent: true }]);
+    expect(three.tick(1000)).toEqual([{ type: 'beat', beat: -2, accent: false }]);
+  });
+
   const opts = { mode: 'tempo' as const, bpm: 60, loop: false, countIn: 2 };   // 1 beat = 1000 ms; step 0 due at 2000 ms
   it('ignores input before start and during the count-in', () => {
     const r = new DrillRun(ex, opts);

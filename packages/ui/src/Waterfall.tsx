@@ -31,7 +31,7 @@ export interface WaterfallProps {
   pixelsPerBeat?: number;
 }
 
-/** P12: falling-note lane. A pure function of its props plus the playhead; it has no clock of its own. */
+/** P12: falling-note lane. A pure function of its props plus the playhead; it has no clock of its own. Each block is as long as its note is written (`beats`), which can be shorter or longer than its step. */
 export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactElement {
   const { range = RANGE_49, steps, starts, total, base, loop, countIn, status, current, overlay, pixelsPerBeat: ppb = 46, ref } = props;
   const first = props.first ?? 0, last = props.last ?? steps.length - 1;
@@ -57,7 +57,7 @@ export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactEl
         <div
           key={`${k}-${i}-${n.midi}`}
           className={`blk h-${n.hand} ${state}`}
-          style={{ left: `${col.left}%`, width: `calc(${col.width}% - 2px)`, bottom: (base + k * total + starts[i]) * ppb, height: s.dur * ppb - 4 }}
+          style={{ left: `${col.left}%`, width: `calc(${col.width}% - 2px)`, bottom: (base + k * total + starts[i]) * ppb, height: (n.beats ?? s.dur) * ppb - 4 }}
         >
           {n.finger}
         </div>,

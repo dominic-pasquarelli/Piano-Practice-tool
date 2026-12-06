@@ -111,6 +111,10 @@
 .staff .dot, .staff .flag { fill: currentColor; }
 .staff .beam { stroke: currentColor; stroke-width: 4.5; }
 .staff rect.rest { fill: var(--ink); }
+.staff g.n rect.rest { fill: currentColor; }
+.staff .restp { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.staff .restp.thin { stroke-width: 1.6; }
+.staff .restp.thick { stroke-width: 4.4; }
 
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Step } from '@ppt/exercise-engine';
 import { spellMidi } from '@ppt/theory';
-import { barStarts, beamPairs, beatStarts, noteValue, silentBars } from './rhythm';
-import { describeStaff } from './staffText';
+import { barStarts, beamPairs, beatStarts, noteValue, restAfter, restValue, silentBars, staffColumns } from './rhythm';
+import { type StaffText, describeStaff } from './staffText';
 
 describe('writing note lengths', () => {
   it('finds where each note starts and where bars begin', () => {
@@ -39,5 +39,34 @@ describe('rests', () => {
     expect(silentBars(rightPlays, durs, 4)).toEqual([[3, 5], [5, 6]]);
     expect(silentBars(rightPlays.map((p) => !p), durs, 4)).toEqual([[0, 3], [6, 10]]);
     expect(silentBars(durs.map(() => true), durs, 4)).toEqual([]);
+  });
+
+  const note = (midi: number, hand: 'R' | 'L', beats?: number) => ({ midi, hand, finger: 1 as const, spelling: spellMidi(midi), ...(beats ? { beats } : {}) });
+
+  it('finds the rest after a note written shorter than its step, and not after a note held past it', () => {
+    expect(restAfter({ expect: [note(60, 'R', 1)], dur: 2, label: 'C' })).toEqual({ hand: 'R', beats: 1 });
+    expect(restAfter({ expect: [note(60, 'R')], dur: 2, label: 'C' })).toBeNull();
+    // Hands together: the bass is held for the bar (longer than the step), the tune's note is cut short.
+    expect(restAfter({ expect: [note(48, 'L', 4), note(64, 'R', 1)], dur: 2, label: 'E' })).toEqual({ hand: 'R', beats: 1 });
+    expect(restAfter({ expect: [note(48, 'L', 4), note(64, 'R')], dur: 1, label: 'E' })).toBeNull();
+  });
+
+  it('writes each rest length, and gives a rest a column of its own', () => {
+    expect(restValue(1)).toEqual({ kind: 'quarter', dotted: false });
+    expect(restValue(0.5)).toEqual({ kind: 'eighth', dotted: false });
+    expect(restValue(2)).toEqual({ kind: 'half', dotted: false });
+    expect(restValue(1.5)).toEqual({ kind: 'quarter', dotted: true });
+    expect(staffColumns([false, true, false, true])).toEqual({ cols: [0, 1, 3, 4], total: 6 });
+    expect(staffColumns([false, false])).toEqual({ cols: [0, 1], total: 2 });
+  });
+
+  it('says where the rests are to screen readers, with a time signature only', () => {
+    const steps: Step[] = [
+      { expect: [note(60, 'R', 1)], dur: 2, label: 'C' },
+      { expect: [note(62, 'R')], dur: 2, label: 'D' },
+    ];
+    const base: StaffText = { steps, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 2 };
+    expect(describeStaff({ ...base, meter: 4 })).toMatch(/2 steps: C 4, rest, D 4\.$/);
+    expect(describeStaff(base)).toMatch(/2 steps: C 4, D 4\.$/);
   });
 });

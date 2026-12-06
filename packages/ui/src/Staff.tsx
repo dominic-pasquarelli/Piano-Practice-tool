@@ -2,7 +2,7 @@ import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Step, StepStatus } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
-import { barStarts, beamPairs, noteValue, silentBars } from './rhythm';
+import { barStarts, beamPairs, noteValue, restAfter, restValue, silentBars, staffColumns } from './rhythm';
 import { describeStaff } from './staffText';
 
 export interface StaffProps {
@@ -71,12 +71,43 @@ export function secondOffsets(ps: number[], stemUp: boolean): number[] {
   return out;
 }
 
+/**
+ * A rest centred at `x` on a staff whose bottom line is at `bottom`: a half rest sits on the middle line, a whole rest
+ * hangs from the fourth. Quarter and eighth rests are drawn as paths, not font glyphs, which not every system has.
+ */
+function restMark(beats: number, x: number, bottom: number): ReactElement[] {
+  const { kind, dotted } = restValue(beats);
+  const out: ReactElement[] = [];
+  const t = bottom - 3.5 * GAP;
+  if (kind === 'whole' || kind === 'half') {
+    out.push(<rect key="r" className="rest" x={x - 6} y={kind === 'half' ? bottom - 2.5 * GAP : bottom - 3 * GAP} width={12} height={GAP / 2} />);
+  } else if (kind === 'quarter') {
+    // A zigzag with its middle stroke thick, and a hook at the foot.
+    out.push(<path key="r" className="restp" d={`M${x - 2},${t} L${x + 4},${t + 8} L${x - 2},${t + 15} L${x + 4},${t + 22} C${x - 3},${t + 19} ${x - 4},${t + 26} ${x + 1},${t + 30}`} />,
+      <line key="m" className="restp thick" x1={x + 3} y1={t + 9} x2={x - 1} y2={t + 14} />);
+  } else {
+    out.push(<circle key="r" className="dot" cx={x - 2} cy={t + 11} r={2.6} />,
+      <path key="h" className="restp thin" d={`M${x - 3},${t + 12} Q${x + 1},${t + 15} ${x + 4},${t + 9} L${x - 1},${t + 25}`} />);
+  }
+  if (dotted) out.push(<circle key="d" className="dot" cx={x + 9} cy={bottom - 2.5 * GAP} r={1.8} />);
+  return out;
+}
+
 /** P13: the drill in standard notation, current step highlighted. Right hand on a treble staff, left hand on a bass staff. */
 export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16, meter }: StaffProps): ReactElement {
   const hands = (['R', 'L'] as Hand[]).filter((h) => all.some((s) => s.expect.some((n) => n.hand === h)));
   const { first, page, pages } = staffPage(all.length, allCurrent, pageSize);
-  const steps = all.slice(first, first + pageSize), slots = Math.min(all.length, pageSize);
+  const steps = all.slice(first, first + pageSize), count = Math.min(all.length, pageSize);
   const status = allStatus.slice(first, first + pageSize), current = allCurrent == null ? null : allCurrent - first;
+  const hasNotes = (s: Step, h: Hand): boolean => s.expect.some((n) => n.hand === h);
+  /** How long a hand's notes in a step are written: their own length if held past or cut short of the step, else the step's. */
+  const lengthOf = (s: Step, h: Hand): number => s.expect.find((n) => n.hand === h)?.beats ?? s.dur;
+  // With a meter, a note written shorter than its step is followed by a rest, which takes a column of its own.
+  const restOf = (s: Step): ReturnType<typeof restAfter> => (meter ? restAfter(s) : null);
+  const { cols, total } = staffColumns(steps.map((s) => restOf(s) != null));
+  const slots = Math.max(count, total);
+  /** Column of the k-th step on the page (k may be one past the last, for a right edge). */
+  const colOf = (k: number): number => (k < steps.length ? cols[k] : total);
   const sigCount = signatureLetters(signature).length;
   const timeX = sigCount ? SIG_X + sigCount * SIG_DX + 8 : 62;
   const x0 = timeX + (meter ? TIME_W : 0) - (sigCount ? 2 : 0), width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
@@ -87,7 +118,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 : 0);
   const out: ReactElement[] = [];
 
-  if (current != null) out.push(<rect key="cur" className="cur" x={x0 + dx * current + 2} y={4} width={dx - 4} height={height - 8} rx={8} />);
+  if (current != null && current < steps.length) {
+    out.push(<rect key="cur" className="cur" x={x0 + dx * cols[current] + 2} y={4} width={dx * (colOf(current + 1) - cols[current]) - 4} height={height - 8} rx={8} />);
+  }
   for (const h of hands) {
     const bottom = bottoms[h]!;
     for (let l = 0; l < 5; l++) out.push(<line key={`${h}l${l}`} className="ln" x1={4} x2={width - 4} y1={bottom - l * GAP} y2={bottom - l * GAP} />);
@@ -109,8 +142,6 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const durs = all.map((s) => s.dur);
   const bars = meter ? barStarts(durs, meter) : new Set<number>();
   const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
-  /** How long a hand's notes in a step are written: their own length if held past the step, else the step's. */
-  const lengthOf = (s: Step, h: Hand): number => inHand(s, h)[0]?.beats ?? s.dur;
   const beams = new Map<string, { up: boolean; end: number; with: number }>();
   if (meter) {
     for (const h of hands) {
@@ -129,22 +160,25 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     }
   }
   steps.forEach((_, i) => {
-    if (i > 0 && bars.has(first + i)) out.push(<line key={`bar${i}`} className="ln bar" x1={x0 + dx * i} x2={x0 + dx * i} y1={top} y2={bot} />);
+    const bx = x0 + dx * cols[i];
+    if (i > 0 && bars.has(first + i)) out.push(<line key={`bar${i}`} className="ln bar" x1={bx} x2={bx} y1={top} y2={bot} />);
   });
   if (meter && hands.length > 1) {
     for (const h of hands) {
-      for (const [a, b] of silentBars(all.map((s) => inHand(s, h).length > 0), durs, meter)) {
+      for (const [a, b] of silentBars(all.map((s) => hasNotes(s, h)), durs, meter)) {
         const from = Math.max(a, first) - first, to = Math.min(b, first + steps.length) - first;
         if (from >= to) continue;
         // A whole rest hangs from the staff's fourth line, centred in the bar.
-        out.push(<rect key={`${h}rest${a}`} className="rest" x={x0 + (dx * (from + to)) / 2 - 6} y={bottoms[h]! - 3 * GAP} width={12} height={GAP / 2} />);
+        out.push(<rect key={`${h}rest${a}`} className="rest" x={x0 + (dx * (colOf(from) + colOf(to))) / 2 - 6} y={bottoms[h]! - 3 * GAP} width={12} height={GAP / 2} />);
       }
     }
   }
 
   steps.forEach((s, i) => {
-    const x = x0 + dx * (i + 0.5);
+    const x = x0 + dx * (cols[i] + 0.5);
     const parts: ReactElement[] = [];
+    const rest = restOf(s);
+    if (rest) parts.push(<g key="rest" className={`hp h-${rest.hand}`}>{restMark(rest.beats, x + dx, bottoms[rest.hand]!)}</g>);
     for (const h of hands) {
       const notes = inHand(s, h);
       if (!notes.length) continue;
@@ -177,7 +211,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
             : `M${sx},${end} c1,-6 9,-8 7,-17 c0,6 -3,9 -7,11 z`} />);
         }
         if (beam && beam.with >= 0) {
-          const ex = x0 + dx * (beam.with + 0.5) + (up ? 5.4 : -5.4);
+          const ex = x0 + dx * (cols[beam.with] + 0.5) + (up ? 5.4 : -5.4);
           hp.push(<line key={`${h}beam`} className="beam" x1={sx} x2={ex} y1={end} y2={end} />);
         }
       }
@@ -191,5 +225,5 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);
   });
 
-  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count: slots, meter })}>{out}</svg>;
+  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, meter })}>{out}</svg>;
 });

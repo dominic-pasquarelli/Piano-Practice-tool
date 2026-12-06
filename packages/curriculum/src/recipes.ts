@@ -481,7 +481,9 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor'), bars = noteBars(tune.durs, tune.meter);
       const alone: Hand = hand === 'L' ? 'L' : 'R';
       steps = tune.degrees.map((deg, i): Step => {
-        const step = { ...lines[tune.hands?.[i] ?? alone][deg], dur: tune.durs[i] };
+        // A note with a rest after it is written shorter than its step, which lasts until the next note.
+        const line = lines[tune.hands?.[i] ?? alone][deg], rest = tune.rests?.[i] ?? 0;
+        const step = { ...line, dur: tune.durs[i], ...(rest ? { expect: line.expect.map((n) => ({ ...n, beats: tune.durs[i] - rest })) } : {}) };
         if (!tune.bass || (i > 0 && bars[i] === bars[i - 1])) return step;
         return { ...step, expect: [{ ...bass[tune.bass[bars[i]]].expect[0], beats: tune.meter }, ...step.expect] };
       });

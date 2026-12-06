@@ -12,7 +12,7 @@ export interface SightLevel {
   /** Beats in a bar: one is chosen for each tune. */
   meters: number[];
   bars: number;
-  /** Rhythms a bar may have, by meter: lengths in beats that add up to the bar. */
+  /** Rhythms a bar may have, by meter: lengths in beats that add up to the bar; a negative length is a rest. */
   rhythms: Record<number, number[][]>;
   /** Rhythms the last bar may have: each ends on a long note. */
   endings: Record<number, number[][]>;
@@ -34,8 +34,8 @@ export interface SightLevel {
 export type SightHands = 'one' | 'divided' | 'together';
 export type SightLevelId = 1 | 2 | 3 | 4 | 5 | 6;
 
-/** Level 2's rhythms, which the later levels keep: what grows is the range, the hands and the length. */
-const LEVEL_2 = {
+/** Level 2's rhythms, which the later levels build on. */
+const LEVEL_2: SightLevel = {
   meters: [4, 3], bars: 4,
   rhythms: {
     4: [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1], [2, 2], [3, 1], [0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 1, 1], [1, 1, 0.5, 0.5, 1]],
@@ -43,14 +43,37 @@ const LEVEL_2 = {
   },
   endings: { 4: [[1, 1, 2], [2, 2], [4]], 3: [[3], [1, 2]] },
   leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one',
-} as const satisfies SightLevel;
+};
+
+/** From level 3: the dotted quarter and eighth, and bars of 2/4. */
+const DOTTED = {
+  rhythms: {
+    4: [...LEVEL_2.rhythms[4], [1.5, 0.5, 1, 1], [1, 1.5, 0.5, 1], [1.5, 0.5, 2]],
+    3: [...LEVEL_2.rhythms[3], [1.5, 0.5, 1]],
+    2: [[1, 1], [2], [0.5, 0.5, 1], [1, 0.5, 0.5], [1.5, 0.5]],
+  },
+  endings: { ...LEVEL_2.endings, 2: [[2]] },
+  meters: [4, 3, 2],
+};
+
+/** From level 4: quarter rests inside the tune, after a note, never starting a bar or in the last one. */
+const RESTS = {
+  ...DOTTED,
+  rhythms: {
+    4: [...DOTTED.rhythms[4], [1, 1, 1, -1], [2, 1, -1], [1, -1, 1, 1], [1, -1, 2]],
+    3: [...DOTTED.rhythms[3], [2, -1], [1, -1, 1]],
+    2: [...DOTTED.rhythms[2], [1, -1]],
+  },
+};
 
 /**
  * Level 1 (stage 1): four bars of 4/4 in quarter and half notes, by steps and thirds, from the key note back to it.
  * Level 2 (stage 2): 4/4 or 3/4, adding pairs of eighth notes and dotted half notes, moves up to a fifth, repeated
  * notes, and starting on any note of the key chord.
- * Level 3 (stage 3): level 2's tunes passed between the hands, each in its own five-finger position (RCM Level 1).
- * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2).
+ * Level 3 (stage 3): passed between the hands, each in its own five-finger position (RCM Level 1); adds the dotted
+ * quarter and eighth, and 2/4.
+ * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2); adds
+ * quarter rests. Levels 5 and 6 keep level 4's rhythms.
  * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
  * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
  * Level 6 (stages 6 and 8): hands together, eight bars, up to the octave (RCM Level 5: eight bars).
@@ -63,10 +86,10 @@ export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
     leap: 2, starts: [0], repeats: false, span: 5, hands: 'one',
   },
   2: LEVEL_2,
-  3: { ...LEVEL_2, hands: 'divided' },
-  4: { ...LEVEL_2, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
-  5: { ...LEVEL_2, hands: 'together' },
-  6: { ...LEVEL_2, hands: 'together', span: 8, starts: [0, 2, 4, 7], bars: 8 },
+  3: { ...LEVEL_2, ...DOTTED, hands: 'divided' },
+  4: { ...LEVEL_2, ...RESTS, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
+  5: { ...LEVEL_2, ...RESTS, hands: 'together' },
+  6: { ...LEVEL_2, ...RESTS, hands: 'together', span: 8, starts: [0, 2, 4, 7], bars: 8 },
 };
 
 /** Most notes in four bars: one page of the staff. An eight-bar piece takes two. */
@@ -74,8 +97,9 @@ export const SIGHT_MAX_NOTES = 16;
 const maxNotes = (bars: number): number => (SIGHT_MAX_NOTES * bars) / 4;
 
 /**
- * A rhythm at a level: the meter and each note's length in beats, bar after bar, the last bar ending on a long
- * note. Also used for clapping back, with fewer bars. `varied` asks for notes of more than one length.
+ * A rhythm at a level: the meter and each note's length in beats (a rest's as a negative length), bar after bar,
+ * the last bar ending on a long note. Also used for clapping back, with fewer bars. `varied` asks for notes of more
+ * than one length.
  */
 export function sightRhythm(level: SightLevel, rand: () => number, bars = level.bars, varied = false): { meter: number; durs: number[] } {
   const meter = pick(level.meters, rand);
@@ -126,12 +150,25 @@ export function sightDegrees(n: number, level: SightLevel, rand: () => number, m
 
 export interface SightTune {
   meter: number;
+  /** Each note's length in beats, with any rest after it: the time until the next note. */
   durs: number[];
   degrees: number[];
+  /** Beats of rest after each note, when the tune has any. */
+  rests?: number[];
   /** A tune passed between the hands: the hand for each note. */
   hands?: Hand[];
   /** Hands together: the left hand's note for each bar, as a degree of its five-finger position (0 or 4). */
   bass?: number[];
+}
+
+/** A rhythm's notes, each lasting until the next note (a rest after it included), and the rest after each. */
+export function foldRests(rhythm: number[]): { durs: number[]; rests: number[] } {
+  const durs: number[] = [], rests: number[] = [];
+  for (const d of rhythm) {
+    if (d > 0) { durs.push(d); rests.push(0); }
+    else if (durs.length) { durs[durs.length - 1] -= d; rests[rests.length - 1] -= d; }
+  }
+  return { durs, rests };
 }
 
 /** The bar each note starts in, counting from 0. */
@@ -172,9 +209,11 @@ export function sightBass(degrees: number[], bars: number[], count: number): num
 
 /** A whole tune: a rhythm, then a note for each beat of it, and for both hands who plays what. */
 export function sightTune(level: SightLevel, rand: () => number, minor = false): SightTune {
-  const { meter, durs } = sightRhythm(level, rand);
+  const { meter, durs: rhythm } = sightRhythm(level, rand);
+  const { durs, rests } = foldRests(rhythm);
   const degrees = sightDegrees(durs.length, level, rand, minor), bars = noteBars(durs, meter);
-  if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); return { meter, durs, degrees, hands: bars.map((b) => byBar[b]) }; }
-  if (level.hands === 'together') return { meter, durs, degrees, bass: sightBass(degrees, bars, level.bars) };
-  return { meter, durs, degrees };
+  const tune: SightTune = { meter, durs, degrees, ...(rests.some((r) => r > 0) ? { rests } : {}) };
+  if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); return { ...tune, hands: bars.map((b) => byBar[b]) }; }
+  if (level.hands === 'together') return { ...tune, bass: sightBass(degrees, bars, level.bars) };
+  return tune;
 }

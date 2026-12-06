@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
-  GATES, describeSkill, noteBars, sightBass, sightHands,
+  GATES, describeSkill, foldRests, noteBars, sightBass, sightHands,
 } from './index';
 
 const get = (id: string) => drillById(id)!;
@@ -12,7 +12,8 @@ describe('sight-reading tunes', () => {
     for (const id of [1, 2, 3, 4, 5, 6] as const) {
       const level = SIGHT_LEVELS[id];
       for (let seed = 1; seed < 60; seed++) {
-        const { meter, durs } = sightRhythm(level, seeded(seed));
+        const { meter, durs: rhythm } = sightRhythm(level, seeded(seed));
+        const durs = rhythm.map(Math.abs);                                       // a rest is a negative length
         expect(level.meters).toContain(meter);
         expect(sum(durs)).toBe(meter * level.bars);
         expect(durs[durs.length - 1]).toBeGreaterThanOrEqual(2);
@@ -22,6 +23,34 @@ describe('sight-reading tunes', () => {
         for (const d of durs) { expect(Math.floor(at / meter)).toBe(Math.floor((at + d - 1e-9) / meter)); at += d; }
       }
     }
+  });
+
+  it('adds the dotted quarter and 2/4 at level 3, and rests inside the tune from level 4, never starting a bar', () => {
+    const rhythms = (id: 1 | 2 | 3 | 4 | 5 | 6): number[][] => Object.values(SIGHT_LEVELS[id].rhythms).flat();
+    expect(rhythms(2).flat().some((d) => d === 1.5 || d < 0)).toBe(false);
+    expect(rhythms(3).some((b) => b.includes(1.5))).toBe(true);
+    expect(SIGHT_LEVELS[3].meters).toEqual([4, 3, 2]);
+    expect(rhythms(3).flat().some((d) => d < 0)).toBe(false);
+    for (const id of [4, 5, 6] as const) {
+      expect(rhythms(id).some((b) => b.some((d) => d < 0))).toBe(true);
+      expect(rhythms(id).every((b) => b[0] > 0)).toBe(true);                   // a bar starts on a note
+      expect(Object.values(SIGHT_LEVELS[id].endings).flat().flat().every((d) => d > 0)).toBe(true);
+    }
+    // A rest folds into the note before it: the step lasts until the next note, and the note is written shorter.
+    expect(foldRests([1, -1, 2, 2, -1, 1])).toEqual({ durs: [2, 2, 3, 1], rests: [1, 0, 1, 0] });
+    let withRests = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[5], seeded(seed));
+      if (!tune.rests) continue;
+      withRests++;
+      const ex = expand(get('sight.together'), 'C', 'B', { variant: seed });
+      ex.steps.forEach((s, i) => {
+        const right = s.expect.filter((n) => n.hand === 'R');
+        expect(s.dur).toBe(tune.durs[i]);
+        expect(right[0].beats ?? s.dur).toBe(tune.durs[i] - tune.rests![i]);
+      });
+    }
+    expect(withRests).toBeGreaterThan(10);
   });
 
   it('level 1 moves by steps and thirds from the key note back to it, never repeating a note', () => {

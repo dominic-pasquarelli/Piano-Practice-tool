@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { drillById, expand } from '@ppt/curriculum';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -14,10 +15,10 @@ async function staffNotes(page: Page): Promise<string[]> {
 
 const LETTER_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-/** The steps on the staff's page, each as its MIDI notes, read from its description ("…: chord C 3 G 4, F 4, …"). */
+/** The steps on the staff's page, each as its MIDI notes, read from its description ("…: chord C 3 G 4, F 4, rest, …"). */
 async function pageSteps(page: Page): Promise<number[][]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
-  return label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').map((s) =>
+  return label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest').map((s) =>
     [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
 }
 
@@ -84,7 +85,7 @@ test.describe('Sight-reading', () => {
     await fakeMidi(page);
     await app.screen('Practice');
     await app.drill('Sight-reading: tunes between the hands').click();
-    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [34]\/4 time\. \d+ steps: /);
+    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. \d+ steps: /);
     await expect(page.locator('svg.staff rect.rest')).toHaveCount(4);            // each of the four bars is one hand's
     const steps = await pageSteps(page);
     expect(steps.every((s) => s.length === 1)).toBe(true);                       // one note at a time
@@ -101,6 +102,11 @@ test.describe('Sight-reading', () => {
     await app.screen('Practice');
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: chord C 3 /);
+    // Eight bars of 2/4 can fit on one page: ask for new tunes until one needs two.
+    for (let i = 0; i < 12 && !(await staff.getAttribute('aria-label'))!.includes('Steps 1 to 16 of'); i++) {
+      await page.getByRole('button', { name: 'New tune' }).click();
+    }
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [34]\/4 time\. Steps 1 to 16 of \d+: chord C 3 /);
     await expect(staff.locator('text.page')).toHaveText('1 / 2');
     await expect(staff.locator('rect.rest')).toHaveCount(0);
@@ -116,6 +122,30 @@ test.describe('Sight-reading', () => {
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
     const n = first.length + rest.length;
     await expect(page.locator('.summary')).toContainText(`${n} of ${n} steps clean`);
+  });
+
+  test('rests inside a tune: drawn in their own place, read out, and nothing to play for them', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: hands together').click();
+    const staff = page.locator('svg.staff');
+    // Not every tune has a rest: ask for new ones until one does.
+    for (let i = 0; i < 12 && !/, rest/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+      await page.getByRole('button', { name: 'New tune' }).click();
+    }
+    const label = (await staff.getAttribute('aria-label')) ?? '';
+    const rests = label.split(', ').filter((s) => s.startsWith('rest')).length;
+    expect(rests).toBeGreaterThan(0);
+    await expect(staff.locator('path.restp')).toHaveCount(rests);               // quarter rests, in the right hand
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const { violations } = await new AxeBuilder({ page }).include('svg.staff').analyze();
+      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+    }
+    const steps = await pageSteps(page);
+    await playSteps(page, steps);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.locator('.summary')).toContainText(`${steps.length} of ${steps.length} steps clean`);
   });
 
   test('in a stage test, a sight-reading item is an unseen tune, the same one if the test is resumed', async ({ app, page }) => {

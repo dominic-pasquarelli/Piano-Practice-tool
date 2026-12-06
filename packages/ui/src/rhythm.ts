@@ -1,3 +1,6 @@
+import type { Step } from '@ppt/exercise-engine';
+import type { Hand } from '@ppt/fingering';
+
 /**
  * Writing note lengths on the staff: which notehead, stem, dot and flag a length takes, where bars begin and which
  * eighth notes are beamed in pairs. Pure, so it can be tested and reused; `Staff` draws from it when given a meter.
@@ -40,6 +43,37 @@ export function beamPairs(durs: number[]): number[] {
     if (durs[i] === 0.5 && durs[i + 1] === 0.5 && onBeat(starts[i])) { out.push(i); i++; }
   }
   return out;
+}
+
+/**
+ * The rest after a step's note, if there is one: a note written shorter than its step (`beats` less than `dur`)
+ * is followed by a rest until the next step. Which hand it is in, and how long.
+ */
+export function restAfter(step: Step): { hand: Hand; beats: number } | null {
+  const note = step.expect.find((n) => n.beats != null && n.beats < step.dur);
+  return note ? { hand: note.hand, beats: step.dur - note.beats! } : null;
+}
+
+/** A rest, as written: half (2), quarter (1) or eighth (0.5); dotted when 1.5 or 3. */
+export interface RestValue {
+  kind: 'whole' | 'half' | 'quarter' | 'eighth';
+  dotted: boolean;
+}
+
+export function restValue(beats: number): RestValue {
+  const kind = beats >= 4 ? 'whole' : beats >= 2 ? 'half' : beats >= 1 ? 'quarter' : 'eighth';
+  return { kind, dotted: beats === 3 || beats === 1.5 };
+}
+
+/**
+ * Columns on the staff: one per step, plus one after any step whose note is followed by a rest (`rests[i]`),
+ * so the rest is drawn in its own place, as printed music does. Returns each step's column and how many in all.
+ */
+export function staffColumns(rests: boolean[]): { cols: number[]; total: number } {
+  const cols: number[] = [];
+  let at = 0;
+  for (const r of rests) { cols.push(at); at += r ? 2 : 1; }
+  return { cols, total: at };
 }
 
 /**
