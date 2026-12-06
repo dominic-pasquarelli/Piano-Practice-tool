@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, type HandChoice, type Quality, chordsToName, earAccuracy,
-  countBars, earClicks, earMarks, earRound, earSound, expand, notesToAnswer, tapBeats,
+  type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, HEARD_CHORDS, type HandChoice, type Quality, chordsToName,
+  countBars, earAccuracy, earClicks, earMarks, earRound, earSound, expand, minorTonic, notesToAnswer, tapBeats,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { noteName, parseNote, spellMidi } from '@ppt/theory';
@@ -22,9 +22,12 @@ const TIP: Record<Quality, string> = {
   major: 'Major has the brighter third, two whole steps above the key note.',
   minor: 'Minor has the darker third, a key lower than in major.',
 };
-const CHORD_TIP = 'V pulls strongly back to I; IV is gentler, like the "A-men" at the end of a hymn.';
-/** Numerals read out by screen readers, which would otherwise say "I V" as letters. */
-const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five' };
+const CHORD_TIP: Record<ChordsQuestion['mode'], string> = {
+  major: 'V pulls strongly back to I; IV is gentler, like the "A-men" at the end of a hymn.',
+  minor: 'V is the major chord: its raised seventh pulls up to the key note. iv is minor, darker and gentler.',
+};
+/** Numerals read out by screen readers, which would otherwise say "I V" as letters and "i" as "eye". */
+const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five', i: 'minor one', iv: 'minor four' };
 const progressionText = (ns: string[]): string => ns.join(' – ');
 
 /** The numerals the player said for each chord, the given ones filled in: I – IV – ? – ?. */
@@ -161,10 +164,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     ? recipe.of === 'five' ? 'A five-finger pattern, then its chord. Is it major or minor?' : 'A triad of the key, one note at a time and then together. Is it major or minor?'
     : q.kind === 'rhythm'
       ? `A bar of clicks counts you in, then a rhythm of ${q.onsets.length} notes on one key. Tap it back on any key, at your own speed.`
-    : q.kind === 'chords'
-      ? chordsToName(q) === 1
-        ? `Three chords in ${key} major, played twice: I, then IV or V, then I again. Which is the middle one?`
-        : `${q.numerals.length} chords in ${key} major, played twice. The first is I, the key chord. Name the others in order: I, IV or V.`
+    : q.kind === 'chords' ? chordsWhat(q, q.mode === 'minor' ? noteName(parseNote(minorTonic(keyName))) : key)
       : `First the key chord of ${key} major, then a tune of ${q.kind === 'tune' ? q.tune.length : 0} notes, twice. Play it back with your ${handWord}: it starts on the key note, ${key}.`;
 
   const given = answers[index] ?? null;
@@ -242,13 +242,21 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   );
 }
 
+/** What a chord question plays and asks, in a key named like "A" (its mode is the question's). */
+function chordsWhat(q: ChordsQuestion, key: string): string {
+  const [home, sub, dominant] = HEARD_CHORDS[q.mode];
+  return chordsToName(q) === 1
+    ? `Three chords in ${key} ${q.mode}, played twice: ${home}, then ${sub} or ${dominant}, then ${home} again. Which is the middle one?`
+    : `${q.numerals.length} chords in ${key} ${q.mode}, played twice. The first is ${home}, the key chord. Name the others in order: ${home}, ${sub} or ${dominant}.`;
+}
+
 /** What to do now, while the answer is awaited. */
 function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
   if (q.kind === 'quality') return 'Major or minor?';
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
   if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);
-  if (n === 1) return 'Was the middle chord IV or V?';
+  if (n === 1) return `Was the middle chord ${q.choices.join(' or ')}?`;
   return chords ? `${chords} of ${n} chords named` : `Name the ${n} chords after the first, in order.`;
 }
 
@@ -259,7 +267,7 @@ function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: num
   if (q.kind === 'chords') {
     const heard = `${progressionText(q.numerals)} (${q.names.join(' ')})`;
     const said = Array.isArray(given) ? progressionText(saidFor(q, given.map(String)).map((n) => n ?? '?')) : 'nothing';
-    return all ? `✓ Right: ${heard}.` : `✗ It was ${heard}; you said ${said}. ${CHORD_TIP}`;
+    return all ? `✓ Right: ${heard}.` : `✗ It was ${heard}; you said ${said}. ${CHORD_TIP[q.mode]}`;
   }
   const played = (Array.isArray(given) ? given : []).filter((m): m is number => typeof m === 'number');
   if (q.kind === 'rhythm') {

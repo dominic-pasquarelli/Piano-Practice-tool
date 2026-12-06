@@ -4,7 +4,7 @@ import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
-import { HandDiagram, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
+import { HandDiagram, KeepCase, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { ListeningPractice } from './ListeningPractice';
 import { PracticeAside } from './PracticeAside';
 import { keysBaseFor } from './keysBase';
@@ -192,7 +192,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
               : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} meter={exercise.meter} />}
           </section>
           <section className="card">
-            <div className="eyebrow"><span className="as-written">{exercise.title}</span> · {exercise.subtitle}</div>
+            <div className="eyebrow"><span className="as-written">{exercise.title}</span> · <KeepCase text={exercise.subtitle} /></div>
             <div className="strip" role="group" aria-label="Steps: click two to loop just that part">
               {steps.map((s, i) => {
                 const inPart = !!range && i >= range.from && i <= range.to;

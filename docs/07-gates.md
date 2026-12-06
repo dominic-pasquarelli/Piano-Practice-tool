@@ -147,7 +147,8 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **Listening items** use three more drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a
   five-finger pattern and its chord, or a major or minor triad of the key); play back a tune of 3 to 5 notes
   in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style
-  (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference). A round
+  (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference; both again
+  with i, iv and V in minor keys in stage 8, which has no test). A round
   (6 questions, 3 tunes, 6 cadences or 4 progressions) is one run. Stages 1 to 6 have a listening section of 2 items;
   stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line

@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { DRILLS, type DrillTemplate, type HandChoice, describeSkill, handFree, keyFor, skillId } from '@ppt/curriculum';
 import { solidAfterAnotherDay, solidCount } from '@ppt/progress';
+import { KeepCase } from '@ppt/ui';
 import { EarRound } from './Listening';
 import { PracticeAside } from './PracticeAside';
 import type { PracticeProps } from './Practice';
@@ -58,7 +59,7 @@ export function ListeningPractice(props: PracticeProps & { template: DrillTempla
           </section>
         ) : null}
         <EarRound key={`${skill}|${seed}`} template={template} keyName={key} hand={hand} seed={seed} onDone={onDone}
-          eyebrow={<><span className="as-written">{text.title}</span> · {text.subtitle}</>} />
+          eyebrow={<><span className="as-written">{text.title}</span> · <KeepCase text={text.subtitle} /></>} />
         <section className="card transport">
           {!handFree(template) ? (
             <div className="seg" role="group" aria-label="Hand">

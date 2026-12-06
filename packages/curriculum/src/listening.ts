@@ -4,13 +4,14 @@
  * the right answers. A round is built from random numbers passed in, so the same seed gives the same round.
  * Modelled on the aural tests of the exam boards (see docs/07-gates.md): say major or minor, play back a short tune
  * within a fifth, heard twice after the key chord, and name I – IV – I or I – V – I played twice in keyboard style.
+ * Minor keys use i, iv and V, the dominant taken from harmonic minor as the minor progressions are.
  */
 import { echoScore } from '@ppt/exercise-engine';
 import { chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, mod, noteName, pcOf, scaleMidi, scaleNotes, spellMidi } from '@ppt/theory';
 import { countRhythm, rhythmScore } from '@ppt/exercise-engine';
 import { pick, shuffle } from './random';
 import { SIGHT_LEVELS, sightRhythm } from './sightReading';
-import { type DrillTemplate, type HandChoice, minorTonic } from './recipes';
+import { type DrillTemplate, HEARD_CHORDS, type HandChoice, type Mode, minorTonic } from './recipes';
 
 /** A note the app plays: its start and length in beats, and its pitch. */
 export interface HeardNote {
@@ -41,12 +42,14 @@ export interface TuneQuestion {
   names: string[];
 }
 
-/** Name the chords of a progression: it starts on I, the key chord; the player names the chords asked, in order. */
+/** Name the chords of a progression: it starts on the key chord; the player names the chords asked, in order. */
 export interface ChordsQuestion {
   kind: 'chords';
-  /** The numerals played, starting with I. */
+  /** Major (I, IV, V) or minor (i, iv, V). */
+  mode: Mode;
+  /** The numerals played, starting with the key chord. */
   numerals: string[];
-  /** Chord symbols, for feedback: C, F, C. */
+  /** Chord symbols, for feedback: C, F, C or Am, E, Am. */
   names: string[];
   /** The progression once, from beat 0: each chord in keyboard style. */
   chords: HeardNote[];
@@ -80,8 +83,6 @@ export const EAR_BPM = 80;
 export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4 } as const;
 /** How near a tapped note must be to the rhythm's, in beats, once both are measured from their first note. */
 export const RHYTHM_TOLERANCE = 0.25;
-/** Chords heard in the chord drills: the primary triads. */
-export const HEARD_CHORDS = ['I', 'IV', 'V'];
 /** Beats each chord of a progression lasts. */
 const CHORD_BEATS = 2;
 /** Beats of silence between the cue and the tune, and between the tune and its repeat. */
@@ -158,38 +159,42 @@ function tuneQuestion(key: string, hand: 'L' | 'R', degrees: number[]): TuneQues
 /**
  * Numerals of a progression of `n` chords to name. Three chords: I – IV – I or I – V – I (given as `middle`).
  * Longer: from I, IV and V, starting on I, never the same chord twice running, and ending on I or V (a cadence).
+ * In minor the same with i, iv and V.
  */
-export function chordNumerals(n: number, rand: () => number, middle?: string): string[] {
-  if (n <= 3) return ['I', middle ?? pick(['IV', 'V'], rand), 'I'].slice(0, Math.max(n, 2));
-  const out = ['I'];
-  while (out.length < n - 1) out.push(pick(HEARD_CHORDS.filter((c) => c !== out[out.length - 1]), rand));
-  out.push(pick(['I', 'V'].filter((c) => c !== out[out.length - 1]), rand));
+export function chordNumerals(n: number, rand: () => number, middle?: string, mode: Mode = 'major'): string[] {
+  const heard = HEARD_CHORDS[mode], [home, , dominant] = heard;
+  if (n <= 3) return [home, middle ?? pick(heard.slice(1), rand), home].slice(0, Math.max(n, 2));
+  const out = [home];
+  while (out.length < n - 1) out.push(pick(heard.filter((c) => c !== out[out.length - 1]), rand));
+  out.push(pick([home, dominant].filter((c) => c !== out[out.length - 1]), rand));
   return out;
 }
 
 /**
  * Each chord in keyboard style: the root in the bass, rising from the tonic (so IV and V sit above I), and the
- * three upper notes moving as little as they can from I in root position.
+ * three upper notes moving as little as they can from I in root position. `tonic` is the key note: A for A minor.
  */
-export function keyboardStyle(key: string, numerals: string[]): number[][] {
-  const tonicBass = BASS_FLOOR + mod(pcOf(chordFromNumeral(key, 'I').root) - BASS_FLOOR, 12);
+export function keyboardStyle(tonic: string, numerals: string[], mode: Mode = 'major'): number[][] {
+  const tonicBass = BASS_FLOOR + mod(pcOf(chordFromNumeral(tonic, HEARD_CHORDS[mode][0], mode).root) - BASS_FLOOR, 12);
   let upper: number[] = [];
   return numerals.map((n) => {
-    const chord = chordFromNumeral(key, n);
+    const chord = chordFromNumeral(tonic, n, mode);
     const pcs = chord.tones.map(pcOf);
     upper = upper.length ? closestVoicing(pcs, upper, UPPER).midis : closeVoicing(pcs, 0, FIRST_UPPER).midis;
     return [tonicBass + mod(pcs[0] - (tonicBass % 12), 12), ...upper];
   });
 }
 
-function chordsQuestion(key: string, numerals: string[]): ChordsQuestion {
-  const voiced = keyboardStyle(key, numerals);
+/** A progression to name, in a major key (`key` is its name) or in the key's parallel minor. */
+function chordsQuestion(key: string, numerals: string[], mode: Mode): ChordsQuestion {
+  const tonic = mode === 'minor' ? minorTonic(key) : key;
+  const voiced = keyboardStyle(tonic, numerals, mode);
   return {
-    kind: 'chords', numerals,
-    names: numerals.map((n) => chordSymbol(chordFromNumeral(key, n))),
+    kind: 'chords', mode, numerals,
+    names: numerals.map((n) => chordSymbol(chordFromNumeral(tonic, n, mode))),
     chords: voiced.flatMap((midis, i) => midis.map((midi) => ({ midi, beat: i * CHORD_BEATS, beats: CHORD_BEATS }))),
     asked: numerals.length <= 3 ? [1] : numerals.slice(1).map((_, i) => i + 1),
-    choices: numerals.length <= 3 ? ['IV', 'V'] : HEARD_CHORDS,
+    choices: numerals.length <= 3 ? HEARD_CHORDS[mode].slice(1) : HEARD_CHORDS[mode],
   };
 }
 
@@ -242,13 +247,14 @@ export function earRound(t: DrillTemplate, key: string, hand: HandChoice, rand: 
       .map((d) => tuneQuestion(key, hand === 'L' ? 'L' : 'R', d));
   }
   if (recipe.kind === 'hearChords') {
+    const mode = recipe.mode ?? 'major', [, sub, dominant] = HEARD_CHORDS[mode];
     // As many IVs as Vs in the middle of a cadence, so always giving one answer scores half.
     if (recipe.chords <= 3) {
-      const middles = shuffle(Array.from({ length: ROUND_SIZE.cadence }, (_, i) => (i % 2 ? 'V' : 'IV')), rand);
-      return middles.map((m) => chordsQuestion(key, chordNumerals(recipe.chords, rand, m)));
+      const middles = shuffle(Array.from({ length: ROUND_SIZE.cadence }, (_, i) => (i % 2 ? dominant : sub)), rand);
+      return middles.map((m) => chordsQuestion(key, chordNumerals(recipe.chords, rand, m, mode), mode));
     }
-    return distinct(ROUND_SIZE.progression, () => chordNumerals(recipe.chords, rand), (n) => n.join())
-      .map((n) => chordsQuestion(key, n));
+    return distinct(ROUND_SIZE.progression, () => chordNumerals(recipe.chords, rand, undefined, mode), (n) => n.join())
+      .map((n) => chordsQuestion(key, n, mode));
   }
   if (recipe.kind === 'clapBack') {
     return distinct(ROUND_SIZE.rhythm, () => sightRhythm(SIGHT_LEVELS[recipe.level], rand, 2, true), (r) => `${r.meter}:${r.durs.join()}`)

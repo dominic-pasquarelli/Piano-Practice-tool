@@ -3,7 +3,7 @@ import { MAJOR_KEYS } from '@ppt/theory';
 import {
   type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
-  soundBeats, tuneDegrees,
+  soundBeats, tuneDegrees, minorTonic,
 } from './index';
 
 /** A small seeded generator, so rounds can be compared. */
@@ -15,7 +15,7 @@ const get = (id: string) => drillById(id)!;
 
 describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
-    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'clap.1', 'echo.4', 'clap.2', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4']);
+    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'clap.1', 'echo.4', 'clap.2', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4', 'hear.mcadence', 'hear.mchords4']);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
     expect(skillTitle('hear.five.G.R')).toBe('Major or minor? Five-finger patterns on G');
@@ -191,6 +191,63 @@ describe('naming chords: I, IV and V', () => {
     expect(earMarks(q, [right[0], 'X', right[2]])).toEqual({ right: 2, total: 3 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 3 });
     expect(earAccuracy([q, q], [right, null])).toBe(0.5);
+  });
+});
+
+describe('naming chords in minor keys: i, iv and V', () => {
+  it('are hand-free listening drills in stage 8, after the minor progressions and the major chords by ear', () => {
+    expect(get('hear.mcadence').stage).toBe(8);
+    expect(handFree(get('hear.mchords4'))).toBe(true);
+    expect(skillTitle('hear.mcadence.Db.R')).toBe('i – iv – i or i – V – i? In C♯ minor');
+    expect(describeSkill(get('hear.mchords4'), 'F', 'R').subtitle).toBe('By ear · name them from i, iv and V, heard twice');
+    expect(prerequisites({ drill: 'hear.mcadence', key: 'C', hand: 'R' })).toEqual([{ drill: 'mprog.1451', key: 'C', hand: 'R' }, { drill: 'hear.chords4', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'hear.mchords4', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.mcadence', key: 'C', hand: 'R' }, { drill: 'mbass.1451', key: 'C', hand: 'B' }]);
+    // Each runs in its own key: the drill opens in the five-finger position of the minor key.
+    expect(expand(get('hear.mcadence'), 'A', 'R').steps.map((s) => s.expect[0].midi)).toEqual([69, 71, 72, 74, 76]);
+  });
+
+  it('three chords are i – iv – i or i – V – i in the parallel minor, as many of each in a round', () => {
+    const round = earRound(get('hear.mcadence'), 'C', 'R', rng(5)) as ChordsQuestion[];
+    expect(round).toHaveLength(ROUND_SIZE.cadence);
+    expect(round.every((q) => q.mode === 'minor' && q.numerals[0] === 'i' && q.numerals[2] === 'i')).toBe(true);
+    expect(round.filter((q) => q.numerals[1] === 'iv')).toHaveLength(ROUND_SIZE.cadence / 2);
+    expect(round[0].choices).toEqual(['iv', 'V']);
+    expect(round.find((q) => q.numerals[1] === 'iv')!.names).toEqual(['Cm', 'Fm', 'Cm']);
+    expect(round.find((q) => q.numerals[1] === 'V')!.names).toEqual(['Cm', 'G', 'Cm']);
+    expect(earMarks(round[0], [round[0].numerals[1]])).toEqual({ right: 1, total: 1 });
+    // D♭ is read as C♯ minor, whose dominant has B♯.
+    expect((earRound(get('hear.mcadence'), 'Db', 'R', rng(5)) as ChordsQuestion[])[0].names[0]).toBe('C♯m');
+  });
+
+  it('four chords start on i, never repeat a chord straight away, and end on i or V', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const ns = chordNumerals(4, rng(seed), undefined, 'minor');
+      expect(ns[0]).toBe('i');
+      expect(['i', 'V']).toContain(ns[3]);
+      ns.forEach((n, i) => { expect(['i', 'iv', 'V']).toContain(n); if (i) expect(n).not.toBe(ns[i - 1]); });
+    }
+    const round = earRound(get('hear.mchords4'), 'E', 'R', rng(8)) as ChordsQuestion[];
+    expect(new Set(round.map((q) => q.numerals.join())).size).toBe(ROUND_SIZE.progression);
+    expect(round[0].choices).toEqual(['i', 'iv', 'V']);
+    expect(round[0].asked).toEqual([1, 2, 3]);
+  });
+
+  it('keyboard style in minor: i and iv are minor, V is major with the raised seventh, the bass rising as in major', () => {
+    expect(keyboardStyle('A', ['i', 'iv', 'i', 'V'], 'minor')).toEqual([[45, 69, 72, 76], [50, 69, 74, 77], [45, 69, 72, 76], [52, 68, 71, 76]]);
+    for (const key of MAJOR_KEYS) {
+      const [i, iv, , v] = keyboardStyle(minorTonic(key), ['i', 'iv', 'i', 'V'], 'minor');
+      const pc = (m: number): number => (m - i[0] + 120) % 12;                    // above the key note
+      expect(iv[0] - i[0]).toBe(5);
+      expect(v[0] - i[0]).toBe(7);
+      expect(i.map(pc)).toContain(3);                                             // minor third
+      expect(iv.map(pc)).toContain(8);                                            // iv's minor third
+      expect(v.map(pc)).toContain(11);                                            // the leading note
+      for (const c of [i, iv, v]) {
+        expect(Math.min(...c.slice(1))).toBeGreaterThan(c[0]);
+        expect(Math.min(...c)).toBeGreaterThanOrEqual(36);
+        expect(Math.max(...c)).toBeLessThanOrEqual(84);
+      }
+    }
   });
 });
 

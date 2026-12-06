@@ -6,7 +6,7 @@ import { fakeMidi, tapAt } from './midi';
 
 /** Computer keys for the C position from middle C (the keyboard's base for these drills). */
 const LETTER: Record<number, string> = { 60: 'a', 62: 's', 64: 'd', 65: 'f', 67: 'g' };
-const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five' };
+const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five', i: 'minor one', iv: 'minor four' };
 
 /** Start a stage test of one listening item, as if it had been left half way. */
 async function oneItemTest(page: import('@playwright/test').Page, item: object, stage: number, startedAt: number): Promise<void> {
@@ -99,6 +99,27 @@ test.describe('Listening', () => {
     expect(saved['hear.cadence.C.R']).toMatchObject({ attempts: 1, recent: [0.5] });
   });
 
+  test('i – iv – i or i – V – i: D♭ is heard as C♯ minor, and the tip explains the major V', async ({ app, page }) => {
+    await page.clock.install();
+    await app.screen('Practice');
+    await app.drill('i – iv – i or i – V – i? (minor, by ear)').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
+    await expect(page.locator('.ear-what')).toHaveText('Three chords in C♯ minor, played twice: i, then iv or V, then i again. Which is the middle one?');
+    await expect(page.locator('.ear-chords li')).toHaveText(['i', '?', 'i']);
+    await expect(page.getByRole('group', { name: 'Your answer' }).getByRole('button')).toHaveText(['iv', 'V']);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.clock.runFor(20_000);
+    await expect(page.locator('.ear-status')).toHaveText('Was the middle chord iv or V?');
+    for (let i = 0; i < 6; i++) {
+      await page.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: 'iv (minor four)' }).click();
+      await expect(page.locator('.ear-status')).toContainText(/^(✓ Right: i – iv – i \(C♯m F♯m C♯m\)\.|✗ It was i – V – i \(C♯m G♯ C♯m\); you said i – iv – i\. V is the major chord)/);
+      await page.getByRole('button', { name: i < 5 ? 'Next question' : 'Finish' }).click();
+    }
+    await expect(page.locator('.summary')).toContainText('50% right.');            // as many ivs as Vs
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['hear.mcadence.Db.R']).toMatchObject({ attempts: 1, recent: [0.5] });
+  });
+
   test('four chords in a stage test: named one by one, then scored in the listening section', async ({ app: _app, page }) => {
     const startedAt = 1_765_100_000_000;
     await oneItemTest(page, { drill: 'hear.chords4', key: 'G', hand: 'R', skill: 'hear.chords4.G.R', see: 'listening', stage: 6, timing: 'wait' }, 6, startedAt);
@@ -121,11 +142,11 @@ test.describe('Listening', () => {
   });
 
   test('clap back a rhythm: one skill in C whatever key is picked, counted in, tapped on any key', async ({ app, page }) => {
-    await page.evaluate(() => localStorage.setItem('ppt.key', JSON.stringify('G')));
     await fakeMidi(page);
     await page.clock.install();
     await app.screen('Practice');
     await app.drill('Clap back a rhythm (by ear)').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'G', exact: true }).click();
     await expect(page.locator('.ear .eyebrow')).toContainText('Clap back a rhythm · By ear · tap two bars back on any key');
     await expect(page.locator('.ear-heading')).toHaveText('Clap it back');
     const n = Number((await page.locator('.ear-what').textContent())!.match(/a rhythm of (\d+) notes/)![1]);

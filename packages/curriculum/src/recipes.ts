@@ -43,7 +43,7 @@ export type Recipe =
    * Listening: the app plays `chords` chords from I, IV and V in keyboard style, twice, starting on I; the player
    * names the others. Three chords: I – IV – I or I – V – I.
    */
-  | { kind: 'hearChords'; chords: number }
+  | { kind: 'hearChords'; chords: number; mode?: Mode }
   /**
    * Sight-reading: a new tune in the five-finger position every run, read from the staff (sightReading.ts). The
    * tune comes from the `variant` passed to `expand`.
@@ -60,6 +60,11 @@ export type Recipe =
  * where a capital V is the major dominant.
  */
 export type Mode = 'major' | 'minor';
+/**
+ * Chords heard in the chord listening drills: the primary triads, the key chord first and the dominant last.
+ * Minor takes its dominant from harmonic minor, as the minor progressions do.
+ */
+export const HEARD_CHORDS: Record<Mode, string[]> = { major: ['I', 'IV', 'V'], minor: ['i', 'iv', 'V'] };
 
 /** The mode a recipe's numerals are read in: only numeral recipes can be minor. */
 export const modeOf = (recipe: Recipe): Mode => ('mode' in recipe && recipe.mode) || 'major';
@@ -217,9 +222,12 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       ? { title: `Major or minor? Five-finger patterns on ${k}`, what: 'say major or minor', kind: 'sequence' }
       : { title: `Major or minor? Triads in ${k} major`, what: 'say major or minor', kind: 'sequence' };
     case 'playBack': return { title: `Play it back in ${k} major`, what: `${recipe.notes} notes by ear, heard twice`, kind: 'sequence' };
-    case 'hearChords': return recipe.chords <= 3
-      ? { title: `I – IV – I or I – V – I? In ${k} major`, what: 'name the middle chord, heard twice', kind: 'chords' }
-      : { title: `Which chords? ${recipe.chords} chords in ${k} major`, what: 'name them from I, IV and V, heard twice', kind: 'chords' };
+    case 'hearChords': {
+      const [home, sub, dominant] = HEARD_CHORDS[mode];
+      return recipe.chords <= 3
+        ? { title: `${home} – ${sub} – ${home} or ${home} – ${dominant} – ${home}? In ${k} ${mode}`, what: 'name the middle chord, heard twice', kind: 'chords' }
+        : { title: `Which chords? ${recipe.chords} chords in ${k} ${mode}`, what: `name them from ${home}, ${sub} and ${dominant}, heard twice`, kind: 'chords' };
+    }
     case 'clapBack': return {
       title: recipe.level === 1 ? 'Clap back a rhythm' : 'Clap back a rhythm with eighth notes',
       what: 'tap two bars back on any key',
@@ -396,7 +404,8 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'playBack':
     case 'hearChords':
     case 'clapBack':
-      steps = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
+      // Harmonic minor's first five notes are the minor five-finger position.
+      steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
     // A tune in the five-finger position: each note is the position's step for its degree, lasting its length.
     case 'sightRead': {
