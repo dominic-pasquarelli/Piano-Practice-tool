@@ -70,9 +70,13 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
   { id: 'hear.triad', stage: 3, title: 'Major or minor triad? (by ear)', recipe: { kind: 'hearQuality', of: 'triad' }, hands: ['R'], requires: ['triad.vi', 'hear.five'] },
+  // Sight-reading grows as the RCM's piano sight-reading tests do: the tune passed between the hands (Level 1), past
+  // the five-finger position (Level 2), hands together for four bars (Levels 3 and 4), then eight (Level 5).
+  { id: 'sight.divided', stage: 3, title: 'Sight-reading: tunes between the hands', recipe: { kind: 'sightRead', level: 3 }, hands: ['B'], requires: ['sight.rhythm', 'five.major'] },
   { id: 'hear.int3', stage: 3, title: 'Intervals: 3rds, 4th and 5th (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7] }, hands: ['R'], keys: ['C'], requires: ['hear.int2', 'triad.I'] },
   { id: 'diatonic', stage: 4, title: 'All seven chords of the key', recipe: { kind: 'diatonic' }, hands: LRB },
   { id: 'echo.5', stage: 4, title: 'Play it back: 5 notes', recipe: { kind: 'playBack', notes: 5 }, hands: ['R', 'L'], requires: ['echo.4', 'diatonic'] },
+  { id: 'sight.wider', stage: 4, title: 'Sight-reading: wider tunes between the hands', recipe: { kind: 'sightRead', level: 4 }, hands: ['B'], requires: ['sight.divided', 'scale.updown'] },
   { id: 'hear.int4', stage: 4, title: 'Intervals up to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 12] }, hands: ['R'], keys: ['C'], requires: ['hear.int3', 'diatonic'] },
   // Stage 6 starts with the left hand alone; listed before the progressions so it sorts ahead of the "with bass" drills.
   { id: 'lh.root.1451', stage: 6, title: 'Left-hand roots: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'root' }, hands: ['L'], requires: ['prog.1451'] },
@@ -90,7 +94,9 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'hear.int5', stage: 5, title: 'Intervals with 6ths, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int4', 'prog.1451'] },
   // RCM Level 5's chord test: major, minor or dominant 7th, in root position, played once with its notes together.
   { id: 'hear.dom7', stage: 5, title: 'Major, minor or dominant 7th? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['major', 'minor', 'dom7'] }, hands: ['R'], keys: ['C'], requires: ['hear.triad', 'prog.145v7'] },
+  { id: 'sight.together', stage: 5, title: 'Sight-reading: hands together', recipe: { kind: 'sightRead', level: 5 }, hands: ['B'], requires: ['sight.wider'] },
   { id: 'hear.int6', stage: 6, title: 'Intervals with 2nds, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int5', 'bass.1451'] },
+  { id: 'sight.eight', stage: 6, title: 'Sight-reading: eight bars, hands together', recipe: { kind: 'sightRead', level: 6 }, hands: ['B'], requires: ['sight.together', 'bass.1451'] },
   { id: 'hear.chords4', stage: 6, title: 'Which chords? Four chords (by ear)', recipe: { kind: 'hearChords', chords: 4 }, hands: ['R'], requires: ['hear.cadence', 'bass.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
   { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
@@ -115,6 +121,7 @@ export const DRILLS: DrillTemplate[] = [
   // Naming i, iv and V by ear in minor keys, as stages 5 and 6 do in major: first the middle chord, then four chords.
   { id: 'hear.mcadence', stage: 8, title: 'i – iv – i or i – V – i? (minor, by ear)', recipe: { kind: 'hearChords', chords: 3, mode: 'minor' }, hands: ['R'], requires: ['mprog.1451', 'hear.chords4'] },
   { id: 'hear.mchords4', stage: 8, title: 'Which chords? Four chords (minor, by ear)', recipe: { kind: 'hearChords', chords: 4, mode: 'minor' }, hands: ['R'], requires: ['hear.mcadence', 'mbass.1451'] },
+  { id: 'sight.mtogether', stage: 8, title: 'Sight-reading: hands together in minor', recipe: { kind: 'sightRead', level: 6, mode: 'minor' }, hands: ['B'], requires: ['sight.eight', 'sight.minor'] },
   { id: 'mprog7.251', stage: 8, title: 'iiø7 – V7 – i7 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'i7'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog.1451', 'prog7.251'] },
   // The left hand in minor keys: the stage 6 patterns again, then shells for the minor ii–V–i.
   { id: 'mlh.root.1451', stage: 8, title: 'Left-hand roots: i – iv – V – i (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'iv', 'V', 'i'], pattern: 'root', mode: 'minor' }, hands: ['L'], requires: ['mprog.1451', 'lh.root.1451'] },
@@ -149,13 +156,17 @@ export const GATES: GateSpec[] = [
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }, { see: 'listening', items: 2 }], bpm: 100 },
   { stage: 2, set: [{ drills: ['scale.up', 'scale.updown'], keys: FIRST_KEYS, hands: ['R', 'L'] }, { drills: ['echo.4'], keys: ['C', 'G', 'D'], hands: ['R'] }, { drills: ['clap.2', 'hear.int2'], keys: ['C'], hands: ['R'] }, { drills: ['sight.rhythm'], keys: ['C', 'G', 'D'], hands: ['R', 'L'] }, { drills: ['sight.minor'], keys: ['A', 'D'], hands: ['R', 'L'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }, { see: 'listening', items: 2 }], bpm: 108 },
-  { stage: 3, set: [{ drills: ['triad.I', 'triad.vi'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.triad'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int3'], keys: ['C'], hands: ['R'] }],
+  { stage: 3, set: [{ drills: ['triad.I', 'triad.vi'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.triad'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int3'], keys: ['C'], hands: ['R'] },
+    { drills: ['sight.divided'], keys: THREE_KEYS, hands: ['B'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
-  { stage: 4, set: [{ drills: ['diatonic'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['echo.5'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int4'], keys: ['C'], hands: ['R'] }],
+  { stage: 4, set: [{ drills: ['diatonic'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['echo.5'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int4'], keys: ['C'], hands: ['R'] },
+    { drills: ['sight.wider'], keys: THREE_KEYS, hands: ['B'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
-  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.cadence'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int5', 'hear.dom7'], keys: ['C'], hands: ['R'] }],
+  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.cadence'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int5', 'hear.dom7'], keys: ['C'], hands: ['R'] },
+    { drills: ['sight.together'], keys: THREE_KEYS, hands: ['B'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
-  { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }, { drills: ['hear.chords4'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int6'], keys: ['C'], hands: ['R'] }],
+  { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }, { drills: ['hear.chords4'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int6'], keys: ['C'], hands: ['R'] },
+    { drills: ['sight.eight'], keys: THREE_KEYS, hands: ['B'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
   // Stage 8's exit check ("mostly solid across keys") is not a test: this set is our own pick of its new skills.
   { stage: 8, set: [
@@ -165,6 +176,7 @@ export const GATES: GateSpec[] = [
     { drills: ['lh.shell.251'], keys: THREE_KEYS, hands: ['L'] },
     { drills: ['hear.mchords4'], keys: MINOR_KEYS, hands: ['R'] },
     { drills: ['hear.int8'], keys: ['C'], hands: ['R'] },
+    { drills: ['sight.mtogether'], keys: MINOR_KEYS, hands: ['B'] },
   ], sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
 ];
 

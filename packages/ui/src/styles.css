@@ -110,6 +110,7 @@
 .staff text.time { fill: var(--ink); font-size: 21px; font-weight: 700; text-anchor: middle; font-family: Georgia, "Times New Roman", serif; }
 .staff .dot, .staff .flag { fill: currentColor; }
 .staff .beam { stroke: currentColor; stroke-width: 4.5; }
+.staff rect.rest { fill: var(--ink); }
 
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }

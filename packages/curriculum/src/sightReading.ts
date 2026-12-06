@@ -1,9 +1,11 @@
 /**
  * Sight-reading: a new short tune every time, read from the staff and played once. Modelled on the exam boards'
- * unseen tests at the first grades: a few bars in a five-finger position, one hand at a time, with simple
- * rhythms (see docs/07-gates.md). This file is content only: the tune's rhythm and its notes as scale degrees
- * of the five-finger position. `expand` turns them into steps in a key for a hand.
+ * unseen tests, level by level as the RCM's piano sight-reading tests grow: a few bars in a five-finger position
+ * with one hand, then passed between the hands, then past the five-finger position, then hands together over a
+ * held left hand (see docs/07-gates.md). This file is content only: the tune's rhythm, its notes as scale degrees,
+ * which hand plays each, and the left hand's held notes. `expand` turns them into steps in a key.
  */
+import type { Hand } from '@ppt/fingering';
 import { pick } from './random';
 
 export interface SightLevel {
@@ -20,35 +22,56 @@ export interface SightLevel {
   starts: number[];
   /** Whether a note may be played twice in a row. */
   repeats: boolean;
+  /** Notes of the scale a tune may use, counted from the key note: 5 is the five-finger position, 8 up to the octave. */
+  span: 5 | 8;
+  /**
+   * Who plays it: one hand alone; both, the tune passing from one hand to the other a bar or two at a time; or
+   * both together, the tune in the right hand over a left-hand note held through each bar.
+   */
+  hands: SightHands;
 }
 
-export type SightLevelId = 1 | 2;
+export type SightHands = 'one' | 'divided' | 'together';
+export type SightLevelId = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Level 2's rhythms, which the later levels keep: what grows is the range, the hands and the length. */
+const LEVEL_2 = {
+  meters: [4, 3], bars: 4,
+  rhythms: {
+    4: [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1], [2, 2], [3, 1], [0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 1, 1], [1, 1, 0.5, 0.5, 1]],
+    3: [[1, 1, 1], [2, 1], [1, 2], [0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1]],
+  },
+  endings: { 4: [[1, 1, 2], [2, 2], [4]], 3: [[3], [1, 2]] },
+  leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one',
+} as const satisfies SightLevel;
 
 /**
  * Level 1 (stage 1): four bars of 4/4 in quarter and half notes, by steps and thirds, from the key note back to it.
  * Level 2 (stage 2): 4/4 or 3/4, adding pairs of eighth notes and dotted half notes, moves up to a fifth, repeated
  * notes, and starting on any note of the key chord.
+ * Level 3 (stage 3): level 2's tunes passed between the hands, each in its own five-finger position (RCM Level 1).
+ * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2).
+ * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
+ * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
+ * Level 6 (stages 6 and 8): hands together, eight bars, up to the octave (RCM Level 5: eight bars).
  */
 export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
   1: {
     meters: [4], bars: 4,
     rhythms: { 4: [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1], [2, 2]] },
     endings: { 4: [[1, 1, 2], [2, 2], [4]] },
-    leap: 2, starts: [0], repeats: false,
+    leap: 2, starts: [0], repeats: false, span: 5, hands: 'one',
   },
-  2: {
-    meters: [4, 3], bars: 4,
-    rhythms: {
-      4: [[1, 1, 1, 1], [1, 1, 2], [2, 1, 1], [2, 2], [3, 1], [0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 1, 1], [1, 1, 0.5, 0.5, 1]],
-      3: [[1, 1, 1], [2, 1], [1, 2], [0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1]],
-    },
-    endings: { 4: [[1, 1, 2], [2, 2], [4]], 3: [[3], [1, 2]] },
-    leap: 4, starts: [0, 2, 4], repeats: true,
-  },
+  2: LEVEL_2,
+  3: { ...LEVEL_2, hands: 'divided' },
+  4: { ...LEVEL_2, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
+  5: { ...LEVEL_2, hands: 'together' },
+  6: { ...LEVEL_2, hands: 'together', span: 8, starts: [0, 2, 4, 7], bars: 8 },
 };
 
-/** Most notes in a tune: one page of the staff. */
+/** Most notes in four bars: one page of the staff. An eight-bar piece takes two. */
 export const SIGHT_MAX_NOTES = 16;
+const maxNotes = (bars: number): number => (SIGHT_MAX_NOTES * bars) / 4;
 
 /**
  * A rhythm at a level: the meter and each note's length in beats, bar after bar, the last bar ending on a long
@@ -60,7 +83,7 @@ export function sightRhythm(level: SightLevel, rand: () => number, bars = level.
   for (let tries = 0; tries < 30; tries++) {
     const body = Array.from({ length: bars - 1 }, () => pick(level.rhythms[meter], rand));
     durs = [...body, pick(level.endings[meter], rand)].flat();
-    if (durs.length <= SIGHT_MAX_NOTES && (!varied || new Set(durs.slice(0, -1)).size > 1)) break;
+    if (durs.length <= maxNotes(bars) && (!varied || new Set(durs.slice(0, -1)).size > 1)) break;
   }
   return { meter, durs };
 }
@@ -69,10 +92,18 @@ export function sightRhythm(level: SightLevel, rand: () => number, bars = level.
 const moveWeight = (m: number): number => (m === 0 ? 1 : Math.abs(m) === 1 ? 4 : Math.abs(m) === 2 ? 2 : 1);
 
 /**
- * Degrees (0 to 4) of a tune of `n` notes in the five-finger position: it starts on one of the level's starting
- * notes, moves no further than the level allows, and ends on the key note, reached by a step or a third.
+ * In harmonic minor, the raised seventh (degree 6) is reached only from the fifth or the key note above, and steps up
+ * to the key note: no augmented 2nd from the sixth and no awkward leaps to it, as minor tunes for reading are written.
  */
-export function sightDegrees(n: number, level: SightLevel, rand: () => number): number[] {
+const minorMoveOk = (from: number, to: number): boolean =>
+  to === 6 ? from === 4 || from === 7 : from === 6 ? to === 7 : true;
+
+/**
+ * Degrees (0 to 4, or to 7 for a level that goes past the five-finger position) of a tune of `n` notes: it starts on
+ * one of the level's starting notes, moves no further than the level allows, and ends on the key note, reached by a
+ * step or a third. `minor` keeps the raised seventh of harmonic minor in its place.
+ */
+export function sightDegrees(n: number, level: SightLevel, rand: () => number, minor = false): number[] {
   let d: number[] = [];
   for (let tries = 0; tries < 60; tries++) {
     d = [pick(level.starts, rand)];
@@ -81,7 +112,7 @@ export function sightDegrees(n: number, level: SightLevel, rand: () => number): 
       const moves: number[] = [];
       for (let m = -level.leap; m <= level.leap; m++) {
         const to = prev + m;
-        if ((m === 0 && !level.repeats) || to < 0 || to > 4) continue;
+        if ((m === 0 && !level.repeats) || to < 0 || to >= level.span || (minor && !minorMoveOk(prev, to))) continue;
         for (let w = 0; w < moveWeight(m); w++) moves.push(to);
       }
       d.push(pick(moves, rand));
@@ -97,10 +128,53 @@ export interface SightTune {
   meter: number;
   durs: number[];
   degrees: number[];
+  /** A tune passed between the hands: the hand for each note. */
+  hands?: Hand[];
+  /** Hands together: the left hand's note for each bar, as a degree of its five-finger position (0 or 4). */
+  bass?: number[];
 }
 
-/** A whole tune: a rhythm, then a note for each beat of it. */
-export function sightTune(level: SightLevel, rand: () => number): SightTune {
+/** The bar each note starts in, counting from 0. */
+export function noteBars(durs: number[], meter: number): number[] {
+  let at = 0;
+  return durs.map((d) => { const bar = Math.floor(at / meter + 1e-9); at += d; return bar; });
+}
+
+/**
+ * Which hand plays each bar of a tune passed between the hands: turns of one or two bars, alternating, starting in
+ * either hand. A phrase of two bars in each hand, or a bar each, as printed beginner pieces do.
+ */
+export function sightHands(bars: number, rand: () => number): Hand[] {
+  const turn = pick([1, 2], rand), first = pick<Hand>(['R', 'L'], rand), other: Hand = first === 'R' ? 'L' : 'R';
+  return Array.from({ length: bars }, (_, b) => (Math.floor(b / turn) % 2 === 0 ? first : other));
+}
+
+/** Degrees of the five-finger position in the key chord (I) and in the dominant's (V and V7). */
+const TONIC_TONES = [0, 2, 4, 7], DOMINANT_TONES = [1, 3, 4, 6];
+
+/**
+ * The left hand's note for each bar under a tune: the key note (0) or the fifth (4), whichever chord the bar's notes
+ * fit better, its first note counting double. The first and last bars are on the key note, as cadences end.
+ */
+export function sightBass(degrees: number[], bars: number[], count: number): number[] {
+  return Array.from({ length: count }, (_, b) => {
+    if (b === 0 || b === count - 1) return 0;
+    let tonic = 0, dominant = 0;
+    degrees.forEach((d, i) => {
+      if (bars[i] !== b) return;
+      const weight = i === 0 || bars[i - 1] !== b ? 2 : 1;
+      if (TONIC_TONES.includes(d)) tonic += weight;
+      if (DOMINANT_TONES.includes(d)) dominant += weight;
+    });
+    return dominant > tonic ? 4 : 0;
+  });
+}
+
+/** A whole tune: a rhythm, then a note for each beat of it, and for both hands who plays what. */
+export function sightTune(level: SightLevel, rand: () => number, minor = false): SightTune {
   const { meter, durs } = sightRhythm(level, rand);
-  return { meter, durs, degrees: sightDegrees(durs.length, level, rand) };
+  const degrees = sightDegrees(durs.length, level, rand, minor), bars = noteBars(durs, meter);
+  if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); return { meter, durs, degrees, hands: bars.map((b) => byBar[b]) }; }
+  if (level.hands === 'together') return { meter, durs, degrees, bass: sightBass(degrees, bars, level.bars) };
+  return { meter, durs, degrees };
 }

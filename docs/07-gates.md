@@ -67,7 +67,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **First attempt counts.** You see the score at the end, not after each note.
 - **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
-  - **Reading:** play from the staff only: known drills, and unseen tunes from the sight-reading drills (stages 1 and 2; stage 2 includes A and D minor).
+  - **Reading:** play from the staff only: known drills, and unseen tunes from the sight-reading drills (every stage from 1; stage 2 includes A and D minor, stage 8 is in minor keys).
   - **Listening:** say major or minor by ear, play back a short tune heard twice, clap back a rhythm, name an interval, name a chord's kind, or name I, IV and V in a progression.
 - **Tempo items** must be played at or above the stage's minimum tempo:
 
@@ -143,8 +143,12 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **`apps/web`:** the test screen, plus the gate shown on the skill map and on Home.
 - **Sight-reading items** are a new tune each time (`sightReading.ts`): four bars in the five-finger position,
   one hand, quarter and half notes in stage 1; 3/4 or 4/4 with eighth pairs, dotted halves and wider moves in stage
-  2, in major keys and in A and D minor (the minor five-finger position, in the minor key signature). They go only in the reading section. *Inference:* the levels follow the boards' first-grade unseen tests in
-  spirit (short, five-finger, hands separately), not any one syllabus's rhythm list.
+  2, in major keys and in A and D minor (the minor five-finger position, in the minor key signature). From stage 3 both
+  hands, as the RCM's piano sight-reading tests grow: passed between the hands (stage 3, RCM Level 1), past the
+  five-finger position (stage 4, Level 2), hands together over a held left hand (stage 5, Levels 3 and 4), eight bars
+  (stage 6, Level 5) and the same in minor keys (stage 8). They go only in the reading section. *Inference:* stages 1
+  and 2 follow the boards' first-grade unseen tests in spirit (short, five-finger, hands separately); the later forms,
+  lengths and keys are RCM's, but the rhythms stay level 2's, since the syllabus prints its note values as images.
 - **Clapping back** a two-bar rhythm on any key, after a bar's count-in (stages 1 and 2, in C only), marks the
   rhythm and not the speed: taps are stretched to the rhythm's length before they are compared.
 - **Listening items** use three more drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a

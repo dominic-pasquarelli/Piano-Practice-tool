@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATES, type GateSpec, drillById, isListening } from '@ppt/curriculum';
+import { GATES, type GateSpec, drillById, isListening, isSightReading } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView, type SkillRecord, dayStart, localDay } from '@ppt/progress';
 import {
   CHECK_DAYS, CHECK_ITEMS, GUIDED_WAIT_MS, type GateBook, type ItemResult, applyResult, buildCheck, buildTest, clearRefresh,
@@ -34,13 +34,14 @@ describe('test sets and the stages they open', () => {
     expect(set.filter((s) => s.drill === 'sight.five')).toHaveLength(6);
     expect(fits('sight.five', 'staff')).toBe(true);
     expect(fits('sight.five', 'memory')).toBe(false);                          // a new tune cannot be played from memory
-    expect(testSet(spec(5)).every((s) => s.hand !== 'B')).toBe(true);          // progressions have no Both
+    expect(testSet(spec(5)).filter((s) => s.drill.startsWith('prog')).every((s) => s.hand !== 'B')).toBe(true);  // progressions have no Both
+    for (const stage of [3, 4, 5, 6]) expect(testSet(spec(stage)).filter((s) => isSightReading(drillById(s.drill)!)).map((s) => s.skill.slice(-3))).toEqual(['C.B', 'G.B', 'F.B']);
     for (const g of GATES) for (const part of g.set) for (const d of part.drills) expect(drillById(d), d).toBeDefined();
   });
 
   it('stage 8 tests its own new skills: minor keys, wider keys, sevenths, every interval and minor chords by ear', () => {
     const set = testSet(spec(8));
-    expect(set).toHaveLength(2 * 3 * 2 + 3 * 2 + 2 * 3 * 2 + 3 + 3 + 1);
+    expect(set).toHaveLength(2 * 3 * 2 + 3 * 2 + 2 * 3 * 2 + 3 + 3 + 1 + 3);
     expect(set.every((s) => drillById(s.drill)!.stage === 8)).toBe(true);
     expect(set.filter((s) => s.drill === 'hear.mchords4').map((s) => s.skill)).toEqual(['hear.mchords4.A.R', 'hear.mchords4.E.R', 'hear.mchords4.D.R']);
     expect(set.filter((s) => s.drill === 'scale2.updown').map((s) => s.key)).toEqual(['D', 'D', 'Bb', 'Bb', 'Eb', 'Eb']);

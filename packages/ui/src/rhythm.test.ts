@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Step } from '@ppt/exercise-engine';
 import { spellMidi } from '@ppt/theory';
-import { barStarts, beamPairs, beatStarts, noteValue } from './rhythm';
+import { barStarts, beamPairs, beatStarts, noteValue, silentBars } from './rhythm';
 import { describeStaff } from './staffText';
 
 describe('writing note lengths', () => {
@@ -29,5 +29,15 @@ describe('writing note lengths', () => {
     const step: Step = { expect: [{ midi: 60, hand: 'R', finger: 1, spelling: spellMidi(60) }], dur: 1, label: 'C' };
     expect(describeStaff({ steps: [step], status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 1, meter: 3 }))
       .toMatch(/^Treble staff, no key signature, 3\/4 time\. 1 step: /);
+  });
+});
+
+describe('rests', () => {
+  it('finds the bars a hand plays nothing in, for a whole-bar rest', () => {
+    const durs = [1, 1, 2, 2, 2, 4, 1, 1, 1, 1];                                 // four bars of 4/4
+    const rightPlays = [true, true, true, false, false, false, true, true, true, true];
+    expect(silentBars(rightPlays, durs, 4)).toEqual([[3, 5], [5, 6]]);
+    expect(silentBars(rightPlays.map((p) => !p), durs, 4)).toEqual([[0, 3], [6, 10]]);
+    expect(silentBars(durs.map(() => true), durs, 4)).toEqual([]);
   });
 });

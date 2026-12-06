@@ -2,7 +2,7 @@ import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Step, StepStatus } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
-import { barStarts, beamPairs, noteValue } from './rhythm';
+import { barStarts, beamPairs, noteValue, silentBars } from './rhythm';
 import { describeStaff } from './staffText';
 
 export interface StaffProps {
@@ -104,36 +104,52 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const top = bottoms[hands[0]]! - 4 * GAP, bot = bottoms[hands[hands.length - 1]]!;
   out.push(<line key="b0" className="ln" x1={4} x2={4} y1={top} y2={bot} />, <line key="b1" className="ln end" x1={width - 4} x2={width - 4} y1={top} y2={bot} />);
 
-  // With a meter: bar lines, and pairs of eighth notes beamed (one hand only), sharing a stem direction and end.
+  // With a meter: bar lines; in each hand, pairs of eighth notes beamed, sharing a stem direction and end; and a
+  // whole-bar rest where a hand has nothing to play (a tune passed between the hands).
   const durs = all.map((s) => s.dur);
   const bars = meter ? barStarts(durs, meter) : new Set<number>();
-  const beams = new Map<number, { up: boolean; end: number; with: number }>();
-  if (meter && hands.length === 1) {
-    const h = hands[0], bottom = bottoms[h]!;
-    const posOf = (s: Step): number[] => s.expect.filter((n) => n.hand === h).map((n) => staffStep(n.spelling) - CLEF[h].bottomStep);
-    const y = (p: number): number => bottom - (p * GAP) / 2;
-    for (const a of beamPairs(durs)) {
-      const j = a - first;
-      if (j < 0 || j + 1 >= steps.length) continue;
-      const pa = posOf(all[a]), pb = posOf(all[a + 1]), ps = [...pa, ...pb];
-      const up = (Math.min(...ps) + Math.max(...ps)) / 2 < 4;
-      const end = up ? Math.min(y(Math.max(...pa)), y(Math.max(...pb))) - 29 : Math.max(y(Math.min(...pa)), y(Math.min(...pb))) + 29;
-      beams.set(j, { up, end, with: j + 1 });
-      beams.set(j + 1, { up, end, with: -1 });
+  const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
+  /** How long a hand's notes in a step are written: their own length if held past the step, else the step's. */
+  const lengthOf = (s: Step, h: Hand): number => inHand(s, h)[0]?.beats ?? s.dur;
+  const beams = new Map<string, { up: boolean; end: number; with: number }>();
+  if (meter) {
+    for (const h of hands) {
+      const bottom = bottoms[h]!;
+      const posOf = (s: Step): number[] => inHand(s, h).map((n) => staffStep(n.spelling) - CLEF[h].bottomStep);
+      const y = (p: number): number => bottom - (p * GAP) / 2;
+      for (const a of beamPairs(durs)) {
+        const j = a - first;
+        if (j < 0 || j + 1 >= steps.length || ![all[a], all[a + 1]].every((s) => inHand(s, h).length && lengthOf(s, h) === 0.5)) continue;
+        const pa = posOf(all[a]), pb = posOf(all[a + 1]), ps = [...pa, ...pb];
+        const up = (Math.min(...ps) + Math.max(...ps)) / 2 < 4;
+        const end = up ? Math.min(y(Math.max(...pa)), y(Math.max(...pb))) - 29 : Math.max(y(Math.min(...pa)), y(Math.min(...pb))) + 29;
+        beams.set(`${h}${j}`, { up, end, with: j + 1 });
+        beams.set(`${h}${j + 1}`, { up, end, with: -1 });
+      }
     }
   }
   steps.forEach((_, i) => {
     if (i > 0 && bars.has(first + i)) out.push(<line key={`bar${i}`} className="ln bar" x1={x0 + dx * i} x2={x0 + dx * i} y1={top} y2={bot} />);
   });
+  if (meter && hands.length > 1) {
+    for (const h of hands) {
+      for (const [a, b] of silentBars(all.map((s) => inHand(s, h).length > 0), durs, meter)) {
+        const from = Math.max(a, first) - first, to = Math.min(b, first + steps.length) - first;
+        if (from >= to) continue;
+        // A whole rest hangs from the staff's fourth line, centred in the bar.
+        out.push(<rect key={`${h}rest${a}`} className="rest" x={x0 + (dx * (from + to)) / 2 - 6} y={bottoms[h]! - 3 * GAP} width={12} height={GAP / 2} />);
+      }
+    }
+  }
 
   steps.forEach((s, i) => {
     const x = x0 + dx * (i + 0.5);
-    const value = meter ? noteValue(s.dur) : { open: s.dur >= 2, stem: true, dotted: false, flag: false };
-    const beam = beams.get(i);
     const parts: ReactElement[] = [];
     for (const h of hands) {
-      const notes = s.expect.filter((n) => n.hand === h);
+      const notes = inHand(s, h);
       if (!notes.length) continue;
+      const len = lengthOf(s, h), beam = beams.get(`${h}${i}`);
+      const value = meter ? noteValue(len) : { open: len >= 2, stem: true, dotted: false, flag: false };
       const hp: ReactElement[] = [];
       const bottom = bottoms[h]!;
       const pos = (n: ExpectedNote): number => staffStep(n.spelling) - CLEF[h].bottomStep;      // 0 = bottom line

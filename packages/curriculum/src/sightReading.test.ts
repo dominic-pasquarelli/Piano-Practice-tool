@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
+  GATES, describeSkill, noteBars, sightBass, sightHands,
 } from './index';
 
 const get = (id: string) => drillById(id)!;
@@ -8,14 +9,14 @@ const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
 describe('sight-reading tunes', () => {
   it('fill whole bars, end on a long note, and fit on one page of the staff', () => {
-    for (const id of [1, 2] as const) {
+    for (const id of [1, 2, 3, 4, 5, 6] as const) {
       const level = SIGHT_LEVELS[id];
       for (let seed = 1; seed < 60; seed++) {
         const { meter, durs } = sightRhythm(level, seeded(seed));
         expect(level.meters).toContain(meter);
         expect(sum(durs)).toBe(meter * level.bars);
         expect(durs[durs.length - 1]).toBeGreaterThanOrEqual(2);
-        expect(durs.length).toBeLessThanOrEqual(SIGHT_MAX_NOTES);
+        expect(durs.length).toBeLessThanOrEqual((SIGHT_MAX_NOTES * level.bars) / 4);   // a page for every four bars
         // No note crosses a bar line.
         let at = 0;
         for (const d of durs) { expect(Math.floor(at / meter)).toBe(Math.floor((at + d - 1e-9) / meter)); at += d; }
@@ -59,7 +60,9 @@ describe('sight-reading tunes', () => {
 
 describe('sight-reading drills', () => {
   it('run on their own unlock line, and their names say so', () => {
-    expect(DRILLS.filter(isSightReading).map((d) => d.id)).toEqual(['sight.five', 'sight.rhythm', 'sight.minor']);
+    expect(DRILLS.filter(isSightReading).map((d) => d.id)).toEqual([
+      'sight.five', 'sight.rhythm', 'sight.minor', 'sight.divided', 'sight.wider', 'sight.together', 'sight.eight', 'sight.mtogether',
+    ]);
     expect(lineOf(get('sight.five'))).toBe('sight');
     expect(lineOf(get('scale.up'))).toBe('play');
     expect(skillTitle('sight.five.G.L')).toBe('Sight-reading in G major, left hand');
@@ -96,5 +99,102 @@ describe('sight-reading drills', () => {
     expect(keysOf(get('sight.minor'))).toHaveLength(12);
     const offered = SKILL_ORDER.filter((r) => r.drill === 'sight.minor').map((r) => r.key);
     expect(offered.slice(0, 6)).toEqual(['A', 'A', 'D', 'D', 'E', 'E']);
+  });
+});
+
+describe('sight-reading past stage 2', () => {
+  const C_RIGHT = [60, 62, 64, 65, 67], C_LEFT = [48, 50, 52, 53, 55];
+
+  it('adds a level a stage, as the RCM’s sight-reading tests grow, each for both hands and in its stage’s test', () => {
+    const drills = ['sight.divided', 'sight.wider', 'sight.together', 'sight.eight', 'sight.mtogether'].map(get);
+    expect(drills.map((d) => d.stage)).toEqual([3, 4, 5, 6, 8]);
+    expect(drills.map((d) => (d.recipe.kind === 'sightRead' ? d.recipe.level : 0))).toEqual([3, 4, 5, 6, 6]);
+    for (const d of drills) {
+      expect(d.hands).toEqual(['B']);
+      expect(GATES.find((g) => g.stage === d.stage)!.set.some((p) => p.drills.includes(d.id)), d.id).toBe(true);
+    }
+    expect(describeSkill(get('sight.divided'), 'C', 'B').subtitle).toBe('Both hands · a new tune each time, passed between the hands');
+    expect(describeSkill(get('sight.eight'), 'C', 'B').subtitle).toBe('Both hands · a new piece each time: eight bars, hands together');
+    expect(skillTitle('sight.mtogether.A.B')).toBe('Sight-reading in A minor, both hands');
+    expect(prerequisites({ drill: 'sight.divided', key: 'C', hand: 'B' })).toEqual([{ drill: 'sight.rhythm', key: 'C', hand: 'R' }, { drill: 'five.major', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'sight.mtogether', key: 'A', hand: 'B' })).toEqual([{ drill: 'sight.eight', key: 'C', hand: 'B' }, { drill: 'sight.minor', key: 'A', hand: 'R' }]);
+  });
+
+  it('passes a tune between the hands a bar or two at a time, each hand in its own five-finger position', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const byBar = sightHands(4, seeded(seed));
+      expect(['RRLL', 'LLRR', 'RLRL', 'LRLR']).toContain(byBar.join(''));
+      const tune = sightTune(SIGHT_LEVELS[3], seeded(seed));
+      expect(tune.hands).toHaveLength(tune.degrees.length);
+      expect(new Set(tune.hands).size).toBe(2);
+      const bars = noteBars(tune.durs, tune.meter);
+      for (let i = 1; i < bars.length; i++) if (bars[i] === bars[i - 1]) expect(tune.hands![i]).toBe(tune.hands![i - 1]);  // a bar is one hand's
+      const ex = expand(get('sight.divided'), 'C', 'B', { variant: seed });
+      expect(ex.steps.every((s) => s.expect.length === 1)).toBe(true);
+      ex.steps.forEach((s, i) => {
+        const n = s.expect[0];
+        expect(n.hand).toBe(tune.hands![i]);
+        expect(n.midi).toBe((n.hand === 'R' ? C_RIGHT : C_LEFT)[tune.degrees[i]]);
+        expect(n.finger).toBe(n.hand === 'R' ? tune.degrees[i] + 1 : 5 - tune.degrees[i]);
+      });
+    }
+  });
+
+  it('goes past the five-finger position up to the octave, with the scale’s fingering', () => {
+    let wide = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[4], seeded(seed));
+      expect(Math.max(...tune.degrees)).toBeLessThanOrEqual(7);
+      if (Math.max(...tune.degrees) > 4) wide++;
+      const ex = expand(get('sight.wider'), 'C', 'B', { variant: seed });
+      ex.steps.forEach((s, i) => {
+        const n = s.expect[0];
+        expect(n.midi).toBe((n.hand === 'R' ? [60, 62, 64, 65, 67, 69, 71, 72] : [48, 50, 52, 53, 55, 57, 59, 60])[tune.degrees[i]]);
+        expect(n.finger).toBe((n.hand === 'R' ? [1, 2, 3, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 3, 2, 1])[tune.degrees[i]]);
+      });
+    }
+    expect(wide).toBeGreaterThan(20);                                          // most tunes use the wider range
+  });
+
+  it('puts the key note or the fifth under each bar, whichever chord the bar fits, starting and ending on the key note', () => {
+    // A bar of re fa re (V7's notes) is over the fifth; a bar of mi sol mi over the key note.
+    expect(sightBass([0, 2, 1, 3, 1, 2, 4, 2, 1, 0], [0, 0, 1, 1, 1, 2, 2, 2, 3, 3], 4)).toEqual([0, 4, 0, 0]);
+    for (let seed = 1; seed < 40; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[5], seeded(seed));
+      expect(tune.bass).toHaveLength(4);
+      expect(tune.bass![0]).toBe(0);
+      expect(tune.bass![3]).toBe(0);
+      expect(tune.bass!.every((d) => d === 0 || d === 4)).toBe(true);
+      const ex = expand(get('sight.together'), 'C', 'B', { variant: seed });
+      const bars = noteBars(tune.durs, tune.meter);
+      ex.steps.forEach((s, i) => {
+        const left = s.expect.filter((n) => n.hand === 'L'), right = s.expect.filter((n) => n.hand === 'R');
+        expect(right.map((n) => n.midi)).toEqual([C_RIGHT[tune.degrees[i]]]);
+        const barStart = i === 0 || bars[i] !== bars[i - 1];
+        expect(left).toHaveLength(barStart ? 1 : 0);
+        if (barStart) expect(left[0]).toMatchObject({ midi: tune.bass![bars[i]] === 0 ? 48 : 55, finger: tune.bass![bars[i]] === 0 ? 5 : 1, beats: tune.meter });
+      });
+    }
+  });
+
+  it('runs eight bars at level 6, in minor in stage 8 with the minor key signature', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[6], seeded(seed));
+      expect(tune.bass).toHaveLength(8);
+      expect(tune.durs.reduce((a, b) => a + b, 0)).toBe(tune.meter * 8);
+    }
+    // In minor, the raised seventh (G♯ in A minor) comes from the fifth or the octave and steps up to the key note.
+    for (let seed = 1; seed < 60; seed++) {
+      const d = sightTune(SIGHT_LEVELS[6], seeded(seed), true).degrees;
+      for (let i = 1; i < d.length; i++) {
+        if (d[i] === 6) expect([4, 7]).toContain(d[i - 1]);
+        if (d[i - 1] === 6) expect(d[i]).toBe(7);
+      }
+    }
+    const ex = expand(get('sight.mtogether'), 'A', 'B', { variant: 2 });
+    expect(ex.signature).toEqual(expand(get('minor.up'), 'A', 'R').signature);
+    const left = ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi));
+    expect(left.every((m) => m === 57 || m === 64)).toBe(true);               // A3 or E4: the key note or the fifth
+    expect(left[0]).toBe(57);
   });
 });

@@ -4,6 +4,8 @@ import type { KeySignature, Spelled, SpelledPitch } from '@ppt/theory';
 export interface ExpectedNote extends FingeredNote {
   /** How the note is written, for labels and the staff. */
   spelling: SpelledPitch;
+  /** Its written length in beats, when it is held past its step: a left-hand note under a moving tune. */
+  beats?: number;
 }
 
 export interface Step {

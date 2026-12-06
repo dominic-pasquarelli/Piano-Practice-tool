@@ -41,3 +41,17 @@ export function beamPairs(durs: number[]): number[] {
   }
   return out;
 }
+
+/**
+ * Bars in which a hand plays nothing, as [first step, step after the last]: each is written with a whole-bar rest.
+ * `plays` says, step by step, whether the hand has a note there.
+ */
+export function silentBars(plays: boolean[], durs: number[], meter: number): [number, number][] {
+  const edges = [0, ...[...barStarts(durs, meter)].sort((a, b) => a - b), durs.length];
+  const out: [number, number][] = [];
+  for (let k = 0; k + 1 < edges.length; k++) {
+    const [a, b] = [edges[k], edges[k + 1]];
+    if (!plays.slice(a, b).some(Boolean)) out.push([a, b]);
+  }
+  return out;
+}

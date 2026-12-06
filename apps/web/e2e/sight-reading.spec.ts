@@ -1,6 +1,7 @@
 import { drillById, expand } from '@ppt/curriculum';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { fakeMidi, sendMidi } from './midi';
 
 /** Computer keys for the C position from middle C, by the names the staff gives screen readers. */
 const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F 4': 'f', 'G 4': 'g' };
@@ -9,6 +10,23 @@ const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F
 async function staffNotes(page: Page): Promise<string[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
   return label.match(/ steps?: ([^.]+)\./)![1].split(', ');
+}
+
+const LETTER_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** The steps on the staff's page, each as its MIDI notes, read from its description ("…: chord C 3 G 4, F 4, …"). */
+async function pageSteps(page: Page): Promise<number[][]> {
+  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
+  return label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').map((s) =>
+    [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
+}
+
+/** Play steps from the stand-in MIDI keyboard: each step's notes down together, then up. */
+async function playSteps(page: Page, steps: number[][]): Promise<void> {
+  for (const notes of steps) {
+    for (const m of notes) await sendMidi(page, [0x90, m, 100]);
+    for (const m of notes) await sendMidi(page, [0x80, m, 0]);
+  }
 }
 
 test.describe('Sight-reading', () => {
@@ -60,6 +78,44 @@ test.describe('Sight-reading', () => {
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
     expect(saved['sight.minor.D.R']).toMatchObject({ attempts: 1, recent: [1] });
+  });
+
+  test('a tune between the hands: both staves, a whole-bar rest where a hand has nothing to play, played from the staff', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: tunes between the hands').click();
+    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [34]\/4 time\. \d+ steps: /);
+    await expect(page.locator('svg.staff rect.rest')).toHaveCount(4);            // each of the four bars is one hand's
+    const steps = await pageSteps(page);
+    expect(steps.every((s) => s.length === 1)).toBe(true);                       // one note at a time
+    expect(steps.some(([m]) => m < 60) && steps.some(([m]) => m >= 60)).toBe(true);
+    await playSteps(page, steps);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.locator('.summary')).toContainText(`${steps.length} of ${steps.length} steps clean`);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['sight.divided.C.B']).toMatchObject({ attempts: 1, recent: [1] });
+  });
+
+  test('eight bars hands together: a page at a time, the left hand holding a note through each bar', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: eight bars, hands together').click();
+    const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [34]\/4 time\. Steps 1 to 16 of \d+: chord C 3 /);
+    await expect(staff.locator('text.page')).toHaveText('1 / 2');
+    await expect(staff.locator('rect.rest')).toHaveCount(0);
+    await expect(staff.locator('.hp.h-L .head.open').first()).toBeVisible();     // held a bar: a whole or dotted half note
+    const first = await pageSteps(page);
+    await playSteps(page, first);
+    await expect(staff.locator('text.page')).toHaveText('2 / 2');
+    const rest = await pageSteps(page);
+    const left = [...first, ...rest].flat().filter((m) => m < 60);               // the right hand plays from middle C up
+    expect(left.every((m) => m === 48 || m === 55)).toBe(true);                  // the left hand: the key note or the fifth
+    expect(left[left.length - 1]).toBe(48);                                      // and the last bar is on the key note
+    await playSteps(page, rest);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    const n = first.length + rest.length;
+    await expect(page.locator('.summary')).toContainText(`${n} of ${n} steps clean`);
   });
 
   test('in a stage test, a sight-reading item is an unseen tune, the same one if the test is resumed', async ({ app, page }) => {

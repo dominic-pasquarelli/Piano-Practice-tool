@@ -5,7 +5,7 @@ import {
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
-import { SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
+import { SIGHT_LEVELS, type SightLevelId, noteBars, sightTune } from './sightReading';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -45,8 +45,9 @@ export type Recipe =
    */
   | { kind: 'hearChords'; chords: number; mode?: Mode }
   /**
-   * Sight-reading: a new tune in the five-finger position every run, read from the staff (sightReading.ts). The
-   * tune comes from the `variant` passed to `expand`. In minor it is in the key's parallel minor.
+   * Sight-reading: a new tune every run, read from the staff (sightReading.ts), at a level: one hand in the
+   * five-finger position, then both hands, then past the position. The tune comes from the `variant` passed to
+   * `expand`. In minor it is in the key's parallel minor.
    */
   | { kind: 'sightRead'; level: SightLevelId; mode?: Mode }
   /**
@@ -261,13 +262,19 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         kind: 'sequence',
       };
     }
-    case 'sightRead': return {
-      title: `Sight-reading in ${k} ${mode}`,
-      what: recipe.level === 1 ? 'a new tune each time, read from the staff' : 'a new tune each time, with rhythms',
-      kind: 'sequence',
-    };
+    case 'sightRead': return { title: `Sight-reading in ${k} ${mode}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
   }
 }
+
+/** What each sight-reading level asks, for the drill's subtitle. */
+const SIGHT_WHAT: Record<SightLevelId, string> = {
+  1: 'a new tune each time, read from the staff',
+  2: 'a new tune each time, with rhythms',
+  3: 'a new tune each time, passed between the hands',
+  4: 'a new tune each time, between the hands and past five notes',
+  5: 'a new tune each time, hands together',
+  6: 'a new piece each time: eight bars, hands together',
+};
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
 export function describeSkill(template: DrillTemplate, key: string, hand: HandChoice): { title: string; subtitle: string } {
@@ -437,11 +444,22 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       // Harmonic minor's first five notes are the minor five-finger position.
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
-    // A tune in the five-finger position: each note is the position's step for its degree, lasting its length.
+    // A tune: each note is its hand's step for its degree, in the five-finger position or a scale's octave, lasting
+    // its length. Hands together, a bar's first step also holds the left hand's note for the bar.
     case 'sightRead': {
-      const position = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
-      const tune = sightTune(SIGHT_LEVELS[recipe.level], seeded(opts.variant ?? 0));
-      steps = tune.degrees.map((deg, i) => ({ ...position[deg], dur: tune.durs[i] }));
+      const level = SIGHT_LEVELS[recipe.level];
+      const fingers = level.span === 5 ? fiveFingerFingering
+        : (h: Hand): Finger[] => scaleFingering(scale === 'harmonicMinor' ? 'harmonicMinor' : 'major', pcOfName(tonic), h)!;
+      const position = (h: Hand): Step[] => lineSteps(tonic, scale, level.span, fingers, h, 'up', ctx);
+      const lines: Record<Hand, Step[]> = { R: position('R'), L: position('L') };
+      const bass = lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx);
+      const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor'), bars = noteBars(tune.durs, tune.meter);
+      const alone: Hand = hand === 'L' ? 'L' : 'R';
+      steps = tune.degrees.map((deg, i): Step => {
+        const step = { ...lines[tune.hands?.[i] ?? alone][deg], dur: tune.durs[i] };
+        if (!tune.bass || (i > 0 && bars[i] === bars[i - 1])) return step;
+        return { ...step, expect: [{ ...bass[tune.bass[bars[i]]].expect[0], beats: tune.meter }, ...step.expect] };
+      });
       meter = tune.meter;
       break;
     }
