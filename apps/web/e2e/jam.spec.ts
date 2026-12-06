@@ -53,6 +53,19 @@ test.describe('Jam in minor and call and response', () => {
     await expect(page.locator('.jam-now .eyebrow')).toHaveText('Jam · i – iv – V – i in C♯ minor');
   });
 
+  test('over the major V, the scale dots swap the minor seventh for the leading note', async ({ page }) => {
+    await page.getByRole('group', { name: 'Minor progressions' }).getByRole('button', { name: 'i – iv – V – i' }).click();
+    await page.getByRole('group', { name: 'Scale' }).getByRole('button', { name: 'minor pentatonic' }).click();
+    const bFlat = page.locator('.kb .key[data-midi="70"]'), b = page.locator('.kb .key[data-midi="71"]');
+    await expect(bFlat).toHaveClass(/\btone\b/);
+    await expect(b).not.toHaveClass(/\btone\b/);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('.jam-now .name')).toHaveText('G', { timeout: 10000 });
+    await expect(b).toHaveClass(/\btone\b/);
+    await expect(bFlat).not.toHaveClass(/\btone\b/);
+    await page.getByRole('button', { name: 'Stop' }).click();
+  });
+
   test('echo: the app plays a call, then judges the answer', async ({ app, page }) => {
     await page.getByRole('group', { name: 'Call and response' }).getByRole('button', { name: 'Echo' }).click();
     const phase = page.locator('.call-phase');

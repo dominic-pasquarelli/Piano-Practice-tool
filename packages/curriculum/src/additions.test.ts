@@ -68,6 +68,8 @@ describe('orientation', () => {
   });
   it('asks for the notes of the key in a mixed order, from the name alone', () => {
     expect(labels('orient.find', 'D', 'R')).toBe('D A F♯ B E G C♯ D');
+    expect(ex('orient.find', 'D', 'R').steps[2].detail).toBe('Degree 3: the lowest of the three black keys');          // F♯
+    expect(ex('orient.find', 'F#', 'R').steps.find((s) => s.label === 'E♯')!.detail).toBe('Degree 7: the white key F, just left of the three black keys');
     expect(drillById('orient.find')!.recall).toBe(true);
   });
   it('finds the tonic in every octave of the keyboard, left hand below middle C', () => {

@@ -18,6 +18,15 @@ describe('progress', () => {
     expect(s.get('x')).toMatchObject({ attempts: 5, best: 1, bestBpm: 80 });
     expect(s.mastery('x', 11 + STALE_AFTER_MS)).toBe('stale');
   });
+  it('does not call a skill stale while it waits for a long review, only once that review is a week overdue', () => {
+    let r: SkillRecord | undefined;
+    for (const day of [0, 1, 4, 11]) r = applyAttempt(r, 'x', { accuracy: 1, mode: 'wait', at: day * DAY_MS });
+    expect(dueAt(r!) - r!.lastPlayed).toBe(16 * DAY_MS);
+    const at = (days: number): number => r!.lastPlayed + days * DAY_MS;
+    expect(masteryOf(r, at(15))).toBe('solid');                                 // beyond 14 days, review not yet due
+    expect(masteryOf(r, at(22))).toBe('solid');                                 // due 6 days ago
+    expect(masteryOf(r, at(24))).toBe('stale');                                 // due 8 days ago
+  });
   it('persists and reloads, and survives corrupt storage', () => {
     const kv = mem();
     new ProgressStore(kv).record('x', { accuracy: 1, mode: 'wait', at: 1 });

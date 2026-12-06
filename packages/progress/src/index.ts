@@ -44,7 +44,10 @@ export const RECENT_KEPT = 5;
 export const SOLID_ACCURACY = 0.9;
 export const SOLID_RUN = 3;
 export const DAY_MS = 24 * 3600 * 1000;
+/** A solid skill goes stale after this long unplayed... */
 export const STALE_AFTER_MS = 14 * DAY_MS;
+/** ...but never before its review has been due for this long, so a skill on a long review interval is not stale while it waits. */
+export const STALE_GRACE_MS = 7 * DAY_MS;
 /** Expanding review intervals in days. A good run that was due moves one step out; a poor run goes back to the first. */
 export const REVIEW_DAYS = [1, 3, 7, 16];
 
@@ -68,7 +71,7 @@ export function masteryOf(r: SkillRecord | undefined, now: number): Mastery {
   if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
   const run = r.recent.slice(-SOLID_RUN);
   if (run.length < SOLID_RUN || run.some((a) => a < SOLID_ACCURACY)) return 'learning';
-  return now - r.lastPlayed > STALE_AFTER_MS ? 'stale' : 'solid';
+  return now > Math.max(r.lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS) ? 'stale' : 'solid';
 }
 
 export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {

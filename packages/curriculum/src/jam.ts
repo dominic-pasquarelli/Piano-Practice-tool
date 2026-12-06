@@ -30,6 +30,8 @@ export interface JamChord {
   tones: number[];
   /** What the backing plays: a bass root (C2–B2) plus a voice-led close triad (C3–B3). */
   backing: number[];
+  /** Chord tones from outside the key, each with the key note of the same letter it alters (B♭ → B in C minor's V). */
+  altered: { from: number; to: number }[];
 }
 
 export interface Jam {
@@ -38,7 +40,7 @@ export interface Jam {
   subtitle: string;
   /** Spelling context: the key's scale (the chosen scale when it has seven notes). */
   context: Spelled[];
-  /** Pitch classes of the scale to improvise with. */
+  /** Pitch classes of the scale to improvise with. While a chord plays, use `chordScaleTones`. */
   scaleTones: number[];
   chords: JamChord[];
 }
@@ -53,13 +55,18 @@ export function expandJam(t: JamTemplate, key: string, scale: ScaleType): Jam {
   const mode = t.mode ?? 'major';
   const tonic = mode === 'minor' ? minorTonic(key) : key;
   const context = scaleNotes(tonic, SEVEN_NOTE.includes(scale) ? scale : mode);
+  const keyNotes = scaleNotes(tonic, mode);
   let near: number[] | number = CHORD_CENTRE;
   const chords = t.numerals.map((numeral) => {
     const chord = chordFromNumeral(tonic, numeral, mode);
     const tones = chord.tones.map(pcOf);
     const v = closestVoicing(tones, near, CHORD_RANGE);
     near = v.midis;
-    return { numeral, symbol: chordSymbol(chord), beats: t.beats, tones, backing: [BASS_FLOOR + mod(tones[0] - BASS_FLOOR, 12), ...v.midis] };
+    const altered = chord.tones.flatMap((n) => {
+      const same = keyNotes.find((k) => k.letter === n.letter);
+      return same && pcOf(same) !== pcOf(n) ? [{ from: pcOf(same), to: pcOf(n) }] : [];
+    });
+    return { numeral, symbol: chordSymbol(chord), beats: t.beats, tones, backing: [BASS_FLOOR + mod(tones[0] - BASS_FLOOR, 12), ...v.midis], altered };
   });
   const k = noteName(context[0]);
   return {
@@ -70,6 +77,16 @@ export function expandJam(t: JamTemplate, key: string, scale: ScaleType): Jam {
     scaleTones: scaleNotes(tonic, scale).map(pcOf),
     chords,
   };
+}
+
+/**
+ * The scale to use while one chord plays. A chord tone from outside the key (the raised seventh of the
+ * major V in a minor key) takes the place of the scale note it alters, so the lit notes never rub
+ * against the chord: over E major in A minor, G♯ replaces G. Teachers give the same advice for
+ * pentatonic and blues over a minor key's V.
+ */
+export function chordScaleTones(jam: Jam, chordIndex: number): number[] {
+  return jam.scaleTones.map((pc) => jam.chords[chordIndex].altered.find((a) => a.from === pc)?.to ?? pc);
 }
 
 /** One note of a call phrase, in beats from the start of its bar. */
@@ -97,15 +114,15 @@ function random(seed: number): () => number {
 }
 
 /**
- * A short call for call-and-response over one chord of a jam: three to five notes of the jam's scale,
+ * A short call for call-and-response over one chord of a jam: three to five notes of the jam's scale (as it is over that chord),
  * moving by small steps, starting and ending on a chord tone. The same seed gives the same phrase.
  */
 export function makePhrase(jam: Jam, chordIndex: number, seed: number, range = PHRASE_RANGE): PhraseNote[] {
   const rnd = random(seed);
   const pick = <T>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
-  const chordTones = jam.chords[chordIndex].tones;
+  const chordTones = jam.chords[chordIndex].tones, scale = chordScaleTones(jam, chordIndex);
   const notes: number[] = [];
-  for (let m = range.lo; m <= range.hi; m++) if (jam.scaleTones.includes(mod(m, 12))) notes.push(m);
+  for (let m = range.lo; m <= range.hi; m++) if (scale.includes(mod(m, 12))) notes.push(m);
   const isChordTone = (i: number): boolean => chordTones.includes(mod(notes[i], 12));
   // Start on a chord tone in the lower octave of the range (any scale note if the scale has none of them).
   const low = notes.map((_, i) => i).filter((i) => notes[i] < range.lo + 12);

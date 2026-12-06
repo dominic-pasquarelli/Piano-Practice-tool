@@ -2,7 +2,7 @@ import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
-  diatonicChords, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
+  diatonicChords, keyLandmark, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 
 /** Which hand(s) play: left, right or both. */
@@ -203,7 +203,8 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       const midis = scaleMidi(tonic, 'major', OCTAVE.R, 8);
       steps = FIND_ORDER.map((i) => {
         const sp = spellMidi(midis[i], ctx);
-        return { expect: [note(midis[i], 'R', 2, ctx)], dur: 1, label: noteName(sp), roman: String((i % 7) + 1), detail: i === 7 ? 'The tonic, an octave up' : `Scale degree ${i + 1}` };
+        const where = keyLandmark(sp);
+        return { expect: [note(midis[i], 'R', 2, ctx)], dur: 1, label: noteName(sp), roman: String((i % 7) + 1), detail: i === 7 ? `The tonic, an octave up: ${where}` : `Degree ${i + 1}: ${where}` };
       });
       break;
     }

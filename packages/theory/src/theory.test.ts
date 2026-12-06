@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAJOR_KEYS, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, diatonicChords, midiOf,
-  noteName, parseNote, pcOf, recogniseChord, scaleMidi, scaleNotes, spellMidi, spokenNoteName, spokenPitchName, staffStep, voicingsWithin,
+  noteName, parseNote, pcOf, keyLandmark, recogniseChord, scaleMidi, scaleNotes, spellMidi, spokenNoteName, spokenPitchName, staffStep, voicingsWithin,
 } from './index';
 
 const names = (tonic: string, type: Parameters<typeof scaleNotes>[1] = 'major') => scaleNotes(tonic, type).map(noteName).join(' ');
+
+describe('keyLandmark', () => {
+  const where = (n: string): string => keyLandmark(parseNote(n));
+  it('finds white and black keys from the black-key groups', () => {
+    expect(where('C')).toBe('just left of the two black keys');
+    expect(where('A')).toBe('in the second gap of the three black keys');
+    expect(where('Eb')).toBe('the upper of the two black keys');
+    expect(where('F#')).toBe('the lowest of the three black keys');
+  });
+  it('says which white key a sharp or flat spelling lands on', () => {
+    expect(where('E#')).toBe('the white key F, just left of the three black keys');
+    expect(where('Cb')).toBe('the white key B, just right of the three black keys');
+  });
+});
 
 describe('pitch', () => {
   it('names notes in words for screen readers', () => {

@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
-import { JAMS, expandJam, jamScales } from '@ppt/curriculum';
+import { JAMS, chordScaleTones, expandJam, jamScales } from '@ppt/curriculum';
 import { type ScaleType, SCALE_LABEL, mod, noteName, spellMidi } from '@ppt/theory';
 import { Keyboard, keyNamer, toneMarks } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
@@ -48,10 +48,11 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const shown = now ?? jam.chords[0];
   const next = jam.chords[seg >= 0 ? (seg + 1) % n : 0];
   const countIn = clock.running && clock.playhead < 0 ? Math.ceil(-clock.playhead) : null;
-  const marks = useMemo(() => toneMarks(show.scale ? jam.scaleTones : [], show.chord ? shown.tones : []), [jam, shown, show]);
+  const scaleNow = useMemo(() => chordScaleTones(jam, Math.max(0, seg)), [jam, seg]);
+  const marks = useMemo(() => toneMarks(show.scale ? scaleNow : [], show.chord ? shown.tones : []), [scaleNow, shown, show]);
   const nameOf = useMemo(() => keyNamer(jam.context), [jam]);
   const lastText = last == null ? '' : `${noteName(spellMidi(last, jam.context))}: ${
-    shown.tones.includes(mod(last, 12)) ? 'chord tone' : jam.scaleTones.includes(mod(last, 12)) ? 'in the scale' : 'outside the scale'}`;
+    shown.tones.includes(mod(last, 12)) ? 'chord tone' : scaleNow.includes(mod(last, 12)) ? 'in the scale' : 'outside the scale'}`;
 
   return (
     <main id="main" className="jam">
@@ -122,6 +123,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
         </div>
         <p className="note">
           Small dots are notes of the scale; large dots are the notes of the chord playing now. Any dotted note fits; chord tones are the safest place to land.
+          When a chord brings in a note from outside the key, like the major chord on V in a minor key, its note takes the place of the scale note it alters while it plays.
           Turn the dots off when you can find the notes without them. <kbd>Space</kbd> starts and stops.
           With call and response on, the app plays a short phrase over one chord and you reply over the next; with the scale dots on, its keys light as it plays.
         </p>

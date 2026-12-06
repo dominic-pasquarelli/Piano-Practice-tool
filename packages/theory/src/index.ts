@@ -4,3 +4,4 @@ export * from './chord';
 export * from './key';
 export * from './voicing';
 export * from './signature';
+export * from './landmark';
