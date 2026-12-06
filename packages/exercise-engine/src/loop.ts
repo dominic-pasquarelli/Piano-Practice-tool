@@ -45,6 +45,9 @@ export class LoopClock {
   /** Beat within the current bar, 0-based (count-in included). */
   get beatInBar(): number { return ((Math.floor(this.playhead) % this.beatsPerBar) + this.beatsPerBar) % this.beatsPerBar; }
 
+  /** Where the playhead is (or was) at a time, e.g. when a note was played between two frames. */
+  playheadAt(nowMs: number): number { return (nowMs - this.startMs) / this.beatMs - this.countIn; }
+
   /** Segment playing at a playhead position, wrapping round the loop; -1 during the count-in. */
   segmentAt(beat: number): number {
     if (beat < 0) return -1;
@@ -76,7 +79,7 @@ export class LoopClock {
   tick(nowMs: number): LoopEvent[] {
     if (!this.running) return [];
     const events: LoopEvent[] = [];
-    this.playhead = (nowMs - this.startMs) / this.beatMs - this.countIn;
+    this.playhead = this.playheadAt(nowMs);
     const beat = Math.floor(this.playhead);
     if (beat !== this.lastBeat) {
       this.lastBeat = beat;

@@ -38,7 +38,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const listener = useMemo(() => combineListeners(call.listener, stats.listener), [call.listener, stats.listener]);
   const { clock, start, stop } = useJam(jam, bpm, sound, listener);
   const statsText = jamStatsText(stats.stat);
-  const down = useNotes((e) => { if (e.kind === 'on') { setLast(e.midi); call.onNote(e.midi); } });
+  const down = useNotes((e) => { if (e.kind === 'on') { setLast(e.midi); call.onNote(e.midi, clock.running ? clock.playheadAt(e.time) : undefined); } });
   useEffect(() => { keyboard.base = 60; }, []);
 
   useShortcuts({ Space: () => (clock.running ? stop() : start()) });

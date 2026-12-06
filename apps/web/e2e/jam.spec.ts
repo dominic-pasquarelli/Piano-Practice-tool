@@ -86,6 +86,21 @@ test.describe('Jam in minor and call and response', () => {
     await expect(page.locator('.call-phase')).toHaveText('Your turn: answer', { timeout: 8000 });
     await expect(page.locator('.call-feedback')).toHaveText('No answer heard. Play anything while it says "Your turn".', { timeout: 5000 });
   });
+
+  test("answer: also says how the answer's rhythm compares with the call's", async ({ page }) => {
+    await page.getByRole('group', { name: 'Call and response' }).getByRole('button', { name: 'Answer' }).click();
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.locator('.call-phase')).toHaveText('Your turn: answer', { timeout: 8000 });
+    for (const key of ['a', 'd', 'g']) {                                   // a beat apart at 160 bpm
+      await page.keyboard.down(key);
+      await page.waitForTimeout(300);
+      await page.keyboard.up(key);
+      await page.waitForTimeout(75);
+    }
+    await expect(page.locator('.call-feedback'))
+      .toHaveText(/ (Same rhythm as the call\.|The call went [1-4& ]+; you played [1-4& ]+\. Answering in the call's rhythm is a good start\.)$/, { timeout: 5000 });
+    await page.getByRole('button', { name: 'Stop' }).click();
+  });
 });
 
 test.describe('Jam stats', () => {

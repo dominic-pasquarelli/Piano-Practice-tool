@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Jam, type PhraseNote, makePhrase } from '@ppt/curriculum';
-import { echoScore } from '@ppt/exercise-engine';
+import { countRhythm, echoScore, rhythmScore } from '@ppt/exercise-engine';
 import { mod, noteName, spellMidi } from '@ppt/theory';
 import { audio } from './services';
 import type { JamListener } from './useJam';
@@ -15,8 +15,8 @@ export interface CallView {
   /** Notes of the call while they sound, for lighting the keys. */
   lit: Map<number, 'hit'>;
   listener: JamListener;
-  /** Feed every note-on the player makes. */
-  onNote(midi: number): void;
+  /** Feed every note-on the player makes, with the jam's playhead when it was played. */
+  onNote(midi: number, beat?: number): void;
 }
 
 /** How one call went, for statistics. */
@@ -40,15 +40,37 @@ interface CallState {
   phrase: (PhraseNote & { played?: boolean })[];
   call: number[];
   answer: number[];
+  /** Playhead (beats) of each answer note, when known. */
+  answerAt: number[];
+  /** Where the call's bar and the answer's bar start, in beats. */
+  callBar: number;
+  answerBar: number;
   /** Beat from which notes count as the answer. */
   answerFrom: number | null;
   answering: boolean;
   answerChord: number;
 }
-const fresh = (): CallState => ({ count: 0, seed: Math.floor(Math.random() * 1e9), phrase: [], call: [], answer: [], answerFrom: null, answering: false, answerChord: 0 });
+const fresh = (): CallState => ({
+  count: 0, seed: Math.floor(Math.random() * 1e9), phrase: [], call: [], answer: [], answerAt: [], callBar: 0, answerBar: 0,
+  answerFrom: null, answering: false, answerChord: 0,
+});
+
+/** Onsets of a call and its answer, each in beats from the start of its own bar. */
+export interface CallRhythm {
+  call: number[];
+  answer: number[];
+}
+
+/** About the answer's rhythm: answering in the call's rhythm is the first thing teachers ask for. */
+export function rhythmFeedback(r: CallRhythm): string {
+  if (r.answer.length < 2) return '';
+  const score = rhythmScore(r.call, r.answer);
+  return score.same ? 'Same rhythm as the call.'
+    : `The call went ${countRhythm(r.call)}; you played ${countRhythm(r.answer)}. Answering in the call's rhythm is a good start.`;
+}
 
 /** What to tell the player about an answer. Plain sentences: this is the only feedback Jam gives. */
-export function callFeedback(mode: CallMode, jam: Jam, call: number[], answer: number[], chordIndex: number): string {
+export function callFeedback(mode: CallMode, jam: Jam, call: number[], answer: number[], chordIndex: number, rhythm?: CallRhythm): string {
   const name = (m: number): string => noteName(spellMidi(m, jam.context));
   const callNames = call.map(name).join(' ');
   if (mode === 'echo') {
@@ -59,9 +81,11 @@ export function callFeedback(mode: CallMode, jam: Jam, call: number[], answer: n
   if (!answer.length) return 'No answer heard. Play anything while it says "Your turn".';
   const chord = jam.chords[chordIndex], last = answer[answer.length - 1];
   const tones = chord.tones.map((pc) => noteName(spellMidi(60 + mod(pc - 60, 12), jam.context))).join(', ');
-  return chord.tones.includes(mod(last, 12))
+  const landing = chord.tones.includes(mod(last, 12))
     ? `You answered with ${answer.length} notes and landed on ${name(last)}, a chord tone of ${chord.symbol}.`
     : `You landed on ${name(last)}. Try ending on ${tones}: the notes of ${chord.symbol}.`;
+  const beat = rhythm ? rhythmFeedback(rhythm) : '';
+  return beat ? `${landing} ${beat}` : landing;
 }
 
 /**
@@ -89,7 +113,9 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
       s.answering = false;
       const { mode: m, jam: j, onJudged: report } = cur.current;
       if (m === 'off') return;
-      setFeedback(callFeedback(m, j, s.call, s.answer, s.answerChord));
+      const timed = s.answerAt.length === s.answer.length;
+      const rhythm = timed ? { call: s.phrase.map((n) => n.beat - s.callBar), answer: s.answerAt.map((b) => b - s.answerBar) } : undefined;
+      setFeedback(callFeedback(m, j, s.call, s.answer, s.answerChord, rhythm));
       const echo = echoScore(s.call, s.answer);
       report?.({ mode: m, answered: s.answer.length > 0, matched: echo.matched, total: echo.total });
     };
@@ -100,12 +126,14 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
         const s = st.current;
         if (s.count++ % 2 === 0) {
           judge();
+          s.callBar = beat;
           s.phrase = makePhrase(j, index, s.seed + s.count).map((n) => ({ ...n, beat: beat + n.beat }));
           s.call = s.phrase.map((n) => n.midi);
           s.answerFrom = beat + j.chords[index].beats - EARLY_BEATS;
           setPhase('listen');
         } else {
           s.answerChord = index;
+          s.answerBar = beat;
           setPhase('answer');
         }
       },
@@ -118,7 +146,7 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
           light(n.midi, true);
           timers.current.push(window.setTimeout(() => { audio.noteOff(n.midi); light(n.midi, false); }, n.dur * beatMs * 0.9));
         }
-        if (s.answerFrom != null && playhead >= s.answerFrom) { s.answerFrom = null; s.answer = []; s.answering = true; }
+        if (s.answerFrom != null && playhead >= s.answerFrom) { s.answerFrom = null; s.answer = []; s.answerAt = []; s.answering = true; }
       },
       stop() {
         timers.current.forEach((t) => clearTimeout(t));
@@ -134,5 +162,13 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
   // Changing mode starts the call pattern over at the next chord.
   useEffect(() => { listener.stop?.(); setFeedback(null); }, [mode, listener]);
 
-  return { phase, feedback, lit, listener, onNote: (midi) => { if (st.current.answering) st.current.answer.push(midi); } };
+  return {
+    phase, feedback, lit, listener,
+    onNote: (midi, beat) => {
+      const s = st.current;
+      if (!s.answering) return;
+      s.answer.push(midi);
+      if (beat != null) s.answerAt.push(beat);
+    },
+  };
 }
