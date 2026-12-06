@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DRILLS, type HandChoice, drillById, expand, isListening } from '@ppt/curriculum';
+import { DRILLS, type HandChoice, drillById, expand, freshSeed, isListening, isSightReading } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
@@ -71,9 +71,15 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const template = (item && drillById(item.drill)) || drillById(drillId) || DRILLS[0];
   const key = item?.key ?? keyName;
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
-  const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
+  // Sight-reading: a new tune for every run, so it is always read from the staff.
+  const fresh = isSightReading(template);
+  const [variant, setVariant] = useState(freshSeed);
+  const newTune = (): void => setVariant(freshSeed());
+  const exercise = useMemo(() => expand(template, key, hand, fresh ? { variant } : {}), [template, key, hand, fresh, variant]);
+  /** What a drill is always played from, whatever is picked: the name alone (finding notes), or the staff (sight-reading). */
+  const fixedSight: Sight | null = template.recall ? 'memory' : fresh ? 'staff' : null;
   /** A refresh item in a session is played the way it was tested; otherwise the player chooses. */
-  const shown: Sight = item?.see === 'memory' || item?.see === 'staff' || item?.see === 'keys' ? item.see : sight;
+  const shown: Sight = fixedSight ?? (item?.see === 'memory' || item?.see === 'staff' || item?.see === 'keys' ? item.see : sight);
   /** From memory, or a drill that is always played from the name alone (finding notes). */
   const recall = shown === 'memory' || !!template.recall;
   /** Reading: the staff, and nothing on the keys. */
@@ -158,8 +164,9 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const upNext = active && active.index + 1 < active.items.length ? listItems([active.items[active.index + 1]])[0] : null;
   const sessionNext = upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null;
   const waiting = mode === 'tempo' && !run.running;
+  const again = (): void => (fresh ? newTune() : mode === 'tempo' ? start() : reset());
   useActions({
-    start: () => (mode === 'tempo' ? start() : reset()),
+    start: () => (fin ? again() : mode === 'tempo' ? start() : reset()),
     loop: () => setLoop((v) => !v),
     next: () => (active ? onSessionNext() : setDrillId(nextDrill.id)),
     slower: () => setBpm((b) => Math.max(40, b - 10)),
@@ -177,12 +184,12 @@ function DrillPractice(props: PracticeProps): ReactElement {
             <div className="eyebrow">Play now</div>
             <div className="row" aria-live="polite">
               <span className="name">{fin ? '✓' : reading ? `Step ${run.step + 1}` : step.label}</span>
-              <span className="fn">{fin ? 'All steps played' : reading ? 'Read it from the staff' : step.detail}</span>
+              <span className="fn">{fin ? 'All steps played' : fresh && run.step === 0 && !run.status.length ? 'A new tune: read it through first, then play' : reading ? 'Read it from the staff' : step.detail}</span>
               {cueMotion?.gesture && !fin && guided ? <span className={`cue h-${cueMotion.hand}`}>{GESTURE_LABEL[cueMotion.gesture]}</span> : null}
             </div>
             {recall && !fin
               ? <p className="recall-note">From memory: find the notes from the name alone. The staff comes back when you finish.</p>
-              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} />}
+              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} meter={exercise.meter} />}
           </section>
           <section className="card">
             <div className="eyebrow"><span className="as-written">{exercise.title}</span> · {exercise.subtitle}</div>
@@ -232,7 +239,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
           <div className="transport">
             <div className="seg" role="group" aria-label="Show">
               {SIGHTS.map(([v, label, title]) => (
-                <button key={v} aria-pressed={(template.recall ? 'memory' : shown) === v} disabled={(!!template.recall && v !== 'memory') || (!!item?.see && v !== shown)} title={title} onClick={() => setSight(v)}>{label}</button>
+                <button key={v} aria-pressed={shown === v} disabled={(!!fixedSight && v !== fixedSight) || (!!item?.see && v !== shown)} title={title} onClick={() => setSight(v)}>{label}</button>
               ))}
             </div>
             <div className="seg" role="group" aria-label="Timing">
@@ -256,6 +263,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
                 title={`While looping, add ${DEFAULT_RAMP.step} bpm after ${DEFAULT_RAMP.after} clean passes in a row (up to ${DEFAULT_RAMP.max})`}>Speed up</button>
             ) : null}
             <span className="spacer" />
+            {fresh ? <button className="btn" onClick={newTune} title="Another tune to read">New tune</button> : null}
             <button className={`btn${waiting && !fin ? ' primary' : ''}`} onClick={mode === 'tempo' ? start : reset}>{waiting ? 'Start' : 'Restart'}</button>
           </div>
           {fin ? (
@@ -265,7 +273,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
               {solidAfterAnotherDay(progress.get(exercise.skill))
                 ? <p className="another-day">Three good runs in a row. Play it well once more on another day and it counts as solid: skills stick better with a night in between.</p>
                 : null}
-              <button className="btn" onClick={mode === 'tempo' ? start : reset}>Again</button>
+              <button className="btn" onClick={again}>{fresh ? 'Again, a new tune' : 'Again'}</button>
               {active ? (
                 <button className="btn primary" onClick={onSessionNext}>{sessionNext ? `Next: ${sessionNext}` : 'Finish session'}</button>
               ) : (

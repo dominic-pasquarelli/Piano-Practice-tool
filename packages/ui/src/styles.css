@@ -106,6 +106,9 @@
 .staff text.sig { fill: var(--ink); font-size: 14px; text-anchor: middle; }
 .staff text.page { fill: var(--muted); font-size: 11px; }
 .staff rect.cur { fill: var(--hs); }
+.staff text.time { fill: var(--ink); font-size: 21px; font-weight: 700; text-anchor: middle; font-family: Georgia, "Times New Roman", serif; }
+.staff .dot, .staff .flag { fill: currentColor; }
+.staff .beam { stroke: currentColor; stroke-width: 4.5; }
 
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }

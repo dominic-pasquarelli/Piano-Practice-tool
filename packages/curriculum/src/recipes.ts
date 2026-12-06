@@ -4,6 +4,8 @@ import {
   type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, keyLandmark, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
+import { seeded } from './random';
+import { SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -41,7 +43,12 @@ export type Recipe =
    * Listening: the app plays `chords` chords from I, IV and V in keyboard style, twice, starting on I; the player
    * names the others. Three chords: I – IV – I or I – V – I.
    */
-  | { kind: 'hearChords'; chords: number };
+  | { kind: 'hearChords'; chords: number }
+  /**
+   * Sight-reading: a new tune in the five-finger position every run, read from the staff (sightReading.ts). The
+   * tune comes from the `variant` passed to `expand`.
+   */
+  | { kind: 'sightRead'; level: SightLevelId };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -69,6 +76,14 @@ export interface DrillTemplate {
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
 export const isListening = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'playBack' || t.recipe.kind === 'hearChords';
+/** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
+export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
+/**
+ * Drills unlock along lines that run side by side: playing, listening and sight-reading. A drill with no
+ * `requires` follows the drill before it on its own line.
+ */
+export type DrillLine = 'play' | 'ear' | 'sight';
+export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : 'play');
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
 export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'hearChords';
 
@@ -197,6 +212,11 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     case 'hearChords': return recipe.chords <= 3
       ? { title: `I – IV – I or I – V – I? In ${k} major`, what: 'name the middle chord, heard twice', kind: 'chords' }
       : { title: `Which chords? ${recipe.chords} chords in ${k} major`, what: 'name them from I, IV and V, heard twice', kind: 'chords' };
+    case 'sightRead': return {
+      title: `Sight-reading in ${k} major`,
+      what: recipe.level === 1 ? 'a new tune each time, read from the staff' : 'a new tune each time, with rhythms',
+      kind: 'sequence',
+    };
   }
 }
 
@@ -206,13 +226,19 @@ export function describeSkill(template: DrillTemplate, key: string, hand: HandCh
   return { title: d.title, subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${d.what}` };
 }
 
+export interface ExpandOptions {
+  /** Which of a drill's many versions: sight-reading builds its tune from it. Other drills ignore it. */
+  variant?: number;
+}
+
 /** Turn a template into a concrete exercise in a key, for a hand choice. */
-export function expand(template: DrillTemplate, key: string, hand: HandChoice): Exercise {
+export function expand(template: DrillTemplate, key: string, hand: HandChoice, opts: ExpandOptions = {}): Exercise {
   const { recipe } = template;
   const { scale, tonic } = scaleOf(recipe, key);
   const ctx = scaleNotes(tonic, scale);
   const d = describe(recipe, key);
   let steps: Step[];
+  let meter: number | undefined;
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -358,6 +384,14 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     case 'hearChords':
       steps = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
+    // A tune in the five-finger position: each note is the position's step for its degree, lasting its length.
+    case 'sightRead': {
+      const position = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
+      const tune = sightTune(SIGHT_LEVELS[recipe.level], seeded(opts.variant ?? 0));
+      steps = tune.degrees.map((deg, i) => ({ ...position[deg], dur: tune.durs[i] }));
+      meter = tune.meter;
+      break;
+    }
   }
 
   return {
@@ -368,5 +402,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     context: ctx,
     signature: keySignature(tonic, scale),
     steps,
+    ...(meter ? { meter } : {}),
   };
 }

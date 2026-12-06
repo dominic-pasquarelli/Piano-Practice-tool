@@ -11,6 +11,8 @@ export interface StaffText {
   /** The steps on the page being shown, as `staffPage` gives them. */
   first: number;
   count: number;
+  /** Beats in a bar, when the staff has a time signature. */
+  meter?: number;
 }
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
@@ -37,7 +39,7 @@ export function stepText(step: Step): string {
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, meter }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
@@ -47,7 +49,8 @@ export function describeStaff({ steps, status, current, signature, first, count 
     const names = [...s.expect].sort((a, b) => a.midi - b.midi).map((n) => spokenPitchName(n.spelling));
     return names.length > 1 ? `chord ${names.join(' ')}` : names[0];
   });
-  const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
+  const time = meter ? `, ${meter}/4 time` : '';
+  const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}${time}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
   if (current != null && steps[current]) parts.push(`Now step ${current + 1}: ${stepText(steps[current])}.`);
   if (played) parts.push(`${played} played${missed ? `, ${missed} missed` : ''}.`);
   return parts.join(' ');

@@ -1,6 +1,6 @@
 import { MAJOR_KEYS } from '@ppt/theory';
 import { DRILLS, drillById } from './catalog';
-import { type DrillTemplate, HAND_LABEL, type HandChoice, describeSkill, handFree, isListening, skillId } from './recipes';
+import { type DrillTemplate, HAND_LABEL, type HandChoice, describeSkill, handFree, lineOf, skillId } from './recipes';
 
 /**
  * Order in which keys are introduced: white-key tonics first (the stage 1 and 2 keys of the
@@ -42,7 +42,7 @@ export function skillTitle(skill: string): string {
  * What must be solid before a skill unlocks. Within a drill and key, hands unlock in the order
  * the drill lists them (right, left, both). The drill's first hand in a new key needs the key
  * before it in KEY_ORDER. The first hand in the first key needs the drills it requires: by default
- * the drill before it on its own line, as playing drills and listening drills run side by side.
+ * the drill before it on its own line, as playing, listening and sight-reading drills run side by side.
  */
 export function prerequisites(ref: SkillRef): SkillRef[] {
   const d = drillById(ref.drill);
@@ -51,7 +51,7 @@ export function prerequisites(ref: SkillRef): SkillRef[] {
   if (h > 0) return d.hands.slice(0, h).map((hand) => ({ drill: d.id, key: ref.key, hand }));
   const k = KEY_ORDER.indexOf(ref.key);
   if (k > 0) return [{ drill: d.id, key: KEY_ORDER[k - 1], hand: d.hands[0] }];
-  const before = CURRICULUM.slice(0, CURRICULUM.indexOf(d)).filter((x) => isListening(x) === isListening(d)).pop();
+  const before = CURRICULUM.slice(0, CURRICULUM.indexOf(d)).filter((x) => lineOf(x) === lineOf(d)).pop();
   const required = d.requires ?? (before ? [before.id] : []);
   return required.map(drillById).filter((r): r is DrillTemplate => !!r).map((r) => ({ drill: r.id, key: KEY_ORDER[0], hand: r.hands[0] }));
 }

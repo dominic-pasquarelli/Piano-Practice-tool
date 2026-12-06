@@ -66,7 +66,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **First attempt counts.** You see the score at the end, not after each note.
 - **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
-  - **Reading:** play from the staff only.
+  - **Reading:** play from the staff only: known drills, and unseen tunes from the sight-reading drills (stages 1 and 2).
   - **Listening:** say major or minor by ear, play back a short tune heard twice, or name I, IV and V in a progression.
 - **Tempo items** must be played at or above the stage's minimum tempo:
 
@@ -138,6 +138,10 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **`packages/progress`:** a store for test results, kept separate from skill records.
 - **`packages/session`:** offers tests, spot checks and refresh drills. The next stage unlocks only once the stage's test has passed.
 - **`apps/web`:** the test screen, plus the gate shown on the skill map and on Home.
+- **Sight-reading items** are a new tune each time (`sightReading.ts`): four bars in the five-finger position,
+  one hand, quarter and half notes in stage 1; 3/4 or 4/4 with eighth pairs, dotted halves and wider moves in stage
+  2. They go only in the reading section. *Inference:* the levels follow the boards' first-grade unseen tests in
+  spirit (short, five-finger, hands separately), not any one syllabus's rhythm list.
 - **Listening items** use three drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a
   five-finger pattern and its chord, or a major or minor triad of the key); play back a tune of 3 to 5 notes
   in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style

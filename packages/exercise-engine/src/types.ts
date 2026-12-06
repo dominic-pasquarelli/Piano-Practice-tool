@@ -31,6 +31,8 @@ export interface Exercise {
   /** Key signature the staff is written in. Without one, every accidental is written on its note. */
   signature?: KeySignature;
   steps: Step[];
+  /** Beats in a bar, for drills written with a time signature and bar lines (sight-reading). */
+  meter?: number;
 }
 
 export type Mode = 'wait' | 'tempo';

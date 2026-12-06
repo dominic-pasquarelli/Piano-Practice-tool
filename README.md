@@ -5,7 +5,7 @@ finger position first, then scales, chords and chord progressions, built around 
 Novation Launchkey 49.
 
 Status: **working first version**. Guided drills in all 12 keys; what you see (lit keys, staff only, memory)
-chosen apart from timing (Wait / Tempo); listening drills (major or minor, play it back, name I, IV and V); a daily session, a skill map,
+chosen apart from timing (Wait / Tempo); listening drills (major or minor, play it back, name I, IV and V); sight-reading with a new tune every run; a daily session, a skill map,
 stage tests that have to be passed on two days before the next stage opens, individual and global practice mixes,
 practice time and statistics, Explore and Jam screens, and Settings for your keyboard's size, its buttons and pads,
 and a latency test. Progress is saved locally. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.

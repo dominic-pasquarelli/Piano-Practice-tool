@@ -7,6 +7,7 @@
  */
 import { echoScore } from '@ppt/exercise-engine';
 import { chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, mod, noteName, pcOf, scaleMidi, scaleNotes, spellMidi } from '@ppt/theory';
+import { pick, shuffle } from './random';
 import { type DrillTemplate, type HandChoice, minorTonic } from './recipes';
 
 /** A note the app plays: its start and length in beats, and its pitch. */
@@ -80,12 +81,6 @@ const FIRST_UPPER = 60;
 /** Triads of the major key that are major or minor (vii° is neither). */
 const TRIADS: Record<Quality, string[]> = { major: ['I', 'IV', 'V'], minor: ['ii', 'iii', 'vi'] };
 
-function shuffle<T>(items: T[], rand: () => number): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
-const pick = <T>(items: T[], rand: () => number): T => items[Math.min(items.length - 1, Math.floor(rand() * items.length))];
 
 /** As many majors as minors, in a random order, so guessing one answer every time scores half. */
 const balanced = (n: number, rand: () => number): Quality[] =>

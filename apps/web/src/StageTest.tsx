@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HAND_LABEL, STAGES, describeSkill, drillById, expand, gateFor, isListening, skillTitle } from '@ppt/curriculum';
+import { HAND_LABEL, STAGES, describeSkill, drillById, expand, gateFor, isListening, isSightReading, skillTitle } from '@ppt/curriculum';
 import { SECTION_NAME, type TestItem, gateStatus, scoreItems, statusWords } from '@ppt/gates';
 import { solidCount } from '@ppt/progress';
 import { Keyboard, Staff, type WaterfallHandle } from '@ppt/ui';
@@ -20,9 +20,11 @@ const timeWords = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: 
 const WHEN = { date: (ms: number) => dateWords.format(ms), time: (ms: number) => timeWords.format(ms) };
 
 /** One item: the name (from memory) or the staff (reading), nothing on the keys, and no marks as it is played. */
-function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem; index: number; count: number; onDone: (accuracy: number) => void; offsetMs: number }): ReactElement {
+function TestItemView({ item, index, count, seed, onDone, offsetMs }: { item: TestItem; index: number; count: number; seed: number; onDone: (accuracy: number) => void; offsetMs: number }): ReactElement {
   const template = drillById(item.drill)!;
-  const exercise = useMemo(() => expand(template, item.key, item.hand), [template, item.key, item.hand]);
+  // A sight-reading item is a new tune, the same one again if the test is resumed.
+  const exercise = useMemo(() => expand(template, item.key, item.hand, { variant: seed }), [template, item.key, item.hand, seed]);
+  const fresh = isSightReading(template);
   const none = useRef<WaterfallHandle>(null);
   const onAttempt = useCallback(({ accuracy, partial }: AttemptInfo) => {
     if (partial) return;
@@ -50,8 +52,8 @@ function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem
           </>
         ) : (
           <>
-            <p className="test-read">{HAND_LABEL[item.hand]}. Play what the staff shows.</p>
-            <Staff steps={exercise.steps} status={[]} current={run.step} labels="none" signature={exercise.signature} />
+            <p className="test-read">{HAND_LABEL[item.hand]}. {fresh ? 'A tune you have not seen: read it through, then play it.' : 'Play what the staff shows.'}</p>
+            <Staff steps={exercise.steps} status={[]} current={run.step} labels="none" signature={exercise.signature} meter={exercise.meter} />
           </>
         )}
         {tempo ? <p className="test-overlay" aria-live="polite">{overlay}</p> : null}
@@ -156,7 +158,7 @@ export function StageTest({ tests, onLeave, offsetMs = 0 }: { tests: StageTestCo
       </div>
       {isListening(drillById(item.drill)!)
         ? <EarTestItem key={index} item={item} index={index} count={test.items.length} seed={test.startedAt + index} onDone={tests.record} />
-        : <TestItemView key={index} item={item} index={index} count={test.items.length} onDone={tests.record} offsetMs={offsetMs} />}
+        : <TestItemView key={index} item={item} index={index} count={test.items.length} seed={test.startedAt + index} onDone={tests.record} offsetMs={offsetMs} />}
     </main>
   );
 }

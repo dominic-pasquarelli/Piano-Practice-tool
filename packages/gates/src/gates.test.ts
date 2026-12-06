@@ -28,9 +28,12 @@ const passed = (stage: number, book: GateBook = emptyBook()): GateBook =>
 describe('test sets and the stages they open', () => {
   it('lists each drill, key and hand the drill has', () => {
     const set = testSet(spec(1));
-    expect(set).toHaveLength(2 * 5 * 3 + 2 * 3);                               // playing drills, then listening drills
+    expect(set).toHaveLength(2 * 5 * 3 + 2 * 3 + 3 * 2);                       // playing, listening, then sight-reading drills
     expect(set[0]).toEqual({ drill: 'five.major', key: 'C', hand: 'R', skill: 'five.major.C.R' });
     expect(set.filter((s) => s.drill === 'echo.3').map((s) => s.skill)).toEqual(['echo.3.C.R', 'echo.3.G.R', 'echo.3.D.R']);
+    expect(set.filter((s) => s.drill === 'sight.five')).toHaveLength(6);
+    expect(fits('sight.five', 'staff')).toBe(true);
+    expect(fits('sight.five', 'memory')).toBe(false);                          // a new tune cannot be played from memory
     expect(testSet(spec(5)).every((s) => s.hand !== 'B')).toBe(true);          // progressions have no Both
     for (const g of GATES) for (const part of g.set) for (const d of part.drills) expect(drillById(d), d).toBeDefined();
   });
@@ -50,7 +53,7 @@ describe('test sets and the stages they open', () => {
 describe('when a test opens', () => {
   it('waits until every skill in the set is solid', () => {
     const some = progressWith(allOf(1).slice(0, 10));
-    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 26, total: 36 });
+    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 32, total: 42 });
   });
 
   it('waits 20 hours after practice with lit keys', () => {

@@ -52,9 +52,12 @@ export const DRILLS: DrillTemplate[] = [
   // Listening (docs/07-gates.md): the exam boards' aural tests, from the stage where the sound is first played.
   { id: 'hear.five', stage: 1, title: 'Major or minor? (by ear)', recipe: { kind: 'hearQuality', of: 'five' }, hands: ['R'], requires: ['five.minor'] },
   { id: 'echo.3', stage: 1, title: 'Play it back: 3 notes', recipe: { kind: 'playBack', notes: 3 }, hands: ['R', 'L'], requires: ['hear.five'] },
+  // Sight-reading (docs/07-gates.md): the exam boards' unseen tests, a new tune every run in the five-finger position.
+  { id: 'sight.five', stage: 1, title: 'Sight-reading: five-finger tunes', recipe: { kind: 'sightRead', level: 1 }, hands: ['R', 'L'], requires: ['five.major'] },
   { id: 'scale.up', stage: 2, title: 'Major scale, up', recipe: { kind: 'scale', direction: 'up' }, hands: LRB },
   { id: 'scale.updown', stage: 2, title: 'Major scale, up and down', recipe: { kind: 'scale', direction: 'upDown' }, hands: LRB },
   { id: 'echo.4', stage: 2, title: 'Play it back: 4 notes', recipe: { kind: 'playBack', notes: 4 }, hands: ['R', 'L'], requires: ['echo.3', 'scale.up'] },
+  { id: 'sight.rhythm', stage: 2, title: 'Sight-reading: tunes with rhythm', recipe: { kind: 'sightRead', level: 2 }, hands: ['R', 'L'], requires: ['sight.five', 'scale.up'] },
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
   { id: 'hear.triad', stage: 3, title: 'Major or minor triad? (by ear)', recipe: { kind: 'hearQuality', of: 'triad' }, hands: ['R'], requires: ['triad.vi', 'hear.five'] },
@@ -114,9 +117,9 @@ const THREE_KEYS = ['C', 'G', 'F'];
 export const GATES: GateSpec[] = [
   { stage: 0, set: [{ drills: ['orient.find'], keys: ['C', 'G'], hands: ['R'] }, { drills: ['orient.fingers'], keys: ['C'], hands: ['R', 'L'] }, { drills: ['orient.octaves'], keys: ['C'], hands: ['B'] }],
     sections: [{ see: 'memory', items: 3 }, { see: 'staff', items: 2 }] },
-  { stage: 1, set: [{ drills: ['five.major', 'five.minor'], keys: FIRST_KEYS, hands: ['R', 'L', 'B'] }, { drills: ['hear.five', 'echo.3'], keys: ['C', 'G', 'D'], hands: ['R'] }],
+  { stage: 1, set: [{ drills: ['five.major', 'five.minor'], keys: FIRST_KEYS, hands: ['R', 'L', 'B'] }, { drills: ['hear.five', 'echo.3'], keys: ['C', 'G', 'D'], hands: ['R'] }, { drills: ['sight.five'], keys: ['C', 'G', 'D'], hands: ['R', 'L'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }, { see: 'listening', items: 2 }], bpm: 100 },
-  { stage: 2, set: [{ drills: ['scale.up', 'scale.updown'], keys: FIRST_KEYS, hands: ['R', 'L'] }, { drills: ['echo.4'], keys: ['C', 'G', 'D'], hands: ['R'] }],
+  { stage: 2, set: [{ drills: ['scale.up', 'scale.updown'], keys: FIRST_KEYS, hands: ['R', 'L'] }, { drills: ['echo.4'], keys: ['C', 'G', 'D'], hands: ['R'] }, { drills: ['sight.rhythm'], keys: ['C', 'G', 'D'], hands: ['R', 'L'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }, { see: 'listening', items: 2 }], bpm: 108 },
   { stage: 3, set: [{ drills: ['triad.I', 'triad.vi'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.triad'], keys: THREE_KEYS, hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },

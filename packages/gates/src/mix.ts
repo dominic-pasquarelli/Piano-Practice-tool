@@ -4,7 +4,7 @@
  * not played for a while) and rotate through ways of playing, so the same drill comes back read from the
  * staff, from memory, or at tempo. Pure: progress, the test record and random numbers are passed in.
  */
-import { DRILLS, GATES, type GateSpec, type HandChoice, KEY_ORDER, STAGES, type SkillRef, drillById, isListening, skillOf } from '@ppt/curriculum';
+import { DRILLS, GATES, type GateSpec, type HandChoice, KEY_ORDER, STAGES, type SkillRef, drillById, isListening, isSightReading, skillOf } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView } from '@ppt/progress';
 import { needWeight, shuffle, weightedPick } from './build';
 import { type GateBook, PASS_MARK } from './rules';
@@ -72,7 +72,7 @@ export function buildMix(pool: (SkillRef & { skill: string; stage: number })[], 
     const missed = book.refresh.find((f) => f.skill === s.skill && (f.see === 'memory' || f.see === 'staff'));
     const f = MIX_FORMATS[(turn + i) % MIX_FORMATS.length], d = drillById(s.drill);
     const ear = !!d && isListening(d);
-    const see: MixSight = ear ? 'listening' : d?.recall ? 'memory' : missed ? (missed.see as MixSight) : f.see;
+    const see: MixSight = ear ? 'listening' : d?.recall ? 'memory' : d && isSightReading(d) ? 'staff' : missed ? (missed.see as MixSight) : f.see;
     return { drill: s.drill, key: s.key, hand: s.hand, skill: s.skill, stage: s.stage, see, timing: ear || d?.recall ? 'wait' : f.timing, why: whyOf(s.skill, book, progress, now) };
   });
 }

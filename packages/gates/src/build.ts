@@ -3,7 +3,7 @@
  * a quarter from earlier passed stages, weighted towards what is weak or least recently played. Pure: the
  * random numbers come from `rand`, so a test can be rebuilt from a seed.
  */
-import { GATES, type GateSection, type GateSpec, type SkillRef, drillById, isListening } from '@ppt/curriculum';
+import { GATES, type GateSection, type GateSpec, type SkillRef, drillById, isListening, isSightReading, shuffle } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView } from '@ppt/progress';
 import { CHECK_ITEMS, type GateBook, GUIDED_WAIT_MS, testSet } from './rules';
 
@@ -20,32 +20,18 @@ export interface TestItem extends SkillRef {
   bpm?: number;
 }
 
-/** A small seeded random number generator (mulberry32): the same seed gives the same test. */
-export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function shuffle<T>(items: T[], rand: () => number): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
+// The random helpers live in the curriculum, which builds new material from seeds too; kept here for callers.
+export { seeded, shuffle } from '@ppt/curriculum';
 
 /**
  * Can this drill be tested this way? Listening drills go in the listening section only, and only they do.
- * Drills that are always played from the name have no staff to read.
+ * Drills that are always played from the name have no staff to read; sight-reading is only ever read.
  */
 export function fits(drill: string, see: GateSection): boolean {
   const d = drillById(drill);
   if (!d) return false;
   if (see === 'listening' || isListening(d)) return see === 'listening' && isListening(d);
+  if (isSightReading(d)) return see === 'staff';
   return see !== 'staff' || !d.recall;
 }
 

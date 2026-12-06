@@ -14,7 +14,7 @@ audio clock (phase 3's "metronome on the audio clock"); Jam's Answer mode also j
 Since then: practice time with streaks, a calendar and a daily goal; a Stats screen (improvement over time);
 stage tests with two passes on two days, a two-strike send-back and spot checks ([07-gates.md](07-gates.md));
 what you see chosen apart from timing; individual and global practice mixes; listening drills (major or minor,
-play it back, name I, IV and V) with a listening section in stage tests; the player's keyboard size, with octave-button hints; and
+play it back, name I, IV and V) with a listening section in stage tests; sight-reading with a new tune each run; the player's keyboard size, with octave-button hints; and
 MIDI buttons and pads assignable to actions (phase "Later": Launchkey pads for navigation, without LED feedback).
 Hardware checks in phase 0's exit are still open.
 See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.

@@ -3,3 +3,5 @@ export * from './catalog';
 export * from './unlock';
 export * from './jam';
 export * from './listening';
+export * from './random';
+export * from './sightReading';
