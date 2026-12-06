@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FingeredNote, chordFingering, majorScaleFingering, motionBetween, scaleFingering } from './index';
+import { type Finger, type FingeredNote, ascendingStepOk, chordFingering, majorScaleFingering, motionBetween, scaleFingering, twoOctaveFingering } from './index';
 
 const R = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'R', finger: finger as FingeredNote['finger'] });
 const L = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'L', finger: finger as FingeredNote['finger'] });
@@ -31,6 +31,35 @@ describe('tables', () => {
   it('gives standard triad fingerings', () => {
     expect(chordFingering('R', 1)).toEqual([1, 2, 5]);
     expect(chordFingering('L', 2)).toEqual([5, 2, 1]);
+  });
+});
+
+describe('checked against published fingerings (docs/06-research.md)', () => {
+  const f = (s: string): Finger[] => [...s].map((d) => Number(d) as Finger);
+  const two = (kind: 'major' | 'harmonicMinor', pc: number, h: 'L' | 'R'): string => twoOctaveFingering(scaleFingering(kind, pc, h)!, h).join('');
+  it('fingers G♯ harmonic minor like C♯ in the left hand, and B♭ minor like B♭ major in the right', () => {
+    expect(scaleFingering('harmonicMinor', 8, 'L')!.join('')).toBe('32143213');
+    expect(scaleFingering('harmonicMinor', 10, 'R')!.join('')).toBe('41231234');
+  });
+  it('gives the published two-octave fingerings', () => {
+    expect(two('major', 0, 'R')).toBe('123123412312345');
+    expect(two('major', 5, 'R')).toBe('123412312341234');
+    expect(two('major', 10, 'R')).toBe('412312341231234');
+    expect(two('major', 10, 'L')).toBe('321432132143213');
+    expect(two('major', 3, 'R')).toBe('312341231234123');
+    expect(two('harmonicMinor', 1, 'R')).toBe('341231234123123');
+    expect(two('harmonicMinor', 1, 'L')).toBe('321432132143213');
+    expect(two('harmonicMinor', 8, 'L')).toBe('321432132143213');
+    expect(two('harmonicMinor', 10, 'R')).toBe('412312341231234');
+  });
+  it('takes the top finger for the middle tonic when the first finger only starts the scale', () => {
+    expect(twoOctaveFingering(f('21231234'), 'R').join('')).toBe('212312341231234');
+  });
+  it('never asks for an awkward finger change in any one- or two-octave scale', () => {
+    for (const kind of ['major', 'harmonicMinor'] as const) for (let pc = 0; pc < 12; pc++) for (const h of ['L', 'R'] as const) {
+      const fs = twoOctaveFingering(scaleFingering(kind, pc, h)!, h);
+      fs.slice(1).forEach((b, i) => expect(ascendingStepOk(fs[i], b, h), `${kind} ${pc} ${h} note ${i + 1}: ${fs.join('')}`).toBe(true));
+    }
   });
 });
 
