@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo } from 'react';
 import { type PracticeDays, calendarWeeks, compareDays, dateOfDay, localDay, streakOf } from '@ppt/progress';
-import { type CalendarCell, PracticeCalendar, days as dayCount, duration, goalText, trend, versus } from '@ppt/ui';
+import { type CalendarCell, PracticeCalendar, StatTile as Tile, days as dayCount, duration, goalText, trend, versus } from '@ppt/ui';
 import { usePracticeDays, weekStart } from './usePracticeTime';
 
 const MIN = 60_000;
@@ -28,22 +28,11 @@ function calendarView(log: PracticeDays, today: number, goalMs: number, start: n
   return { weeks, cells, months, weekdays, practised };
 }
 
-/** A figure with its label and a line of context under it. */
-function Tile({ label, value, note, dir }: { label: string; value: string; note?: string; dir?: 'up' | 'down' | 'same' }): ReactElement {
-  return (
-    <div className="tile">
-      <div className="tile-label">{label}</div>
-      <div className="tile-value">{value}</div>
-      {note ? <div className={`tile-note${dir ? ` ${dir}` : ''}`}>{dir === 'up' ? '▲ ' : dir === 'down' ? '▼ ' : ''}{note}</div> : null}
-    </div>
-  );
-}
-
 /**
  * Home's practice-time card: the streak, today against the daily goal and against yesterday, the last
  * seven days against the seven before, and the calendar, with a table of the same days.
  */
-export function PracticeCard({ goalMin }: { goalMin: number }): ReactElement {
+export function PracticeCard({ goalMin, onStats }: { goalMin: number; onStats?: () => void }): ReactElement {
   const log = usePracticeDays();
   const today = localDay(Date.now()), goalMs = goalMin * MIN;
   const streak = streakOf(log, today), c = compareDays(log, today);
@@ -92,6 +81,7 @@ export function PracticeCard({ goalMin }: { goalMin: number }): ReactElement {
           </table>
         </details>
       ) : null}
+      {onStats ? <div className="actions"><button className="btn" onClick={onStats}>See your stats</button></div> : null}
     </section>
   );
 }

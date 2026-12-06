@@ -54,11 +54,12 @@ export interface HomeProps {
   onExplore: () => void;
   onJam: () => void;
   onMap: () => void;
+  onStats: () => void;
   /** Daily goal in minutes; 0 for none. */
   goalMin: number;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap, goalMin }: HomeProps): ReactElement {
+export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,7 +99,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, goalMin }: Home
         )}
       </section>
       <div className="home-side">
-        <PracticeCard goalMin={goalMin} />
+        <PracticeCard goalMin={goalMin} onStats={onStats} />
         {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} /> : null}
         <section className="card" aria-label="Progress">
           <div className="eyebrow">Progress</div>

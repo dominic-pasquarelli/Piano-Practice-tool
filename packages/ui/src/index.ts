@@ -9,3 +9,6 @@ export * from './SkillMap';
 export * from './marks';
 export * from './PracticeCalendar';
 export * from './practiceText';
+export * from './chartScale';
+export * from './TrendChart';
+export * from './StatTile';

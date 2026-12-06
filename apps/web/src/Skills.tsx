@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo } from 'react';
-import { HAND_LABEL, describeSkill, drillById, prerequisites } from '@ppt/curriculum';
+import { prerequisites, skillOf, skillTitle } from '@ppt/curriculum';
 import { buildSkillMap, type MapCell } from '@ppt/session';
 import { noteName, parseNote } from '@ppt/theory';
 import { type SkillChip, SkillMap } from '@ppt/ui';
@@ -9,10 +9,7 @@ import type { SessionControls } from './useSession';
 
 const STATE_TEXT = { new: 'not started', learning: 'learning', solid: 'solid', stale: 'solid, due a refresh', locked: 'locked' } as const;
 
-function name(c: Pick<MapCell, 'drill' | 'key' | 'hand'>): string {
-  const d = drillById(c.drill);
-  return d ? `${describeSkill(d, c.key, c.hand).title}, ${HAND_LABEL[c.hand].toLowerCase()}` : c.drill;
-}
+const name = (c: Pick<MapCell, 'drill' | 'key' | 'hand'>): string => skillTitle(skillOf(c));
 
 function chip(c: MapCell): SkillChip {
   const why = c.state === 'locked' ? ` until ${prerequisites(c).map(name).join(' and ')} is solid` : '';

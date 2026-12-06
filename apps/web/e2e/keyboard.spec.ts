@@ -8,6 +8,8 @@ test.describe('Keyboard navigation', () => {
     await page.keyboard.press('3');
     await expect(nav.getByRole('button', { name: 'Skill map' })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('6');
+    await expect(page.locator('.stats-screen')).toBeVisible();
+    await page.keyboard.press('7');
     await expect(page.locator('.settings')).toBeVisible();
     await page.keyboard.press('1');
     await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
@@ -44,7 +46,7 @@ test.describe('Keyboard navigation', () => {
   });
 
   test('the computer keyboard still plays after a slider is used', async ({ app: _app, page }) => {
-    await page.keyboard.press('6');
+    await page.keyboard.press('7');
     await page.getByRole('slider').first().focus();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('a');
@@ -70,7 +72,7 @@ test.describe('Arrow keys in button groups', () => {
   });
 
   test('stay inside their own group', async ({ app: _app, page }) => {
-    await page.keyboard.press('6');
+    await page.keyboard.press('7');
     const theme = page.getByRole('group', { name: 'Theme' });
     const buttons = theme.getByRole('button');
     await buttons.last().focus();

@@ -156,10 +156,6 @@ main:focus-visible { outline: none; }
 /* Practice time on Home: stat tiles, the daily-goal meter, the calendar's table view. */
 .home h2.eyebrow { font-size: 12px; margin: 0; }
 .practice-time .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 10px; }
-.tile-label { font-size: 12px; color: var(--muted); }
-.tile-value { font-size: 22px; font-weight: 600; line-height: 1.25; }
-.tile-note { font-size: 12px; color: var(--muted); }
-.tile-note.up { color: var(--ok-ink); }
 .goal { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; }
 .goal .meter { flex: 1; height: 8px; border-radius: 4px; background: var(--heat-track); overflow: hidden; }
 .goal .meter span { display: block; height: 100%; border-radius: 4px; background: var(--heat-3); }
@@ -170,3 +166,30 @@ main:focus-visible { outline: none; }
 .pt-table th, .pt-table td { text-align: left; padding: 3px 10px 3px 0; font-weight: normal; font-variant-numeric: tabular-nums; }
 .pt-table thead th { color: var(--muted); }
 .pill.streak.met { border-color: var(--heat-3); }
+
+/* Stats: range and totals, three trend charts, the weeks as a table, skills and areas. */
+.stats-screen { display: grid; gap: 14px; }
+.stats-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.stats-top .eyebrow { margin: 0; }
+.stats-kpis .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.stats-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stats-chart h2.eyebrow { margin: 0; font-size: 12px; }
+.stats-headline { font-size: 18px; font-weight: 600; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.stats-screen .pt-table { margin-top: 0; }
+.stats-lower { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.stats-lower h2.eyebrow { margin: 0 0 8px; font-size: 12px; }
+.stats-skills table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.stats-skills th, .stats-skills td { text-align: left; padding: 4px 10px 4px 0; font-weight: normal; font-variant-numeric: tabular-nums; vertical-align: top; }
+.stats-skills thead th { color: var(--muted); }
+.stats-skills .change { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.stats-skills .change.up { color: var(--ok-ink); }
+.stats-areas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stats-areas li { display: grid; grid-template-columns: 70px minmax(0, 1fr) 9.5em; align-items: center; gap: 10px; font-size: 13px; }
+.area-bar { height: 8px; border-radius: 4px; background: var(--heat-track); overflow: hidden; }
+.area-bar span { display: block; height: 100%; border-radius: 4px; background: var(--heat-3); }
+.area-value { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+@media (max-width: 1000px) {
+  .stats-charts { grid-template-columns: minmax(0, 1fr); }
+  .stats-lower { grid-template-columns: minmax(0, 1fr); }
+  .stats-kpis .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

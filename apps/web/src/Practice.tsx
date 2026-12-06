@@ -2,7 +2,7 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
-import { partWeight, solidAfterAnotherDay } from '@ppt/progress';
+import { partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
@@ -82,9 +82,10 @@ export function Practice(props: PracticeProps): ReactElement {
     const weight = partial ? partWeight(played, exercise.steps.length) : 1;
     progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight });
     if (partial) return;
-    practiceLog.run(Date.now(), accuracy);
+    const runMode = mode === 'tempo' ? 'tempo' : recall ? 'recall' : 'wait';
+    practiceLog.run(Date.now(), { skill: exercise.skill, accuracy, mode: runMode, bpm: mode === 'tempo' ? bpm : undefined, solid: solidCount(progress, Date.now()) });
     if (item?.skill === exercise.skill) record(accuracy);
-  }, [exercise, mode, bpm, item, record, speedUp, setBpm]);
+  }, [exercise, mode, recall, bpm, item, record, speedUp, setBpm]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
 
   const steps = exercise.steps, total = steps.length, fin = run.finished;

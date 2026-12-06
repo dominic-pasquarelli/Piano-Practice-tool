@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, type KeyValue, PART_WEIGHT_MAX, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue, masteryOf, partWeight, solidAfterAnotherDay } from './index';
+import { DAY_MS, type KeyValue, PART_WEIGHT_MAX, ProgressStore, STALE_AFTER_MS, type SkillRecord, applyAttempt, dueAt, isDue, masteryOf, partWeight, solidAfterAnotherDay, solidCount } from './index';
 
 const mem = (): KeyValue & { data: Record<string, string> } => {
   const data: Record<string, string> = {};
@@ -18,6 +18,9 @@ describe('progress', () => {
     expect(s.mastery('x', last + 1)).toBe('solid');
     expect(s.get('x')).toMatchObject({ attempts: 5, best: 1, bestBpm: 80 });
     expect(s.mastery('x', last + STALE_AFTER_MS + 1)).toBe('stale');
+    s.record('y', { accuracy: 1, mode: 'wait', at: last });
+    expect(solidCount(s, last + 1)).toBe(1);                                // y is still learning
+    expect(solidCount(s, last + STALE_AFTER_MS + 1)).toBe(1);               // due a refresh still counts
   });
   it('needs the good runs on at least two days before a skill is solid', () => {
     const day = (d: number, hour: number): number => new Date(2026, 0, 5 + d, hour).getTime();   // local time

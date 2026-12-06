@@ -1,6 +1,6 @@
 import { MAJOR_KEYS } from '@ppt/theory';
 import { DRILLS, drillById } from './catalog';
-import { type DrillTemplate, type HandChoice, skillId } from './recipes';
+import { type DrillTemplate, HAND_LABEL, type HandChoice, describeSkill, skillId } from './recipes';
 
 /**
  * Order in which keys are introduced: white-key tonics first (the stage 1 and 2 keys of the
@@ -28,6 +28,12 @@ export function parseSkill(skill: string): SkillRef | null {
   const d = drillById(drill);
   if (!d || !d.hands.includes(hand) || !(MAJOR_KEYS as readonly string[]).includes(key)) return null;
   return { drill, key, hand };
+}
+
+/** A skill in words, e.g. "C major scale, right hand"; the id itself if it names nothing in the current catalogue. */
+export function skillTitle(skill: string): string {
+  const r = parseSkill(skill), d = r ? drillById(r.drill) : undefined;
+  return r && d ? `${describeSkill(d, r.key, r.hand).title}, ${HAND_LABEL[r.hand].toLowerCase()}` : skill;
 }
 
 /**

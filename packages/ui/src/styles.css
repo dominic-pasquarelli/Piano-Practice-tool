@@ -167,3 +167,23 @@
 .pcal-readout { color: var(--ink); font-variant-numeric: tabular-nums; }
 .pcal-legend { display: inline-flex; align-items: center; gap: 3px; }
 .pcal-legend .goal { margin-left: 8px; }
+
+/* Stat tiles: a figure, its label and a line of context. */
+.tile-label { font-size: 12px; color: var(--muted); }
+.tile-value { font-size: 22px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.tile-note { font-size: 12px; color: var(--muted); }
+.tile-note.up { color: var(--ok-ink); }
+
+/* Trend charts: one series in the heat ramp's strong step, recessive grid, readout under the drawing. */
+.trend { margin: 0; }
+.trend-box { width: 100%; }
+.trend svg { display: block; overflow: visible; }
+.trend-grid line { stroke: var(--line); stroke-width: 1; }
+.trend-grid text, .trend-label { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.trend-axis { stroke: var(--muted); stroke-width: 1; }
+.trend-mark { fill: var(--heat-3); }
+.trend-line { fill: none; stroke: var(--heat-3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-dot { fill: var(--heat-3); stroke: var(--panel); stroke-width: 2; }
+.trend-band { fill: var(--heat-track); }
+.trend-hit { fill: transparent; }
+.trend-readout { min-height: 1.4em; margin-top: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

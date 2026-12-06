@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAJOR_KEYS } from '@ppt/theory';
-import { CURRICULUM, DRILLS, KEY_ORDER, SKILL_ORDER, type SkillRef, parseSkill, prerequisites, skillOf } from './index';
+import { CURRICULUM, DRILLS, KEY_ORDER, SKILL_ORDER, type SkillRef, parseSkill, prerequisites, skillOf, skillTitle } from './index';
 
 const ids = (refs: SkillRef[]) => refs.map(skillOf);
 
@@ -16,6 +16,10 @@ describe('unlock graph', () => {
     expect(parseSkill('prog.1564.C.B')).toBeNull();      // progressions have no Both-hands variant
     expect(parseSkill('gone.C.R')).toBeNull();
     expect(parseSkill('scale.up.H.R')).toBeNull();
+  });
+  it('names a skill in words, or gives the id back if it names nothing', () => {
+    expect(skillTitle('scale.up.G.L')).toMatch(/^G .*, left hand$/);
+    expect(skillTitle('gone.C.R')).toBe('gone.C.R');
   });
   it('unlocks right hand, then left, then both', () => {
     expect(ids(prerequisites({ drill: 'scale.up', key: 'G', hand: 'L' }))).toEqual(['scale.up.G.R']);

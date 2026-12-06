@@ -129,6 +129,11 @@ function applyPart(prev: SkillRecord | undefined, skill: string, a: Attempt): Sk
   return { ...r, partPractice: (r.partPractice ?? 0) + Math.max(0, a.weight ?? 0), lastPart: a.at };
 }
 
+/** Skills that are solid now, counting those solid but due a refresh. */
+export function solidCount(view: ProgressView, now: number, dayOf: (ms: number) => number = localDay): number {
+  return view.all().filter((r) => { const m = masteryOf(r, now, dayOf); return m === 'solid' || m === 'stale'; }).length;
+}
+
 /** Read access to progress: what the session builder and the skill map need. `ProgressStore` provides it. */
 export interface ProgressView {
   get(skill: string): SkillRecord | undefined;
@@ -171,3 +176,4 @@ export class ProgressStore implements ProgressView {
 }
 export * from './jam';
 export * from './practice';
+export * from './stats';

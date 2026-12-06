@@ -42,9 +42,9 @@ export class App {
   }
 
   /** Switch screen from the header. Waits for the screen to be drawn, since input listeners attach after render. */
-  async screen(name: 'Home' | 'Practice' | 'Skill map' | 'Explore' | 'Jam' | 'Settings'): Promise<void> {
+  async screen(name: 'Home' | 'Practice' | 'Skill map' | 'Explore' | 'Jam' | 'Stats' | 'Settings'): Promise<void> {
     await this.page.getByRole('navigation', { name: 'Screen' }).getByRole('button', { name, exact: true }).click();
-    const drawn = { Home: '.home', 'Skill map': '.skill-map', Settings: '.settings' }[name as string] ?? '.kb .key';
+    const drawn = { Home: '.home', 'Skill map': '.skill-map', Stats: '.stats-screen', Settings: '.settings' }[name as string] ?? '.kb .key';
     await expect(this.page.locator(drawn).first()).toBeVisible();
   }
 

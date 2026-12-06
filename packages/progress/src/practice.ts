@@ -20,6 +20,32 @@ export interface DayLog {
   /** Whole runs of a drill finished, and how many were good (SOLID_ACCURACY or better). */
   runs: number;
   good: number;
+  /** Runs by skill. Missing on days saved before it existed. */
+  skills?: Record<string, SkillDay>;
+  /** Skills solid after the day's last run. */
+  solid?: number;
+}
+
+/** One skill's whole runs on one day. */
+export interface SkillDay {
+  runs: number;
+  /** Sum of the runs' accuracy (0 to 1), for the day's average. */
+  total: number;
+  best: number;
+  /** Fastest tempo-mode run at SOLID_ACCURACY or better. */
+  bestBpm?: number;
+  /** Runs from memory (recall mode). */
+  recall?: number;
+}
+
+/** A whole run of a drill, as the log keeps it. */
+export interface RunInfo {
+  skill: string;
+  accuracy: number;
+  mode: 'wait' | 'tempo' | 'recall';
+  bpm?: number;
+  /** Skills solid after this run, if known. */
+  solid?: number;
 }
 
 /** Days by local day number (see `localDay`). */
@@ -52,9 +78,23 @@ export function addNote(days: PracticeDays, last: number | null, at: number, are
 }
 
 /** Days with one more whole run of a drill. */
-export function addRun(days: PracticeDays, at: number, accuracy: number, dayOf = localDay): PracticeDays {
-  const day = dayOf(at), prev = days[day] ?? emptyDay();
-  return { ...days, [day]: { ...prev, runs: prev.runs + 1, good: prev.good + (accuracy >= GOOD_RUN ? 1 : 0) } };
+export function addRun(days: PracticeDays, at: number, run: RunInfo, dayOf = localDay): PracticeDays {
+  const day = dayOf(at), prev = days[day] ?? emptyDay(), good = run.accuracy >= GOOD_RUN;
+  const was = prev.skills?.[run.skill] ?? { runs: 0, total: 0, best: 0 };
+  const fast = run.mode === 'tempo' && good && run.bpm != null ? Math.max(run.bpm, was.bestBpm ?? 0) : was.bestBpm;
+  const skill: SkillDay = {
+    runs: was.runs + 1, total: was.total + run.accuracy, best: Math.max(was.best, run.accuracy),
+    ...(fast != null ? { bestBpm: fast } : {}),
+    ...(run.mode === 'recall' || was.recall ? { recall: (was.recall ?? 0) + (run.mode === 'recall' ? 1 : 0) } : {}),
+  };
+  return {
+    ...days,
+    [day]: {
+      ...prev, runs: prev.runs + 1, good: prev.good + (good ? 1 : 0),
+      skills: { ...prev.skills, [run.skill]: skill },
+      ...(run.solid != null ? { solid: run.solid } : {}),
+    },
+  };
 }
 
 const msOn = (days: PracticeDays, day: number): number => days[day]?.ms ?? 0;
@@ -189,8 +229,8 @@ export class PracticeLogStore {
   }
 
   /** A whole run of a drill finished. Saved at once. */
-  run(at: number, accuracy: number): void {
-    this.log = addRun(this.log, at, accuracy);
+  run(at: number, run: RunInfo): void {
+    this.log = addRun(this.log, at, run);
     this.dirty = true;
     this.flush(at);
   }

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
 // Automated accessibility check of every screen, in light and dark: no serious or critical axe violations.
-const SCREENS = ['Home', 'Practice', 'Skill map', 'Explore', 'Jam', 'Settings'] as const;
+const SCREENS = ['Home', 'Practice', 'Skill map', 'Explore', 'Jam', 'Stats', 'Settings'] as const;
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`Accessibility (${theme})`, () => {
