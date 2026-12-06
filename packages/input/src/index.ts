@@ -84,9 +84,20 @@ export function isTyping(ev: Pick<KeyboardEvent, 'target'>): boolean {
 
 export interface MidiStatus {
   supported: boolean;
-  /** 'idle' before connect() is called; 'denied' if the user or browser refused. */
-  state: 'idle' | 'ready' | 'denied';
+  /**
+   * 'idle' before connect() is called; 'denied' if the user or browser refused permission;
+   * 'unavailable' if MIDI could not start for another reason, e.g. no MIDI system on the computer.
+   */
+  state: 'idle' | 'ready' | 'denied' | 'unavailable';
   devices: string[];
+  /** The browser's error name when MIDI did not start, for the Settings screen. */
+  error?: string;
+}
+
+/** What a failed requestMIDIAccess means: a refused permission, or MIDI not working on this computer. */
+export function midiFailure(error: unknown): Pick<MidiStatus, 'state' | 'error'> {
+  const name = (error as { name?: string } | null)?.name ?? 'Error';
+  return { state: name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable', error: name };
 }
 
 /** Decode a raw MIDI message into a note event, or null for anything that is not note on/off. */
@@ -126,12 +137,12 @@ export class WebMidiSource extends Emitter {
             if (e) this.emit(e);
           };
         }
-        this.setStatus({ state: 'ready', devices: inputs.filter((i) => i.state !== 'disconnected').map((i) => i.name ?? 'MIDI device') });
+        this.setStatus({ state: 'ready', error: undefined, devices: inputs.filter((i) => i.state !== 'disconnected').map((i) => i.name ?? 'MIDI device') });
       };
       access.onstatechange = refresh;
       refresh();
-    } catch {
-      this.setStatus({ state: 'denied', devices: [] });
+    } catch (e) {
+      this.setStatus({ ...midiFailure(e), devices: [] });
     }
   }
 }

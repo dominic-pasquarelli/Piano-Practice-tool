@@ -62,7 +62,8 @@ export function App(): ReactElement {
 
   const device = status.devices.length ? status.devices[0]
     : !status.supported ? 'No MIDI in this browser · using mouse'
-    : status.state === 'denied' ? 'MIDI blocked · using mouse' : 'No keyboard · using mouse';
+    : status.state === 'denied' ? 'MIDI blocked · using mouse'
+    : status.state === 'unavailable' ? 'MIDI unavailable · using mouse' : 'No keyboard · using mouse';
 
   return (
     <div className="app">

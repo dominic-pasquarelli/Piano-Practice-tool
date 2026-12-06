@@ -1,13 +1,60 @@
 {
   "name": "@ppt/desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "pnpm --filter @ppt/web build && electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "package": "pnpm --filter @ppt/web build && electron-builder",
+    "package:dir": "pnpm --filter @ppt/web build && electron-builder --dir",
+    "smoke": "node smoke.cjs"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "playwright": "1.63.0"
+  },
+  "description": "Piano practice: finger position, scales, chords and progressions, for a MIDI keyboard.",
+  "build": {
+    "appId": "app.pianopracticetool.desktop",
+    "productName": "Piano Practice Tool",
+    "executableName": "piano-practice-tool",
+    "publish": null,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.music"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Audio"
+    }
   }
 }

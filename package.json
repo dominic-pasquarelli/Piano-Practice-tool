@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "desktop:dev": "pnpm --filter @ppt/desktop dev",
-    "e2e": "pnpm --filter @ppt/web e2e"
+    "e2e": "pnpm --filter @ppt/web e2e",
+    "desktop:package": "pnpm --filter @ppt/desktop package",
+    "desktop:smoke": "pnpm --filter @ppt/desktop smoke"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
@@ -20,6 +22,9 @@
     "onlyBuiltDependencies": [
       "electron",
       "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "electron-winstaller"
     ]
   }
 }

@@ -32,6 +32,12 @@ Plug in the keyboard and allow MIDI access; without one, click the on-screen key
 | `pnpm typecheck` | TypeScript check across the workspace |
 | `pnpm desktop` | Build the web app and open it in Electron |
 | `pnpm desktop:dev` | Open Electron against the running dev server |
+| `pnpm desktop:package` | Build an installer for this computer's system into `apps/desktop/release` (Windows: NSIS installer, macOS: DMG, Linux: AppImage) |
+| `pnpm desktop:smoke` | Launch the unpacked desktop build and check that it loads, with the recorded piano and storage working |
+
+Installers are built on the system they are for: build the Windows installer on Windows and the DMG on a Mac.
+They are not code-signed, so Windows SmartScreen and macOS Gatekeeper will ask for confirmation the first time.
+`pnpm --filter @ppt/desktop package:dir` builds the app without an installer, which is what `desktop:smoke` launches.
 
 The browser tests need Playwright's Chromium once per machine:
 

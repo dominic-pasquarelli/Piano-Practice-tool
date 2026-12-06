@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PointerSource, decodeMidi, isTyping, mergeSources } from './index';
+import { PointerSource, decodeMidi, isTyping, mergeSources, midiFailure } from './index';
 
 describe('input', () => {
   it('decodes note on, note off and note-on-with-zero-velocity', () => {
@@ -25,5 +25,14 @@ describe('isTyping', () => {
     expect(isTyping(at('INPUT', 'range'))).toBe(false);
     expect(isTyping(at('INPUT', 'checkbox'))).toBe(false);
     expect(isTyping(at('BUTTON'))).toBe(false);
+  });
+});
+
+describe('midiFailure', () => {
+  it('tells a refused permission from MIDI not working at all', () => {
+    expect(midiFailure({ name: 'NotAllowedError' })).toEqual({ state: 'denied', error: 'NotAllowedError' });
+    expect(midiFailure({ name: 'SecurityError' }).state).toBe('denied');
+    expect(midiFailure({ name: 'InvalidStateError' })).toEqual({ state: 'unavailable', error: 'InvalidStateError' });
+    expect(midiFailure(null)).toEqual({ state: 'unavailable', error: 'Error' });
   });
 });

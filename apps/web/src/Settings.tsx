@@ -63,6 +63,7 @@ export function Settings(props: SettingsProps): ReactElement {
   const lastName = last ? (() => { const s = spellMidi(last.midi); return `${noteName(s)}${s.octave}`; })() : null;
   const devices = !status.supported ? 'This browser has no Web MIDI. The computer keyboard and mouse still work.'
     : status.state === 'denied' ? 'MIDI access was refused. Allow MIDI for this site, then look again.'
+    : status.state === 'unavailable' ? `MIDI could not start on this computer (${status.error}). The computer keyboard and mouse still work.`
     : status.devices.length ? `Connected: ${status.devices.join(', ')}` : 'No MIDI keyboard found. Plug one in; it should appear here by itself.';
 
   return (
