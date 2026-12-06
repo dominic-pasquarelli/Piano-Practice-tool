@@ -16,6 +16,7 @@ import { arrowsInGroups, focusMain, releaseMouseFocus, useShortcuts } from './sh
 import { usePracticeTracking } from './usePracticeTime';
 import { useSession } from './useSession';
 import { useStageTest } from './useStageTest';
+import { useKeepGoing } from './useKeepGoing';
 
 /** 'test' is a stage test or spot check: opened from Home or the skill map, not from the tabs. */
 type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'stats' | 'settings' | 'test';
@@ -58,6 +59,8 @@ export function App(): ReactElement {
     if (lastItem) setScreen('home');
   };
   const endSession = (): void => { session.finish(); setScreen('home'); };
+  const planMore = useKeepGoing(session);
+  const keepGoing = (): void => { planMore(); setScreen('practice'); };
   const drill = drillById(drillId);
   const currentSkill = drill ? skillId(drill.id, key, drill.hands.includes(handPref) ? handPref : drill.hands[0]) : '';
   /** Open one skill in Practice, outside any session. */
@@ -92,10 +95,10 @@ export function App(): ReactElement {
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} />
+      {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onKeepGoing={keepGoing} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
-            session={session} onSessionNext={nextInSession} onSessionEnd={endSession} offsetMs={offsetMs} />
+            session={session} onSessionNext={nextInSession} onSessionEnd={endSession} onKeepGoing={keepGoing} offsetMs={offsetMs} />
         )
         : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} tests={tests} onTest={() => setScreen('test')} />
         : screen === 'test' ? <StageTest tests={tests} onLeave={() => setScreen('home')} offsetMs={offsetMs} />

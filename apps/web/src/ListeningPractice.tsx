@@ -4,6 +4,7 @@ import { solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { KeepCase } from '@ppt/ui';
 import { EarRound } from './Listening';
 import { PracticeAside } from './PracticeAside';
+import { SessionNext } from './SessionNext';
 import type { PracticeProps } from './Practice';
 import { gates, practiceLog, progress } from './services';
 import { useActions } from './actions';
@@ -14,7 +15,7 @@ const newSeed = (): number => Math.floor(Math.random() * 2 ** 31);
 
 /** Practising a listening drill: rounds of questions, marked as you go, each round saved like a run of a drill. */
 export function ListeningPractice(props: PracticeProps & { template: DrillTemplate }): ReactElement {
-  const { keyName, onKey, session, onSessionNext, onSessionEnd, onDrill, handPref, onHand, template } = props;
+  const { keyName, onKey, session, onSessionNext, onSessionEnd, onKeepGoing, onDrill, handPref, onHand, template } = props;
   const active = session.active, item = active ? active.items[active.index] : null;
   const key = item?.key ?? keyFor(template, keyName);
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
@@ -53,7 +54,7 @@ export function ListeningPractice(props: PracticeProps & { template: DrillTempla
             <div className="actions">
               <button className="btn" onClick={again}>Again, new questions</button>
               {active
-                ? <button className="btn primary" onClick={onSessionNext}>{upNext ? `Next: ${upNext.title}, ${upNext.detail.toLowerCase()}` : 'Finish session'}</button>
+                ? <SessionNext upNext={upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null} onNext={onSessionNext} onKeepGoing={onKeepGoing} />
                 : <button className="btn primary" onClick={() => onDrill(nextDrill.id)}>Next: {nextDrill.title}</button>}
             </div>
           </section>

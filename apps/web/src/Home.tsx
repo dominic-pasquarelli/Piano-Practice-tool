@@ -3,7 +3,7 @@ import { SKILL_ORDER, describeSkill, drillById, skillOf } from '@ppt/curriculum'
 import { type Mastery, isDue } from '@ppt/progress';
 import { stageOpen } from '@ppt/gates';
 import { type SessionItem, planSession } from '@ppt/session';
-import { SessionList } from '@ppt/ui';
+import { SessionList, duration } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
 import { PracticeMix } from './PracticeMix';
@@ -25,7 +25,7 @@ function headline(items: SessionItem[]): string {
   ].filter(Boolean).join(' · ');
 }
 
-function Summary({ last, onExplore, onJam }: { last: SessionSummary; onExplore: () => void; onJam: () => void }): ReactElement {
+function Summary({ last, onExplore, onJam, onKeepGoing }: { last: SessionSummary; onExplore: () => void; onJam: () => void; onKeepGoing: () => void }): ReactElement {
   const played = last.results.filter((r) => r != null) as number[];
   const avg = played.length ? Math.round((played.reduce((a, b) => a + b, 0) / played.length) * 100) : 0;
   const moved = last.items.map((it, i) => ({ it, before: it.before, after: last.after[i] })).filter((m) => m.before !== m.after);
@@ -36,7 +36,7 @@ function Summary({ last, onExplore, onJam }: { last: SessionSummary; onExplore: 
   return (
     <section className="card session-done" aria-label="Session complete">
       <div className="eyebrow">Session complete</div>
-      <h2>{plural(last.items.length, 'drill')} · {avg}% clean</h2>
+      <h2>{plural(last.items.length, 'drill')}{last.ms != null ? ` · ${duration(last.ms)} played` : ''} · {avg}% clean</h2>
       {moved.length ? (
         <ul className="moved">
           {moved.map(({ it, before, after }) => <li key={it.skill}>{name(it)}: <span className={`mastery ${before}`} /> {before} → <span className={`mastery ${after}`} /> {after}</li>)}
@@ -44,6 +44,7 @@ function Summary({ last, onExplore, onJam }: { last: SessionSummary; onExplore: 
       ) : <p className="muted">No skill changed level this time. Mastery needs three good runs in a row.</p>}
       <p className="muted">{last.dueSoon ? `${plural(last.dueSoon, 'skill')} due for review by this time tomorrow.` : 'Nothing due for review by tomorrow.'}</p>
       <div className="actions">
+        <button className="btn primary" onClick={onKeepGoing} title="More drills: what you have not played yet in this session">Keep going</button>
         <button className="btn" onClick={onJam}>Jam over a progression</button>
         <button className="btn" onClick={onExplore}>Free play in Explore</button>
       </div>
@@ -64,9 +65,11 @@ export interface HomeProps {
   onTest: () => void;
   /** Daily goal in minutes; 0 for none. */
   goalMin: number;
+  /** Add more drills to the session just finished, and play them. */
+  onKeepGoing: () => void;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest }: HomeProps): ReactElement {
+export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,7 +115,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
       <div className="home-side">
         <StageTests tests={tests} onOpen={onTest} />
         <PracticeCard goalMin={goalMin} onStats={onStats} />
-        {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} /> : null}
+        {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} onKeepGoing={onKeepGoing} /> : null}
         <section className="card" aria-label="Progress">
           <div className="eyebrow">Progress</div>
           <div className="counts">

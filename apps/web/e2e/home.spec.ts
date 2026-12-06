@@ -27,9 +27,35 @@ test.describe('Home and today\'s session', () => {
 
     await page.getByRole('button', { name: 'End session' }).click();
     const done = page.getByRole('region', { name: 'Session complete' });
-    await expect(done).toContainText('2 drills · 100% clean');
+    await expect(done).toContainText('2 drills · under a minute played · 100% clean');
     await expect(done).toContainText('new → learning');
     await expect(page.locator('.today h2')).toHaveText('3 new · 2 to practise');
+  });
+
+  test('after the last drill, Keep going adds drills not yet played, and the summary counts them all', async ({ app, page }) => {
+    // A session of one drill, as if the others had been played.
+    await page.evaluate(() => localStorage.setItem('ppt.session', JSON.stringify({
+      items: [{ drill: 'orient.fingers', key: 'C', hand: 'R', skill: 'orient.fingers.C.R', reason: 'new', before: 'new' }],
+      index: 0, results: [null], startedAt: Date.now(), playedBefore: 0,
+    })));
+    await page.reload();
+    await page.getByRole('button', { name: 'Resume session' }).click();
+    await app.tap('adgsfagdsf');
+    await expect(app.summary).toContainText('10 of 10 steps clean');
+    await expect(page.getByRole('button', { name: 'Finish session' })).toBeVisible();
+    await page.getByRole('button', { name: 'Keep going' }).click();
+    await expect(page.locator('.library .eyebrow')).toHaveText("Today's session · drill 2 of 6");
+    const list = page.getByRole('list', { name: "Today's session" }).getByRole('listitem');
+    await expect(list).toHaveCount(6);
+    await expect(list.nth(0)).toContainText('100%');
+    await expect(list.filter({ hasText: 'Finger numbers in C position' }).filter({ hasText: 'Right hand' })).toHaveCount(1);   // not planned again
+
+    await page.getByRole('button', { name: 'End session' }).click();
+    const done = page.getByRole('region', { name: 'Session complete' });
+    await expect(done).toContainText(/^Session complete1 drill · under a minute played · 100% clean/);
+    // From the summary, the same session opens again with more drills.
+    await done.getByRole('button', { name: 'Keep going' }).click();
+    await expect(page.locator('.library .eyebrow')).toHaveText("Today's session · drill 2 of 6");
   });
 
   test('a session survives a reload and can be resumed', async ({ app, page }) => {

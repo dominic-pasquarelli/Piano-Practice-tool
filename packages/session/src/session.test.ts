@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY_MS, type KeyValue, ProgressStore, type SkillRecord, applyAttempt } from '@ppt/progress';
-import { planSession } from './index';
+import { planMore, planSession } from './index';
 
 const mem = (): KeyValue => {
   const data: Record<string, string> = {};
@@ -68,5 +68,26 @@ describe('planSession', () => {
   });
   it('respects the size', () => {
     expect(plan(store([]), 2)).toHaveLength(2);
+  });
+  it('leaves out skipped skills, and still fills the session', () => {
+    const p = planSession(store([]), { now: NOW, skip: ['orient.fingers.C.R', 'orient.fingers.C.L'] }).map((i) => i.skill);
+    expect(p).toHaveLength(5);
+    expect(p).not.toContain('orient.fingers.C.R');
+    expect(p).not.toContain('orient.fingers.C.L');
+  });
+});
+
+describe('planMore', () => {
+  it('plans drills not yet played in the session', () => {
+    const s = store([['five.major.C.R', 0.5, 0.1], ['five.major.C.L', 0.5, 0.2]]);
+    const first = planSession(s, { now: NOW }).map((i) => i.skill);
+    const more = planMore(s, first, { now: NOW }).map((i) => i.skill);
+    expect(more).toHaveLength(5);
+    expect(more.filter((x) => first.includes(x))).toEqual([]);
+  });
+  it('comes round to the same skills when nothing else is open', () => {
+    const s = store([['orient.fingers.C.R', 0.5, 0.1]]);
+    const open = (n: number): boolean => n < 0;                       // no stage open: only what has been played
+    expect(planMore(s, ['orient.fingers.C.R'], { now: NOW, stageOpen: open }).map((i) => i.skill)).toEqual(['orient.fingers.C.R']);
   });
 });

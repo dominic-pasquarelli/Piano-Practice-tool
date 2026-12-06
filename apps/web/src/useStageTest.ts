@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { GATES, gateFor } from '@ppt/curriculum';
 import { type GateBook, type ItemResult, type TestItem, buildCheck, buildTest, gateStatus, seeded } from '@ppt/gates';
 import { usePersistent } from './hooks';
@@ -33,6 +33,11 @@ const resultsOf = (t: ActiveTest): ItemResult[] => t.items.map((it, i) => ({ ski
 
 export function useStageTest(): StageTestControls {
   const [test, setTest] = usePersistent<ActiveTest | null>('ppt.test', null);
+  // The latest test, kept here as well, so the result is saved outside a state update: React may run an update
+  // function more than once (StrictMode does), and the result must be saved once.
+  const latest = useRef(test);
+  latest.current = test;
+  const save = useCallback((t: ActiveTest | null) => { latest.current = t; setTest(t); }, [setTest]);
   const finish = useCallback((t: ActiveTest): ActiveTest => {
     const now = Date.now();
     gates.result(t.stage, t.kind, resultsOf(t), now);
@@ -45,17 +50,21 @@ export function useStageTest(): StageTestControls {
       if (!spec) return;
       const now = Date.now(), rand = seeded(now);
       const items = kind === 'test' ? buildTest(spec, gates.book, progress, now, rand) : buildCheck(spec, gates.book, progress, now, rand);
-      setTest({ stage, kind, items, results: items.map(() => null), startedAt: now });
-    }, [setTest]),
-    record: useCallback((accuracy) => setTest((t) => {
-      if (!t || t.finishedAt) return t;
+      save({ stage, kind, items, results: items.map(() => null), startedAt: now });
+    }, [save]),
+    record: useCallback((accuracy) => {
+      const t = latest.current;
+      if (!t || t.finishedAt) return;
       const i = t.results.indexOf(null);
-      if (i < 0) return t;
+      if (i < 0) return;
       const next = { ...t, results: t.results.map((r, k) => (k === i ? accuracy : r)) };
-      return next.results.includes(null) ? next : finish(next);
-    }), [setTest, finish]),
-    stop: useCallback(() => setTest((t) => (t && !t.finishedAt ? finish({ ...t, results: t.results.map((r) => r ?? 0) }) : t)), [setTest, finish]),
-    close: useCallback(() => setTest(null), [setTest]),
+      save(next.results.includes(null) ? next : finish(next));
+    }, [save, finish]),
+    stop: useCallback(() => {
+      const t = latest.current;
+      if (t && !t.finishedAt) save(finish({ ...t, results: t.results.map((r) => r ?? 0) }));
+    }, [save, finish]),
+    close: useCallback(() => save(null), [save]),
   };
 }
 

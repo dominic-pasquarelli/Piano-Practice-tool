@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 import { describeSkill, drillById, handFree } from '@ppt/curriculum';
 import type { Mastery } from '@ppt/progress';
-import { DAY_MS } from '@ppt/progress';
+import { DAY_MS, practiceTotals } from '@ppt/progress';
 import { type SessionItem, dueBy } from '@ppt/session';
 import type { SessionListItem } from '@ppt/ui';
 import { usePersistent } from './hooks';
-import { progress } from './services';
+import { practiceLog, progress } from './services';
 
 /** A session being played. Saved, so it can be left at any drill boundary and resumed. */
 export interface ActiveSession {
@@ -14,6 +14,8 @@ export interface ActiveSession {
   /** Accuracy (0-1) of the latest attempt at each item; null until played. */
   results: (number | null)[];
   startedAt: number;
+  /** All time played, in ms, when the session started: the time played in it is the difference at the end. */
+  playedBefore?: number;
 }
 
 export interface SessionSummary {
@@ -24,6 +26,10 @@ export interface SessionSummary {
   /** Skills due within a day of finishing. */
   dueSoon: number;
   finishedAt: number;
+  startedAt?: number;
+  /** Time played while the session ran, in ms. Missing for sessions saved before it was counted. */
+  ms?: number;
+  playedBefore?: number;
 }
 
 export interface SessionControls {
@@ -36,6 +42,11 @@ export interface SessionControls {
   next(): void;
   /** End now; items not played are left out of the summary. */
   finish(): void;
+  /**
+   * Play more: add `items` after the session's drills and go to the first of them. After a session has finished,
+   * it opens again with them, so its summary counts everything played.
+   */
+  keepGoing(items: SessionItem[]): void;
 }
 
 const REASON_TAG = { review: 'Review', new: 'New', practice: 'Practice', refresh: 'Refresh', mix: 'Mix' } as const;
@@ -60,6 +71,9 @@ export function listItems(items: SessionItem[], active?: ActiveSession | null): 
   });
 }
 
+/** All time played so far, in ms. */
+const playedSoFar = (): number => practiceTotals(practiceLog.days).ms;
+
 export function useSession(): SessionControls {
   const [active, setActive] = usePersistent<ActiveSession | null>('ppt.session', null);
   const [last, setLast] = usePersistent<SessionSummary | null>('ppt.lastSession', null);
@@ -73,6 +87,8 @@ export function useSession(): SessionControls {
       after: played.map((i) => progress.mastery(s.items[i].skill, now)),
       dueSoon: dueBy(progress, now + DAY_MS),
       finishedAt: now,
+      startedAt: s.startedAt,
+      ...(s.playedBefore != null ? { ms: Math.max(0, playedSoFar() - s.playedBefore), playedBefore: s.playedBefore } : {}),
     });
     setActive(null);
   }, [setActive, setLast]);
@@ -80,7 +96,7 @@ export function useSession(): SessionControls {
   return {
     active,
     last,
-    start: useCallback((items) => setActive({ items, index: 0, results: items.map(() => null), startedAt: Date.now() }), [setActive]),
+    start: useCallback((items) => setActive({ items, index: 0, results: items.map(() => null), startedAt: Date.now(), playedBefore: playedSoFar() }), [setActive]),
     record: useCallback((accuracy) => setActive((s) => s && { ...s, results: s.results.map((r, i) => (i === s.index ? accuracy : r)) }), [setActive]),
     next: useCallback(() => {
       if (!active) return;
@@ -88,5 +104,12 @@ export function useSession(): SessionControls {
       else finishWith(active);
     }, [active, setActive, finishWith]),
     finish: useCallback(() => { if (active) finishWith(active); }, [active, finishWith]),
+    keepGoing: useCallback((items) => {
+      if (!items.length) return;
+      const base: ActiveSession = active ?? (last
+        ? { items: last.items, index: 0, results: last.results, startedAt: last.startedAt ?? last.finishedAt, ...(last.playedBefore != null ? { playedBefore: last.playedBefore } : {}) }
+        : { items: [], index: 0, results: [], startedAt: Date.now(), playedBefore: playedSoFar() });
+      setActive({ ...base, items: [...base.items, ...items], results: [...base.results, ...items.map(() => null)], index: base.items.length });
+    }, [active, last, setActive]),
   };
 }

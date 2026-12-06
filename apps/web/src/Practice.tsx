@@ -7,6 +7,7 @@ import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, KeepCase, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { ListeningPractice } from './ListeningPractice';
 import { PracticeAside } from './PracticeAside';
+import { SessionNext } from './SessionNext';
 import { keysBaseFor } from './keysBase';
 import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { prefersReducedMotion, usePersistent } from './hooks';
@@ -43,6 +44,8 @@ export interface PracticeProps {
   /** Go to the next drill of the session (or finish it after the last one). */
   onSessionNext: () => void;
   onSessionEnd: () => void;
+  /** After the session's last drill: add more drills to it. */
+  onKeepGoing: () => void;
   /** Player's measured latency from Settings; tempo mode judges notes this much earlier. */
   offsetMs?: number;
 }
@@ -55,7 +58,7 @@ export function Practice(props: PracticeProps): ReactElement {
 }
 
 function DrillPractice(props: PracticeProps): ReactElement {
-  const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
+  const { keyName, onKey, session, onSessionNext, onSessionEnd, onKeepGoing, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
   // In a session the item decides drill, key and hand (and, for refresh and mix items, how it is played);
   // otherwise the library, key picker and the Show and Timing buttons do.
   const active = session.active, item = active ? active.items[active.index] : null;
@@ -275,7 +278,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
                 : null}
               <button className="btn" onClick={again}>{fresh ? 'Again, a new tune' : 'Again'}</button>
               {active ? (
-                <button className="btn primary" onClick={onSessionNext}>{sessionNext ? `Next: ${sessionNext}` : 'Finish session'}</button>
+                <SessionNext upNext={sessionNext} onNext={onSessionNext} onKeepGoing={onKeepGoing} />
               ) : (
                 <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
               )}

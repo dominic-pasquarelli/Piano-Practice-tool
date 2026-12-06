@@ -33,6 +33,8 @@ export interface PlanOptions {
   stageOpen?: StageOpen;
   /** Items missed in stage tests, oldest first, to play again the way they were tested. */
   refresh?: { skill: string; see: GateSection }[];
+  /** Skills to leave out, such as those already played in this session. */
+  skip?: string[];
 }
 
 /** Refresh items in one session at most, so there is room for reviews and something new. */
@@ -49,13 +51,14 @@ export const SESSION_SIZE = 5;
  * 4. if still short, more new skills, where a prerequisite only has to have been tried or be earlier in this session;
  * 5. if still short, solid skills soonest due (an early review).
  */
-export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, refresh = [] }: PlanOptions): SessionItem[] {
+export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, refresh = [], skip = [] }: PlanOptions): SessionItem[] {
   const known = progress.all()
     .map((r) => ({ r, ref: parseSkill(r.skill) }))
     .filter((x): x is { r: SkillRecord; ref: SkillRef } => x.ref != null);
   const mastery = (skill: string): Mastery => masteryOf(progress.get(skill), now);
   const plan: SessionItem[] = [];
-  const has = (skill: string): boolean => plan.some((p) => p.skill === skill);
+  const skipped = new Set(skip);
+  const has = (skill: string): boolean => skipped.has(skill) || plan.some((p) => p.skill === skill);
   const add = (ref: SkillRef, reason: Reason, see?: GateSection): void => {
     const skill = skillOf(ref);
     if (plan.length < size && !has(skill)) plan.push({ ...ref, skill, reason, before: mastery(skill), ...(see ? { see } : {}) });
@@ -82,6 +85,15 @@ export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, 
 
   known.filter((x) => isLearned(mastery(x.r.skill))).sort(byDue).forEach((x) => add(x.ref, 'practice'));
   return plan;
+}
+
+/**
+ * More drills for a session that keeps going: a plan without the skills already played in it, so the time goes to
+ * something else. When nothing else is open yet, the same skills come round again.
+ */
+export function planMore(progress: ProgressView, played: string[], opts: Omit<PlanOptions, 'skip'>): SessionItem[] {
+  const fresh = planSession(progress, { ...opts, skip: played });
+  return fresh.length ? fresh : planSession(progress, opts);
 }
 
 /** Skills that will be due by `until`, for "due next time" on the session summary. */
