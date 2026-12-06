@@ -33,4 +33,15 @@ describe('buildSkillMap', () => {
     expect(fingers.cells[1][1].state).toBe('locked');               // G left hand waits for G right hand
     expect(buildSkillMap(p, NOW).stages[0].rows[1].cells[0][0].state).toBe('new');   // so is finding notes in C
   });
+  it('keeps minor drills in the major key columns, opening in A (A minor) first', () => {
+    const p = new ProgressStore(mem());
+    for (let i = 0; i < 3; i++) p.record('scale.updown.C.R', { accuracy: 1, mode: 'wait', at: NOW - 1000 + i - (i === 0 ? 1.5 * DAY_MS : 0) });
+    const m = buildSkillMap(p, NOW);
+    expect(m.keys).toEqual(KEY_ORDER);
+    const minor = m.stages.find((s) => s.n === 8)!.rows.find((r) => r.drill === 'minor.up')!;
+    const right = (key: string) => minor.cells[KEY_ORDER.indexOf(key)][0];
+    expect(right('A')).toMatchObject({ skill: 'minor.up.A.R', state: 'new' });
+    expect(right('C').state).toBe('locked');
+    expect(right('D').state).toBe('locked');                         // D minor waits for A minor
+  });
 });

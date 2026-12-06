@@ -61,10 +61,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'echo.4', stage: 2, title: 'Play it back: 4 notes', recipe: { kind: 'playBack', notes: 4 }, hands: ['R', 'L'], requires: ['echo.3', 'scale.up'] },
   { id: 'clap.2', stage: 2, title: 'Clap back a rhythm with eighth notes (by ear)', recipe: { kind: 'clapBack', level: 2 }, hands: ['R'], keys: ['C'], requires: ['clap.1', 'scale.up'] },
   { id: 'sight.rhythm', stage: 2, title: 'Sight-reading: tunes with rhythm', recipe: { kind: 'sightRead', level: 2 }, hands: ['R', 'L'], requires: ['sight.five', 'scale.up'] },
-  // Minor tunes in the minor five-finger position. Reading starts where the exam boards do, A and D minor at Grade 1,
-  // then E minor, then by the number of sharps or flats (the keys name the parallel minor: Db is C♯ minor).
-  { id: 'sight.minor', stage: 2, title: 'Sight-reading: minor tunes', recipe: { kind: 'sightRead', level: 2, mode: 'minor' }, hands: ['R', 'L'], requires: ['sight.rhythm', 'five.minor'],
-    keys: ['A', 'D', 'E', 'G', 'B', 'C', 'F#', 'F', 'Db', 'Bb', 'Ab', 'Eb'] },
+  // Minor tunes in the minor five-finger position, from A and D minor as the exam boards start (MINOR_KEY_ORDER).
+  { id: 'sight.minor', stage: 2, title: 'Sight-reading: minor tunes', recipe: { kind: 'sightRead', level: 2, mode: 'minor' }, hands: ['R', 'L'], requires: ['sight.rhythm', 'five.minor'] },
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
   { id: 'hear.triad', stage: 3, title: 'Major or minor triad? (by ear)', recipe: { kind: 'hearQuality', of: 'triad' }, hands: ['R'], requires: ['triad.vi', 'hear.five'] },
@@ -94,7 +92,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'lh.shell.251', stage: 8, title: 'Left-hand shells: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shell' }, hands: ['L'], requires: ['prog7.251'] },
   { id: 'prog7.1625', stage: 8, title: 'Imaj7 – vi7 – ii7 – V7', recipe: { kind: 'progression', numerals: ['Imaj7', 'vi7', 'ii7', 'V7'] }, hands: ['R', 'L'], requires: ['prog7.251'] },
   { id: 'prog7.36251', stage: 8, title: 'iii7 – vi7 – ii7 – V7 – Imaj7', recipe: { kind: 'progression', numerals: ['iii7', 'vi7', 'ii7', 'V7', 'Imaj7'] }, hands: ['R', 'L'] },
-  // Minor keys: the drills play in the key's parallel minor (C → C minor), like the harmonic minor scales.
+  // Minor keys: the drills play in the key's parallel minor (C → C minor), like the harmonic minor scales, and
+  // unlock in MINOR_KEY_ORDER (A, D and E minor first).
   { id: 'mprog.1451', stage: 8, title: 'i – iv – V – i (minor)', recipe: { kind: 'progression', numerals: ['i', 'iv', 'V', 'i'], mode: 'minor' }, hands: ['R', 'L'], requires: ['minor.up', 'prog.1451'] },
   { id: 'mprog.1673', stage: 8, title: 'i – VI – III – VII (minor)', recipe: { kind: 'progression', numerals: ['i', 'VI', 'III', 'VII'], mode: 'minor' }, hands: ['R', 'L'] },
   { id: 'mbass.1451', stage: 8, title: 'i – iv – V – i with bass (minor)', recipe: { kind: 'progression', numerals: ['i', 'iv', 'V', 'i'], bass: true, mode: 'minor' }, hands: ['B'], requires: ['mprog.1451', 'bass.1451'] },

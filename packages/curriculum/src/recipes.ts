@@ -68,6 +68,12 @@ export const HEARD_CHORDS: Record<Mode, string[]> = { major: ['I', 'IV', 'V'], m
 
 /** The mode a recipe's numerals are read in: only numeral recipes can be minor. */
 export const modeOf = (recipe: Recipe): Mode => ('mode' in recipe && recipe.mode) || 'major';
+/**
+ * Played in the key's parallel minor: minor scales and drills in minor mode. Stage 1's minor five-finger pattern is
+ * not: it is the major pattern with a lowered third, learned beside the major one in the same key.
+ */
+export const inMinorKey = (t: { recipe: Recipe }): boolean =>
+  modeOf(t.recipe) === 'minor' || (t.recipe.kind === 'scale' && t.recipe.quality === 'harmonicMinor');
 
 export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell' | 'shellTenth';
 

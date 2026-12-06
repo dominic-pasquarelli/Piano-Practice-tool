@@ -200,8 +200,9 @@ describe('naming chords in minor keys: i, iv and V', () => {
     expect(handFree(get('hear.mchords4'))).toBe(true);
     expect(skillTitle('hear.mcadence.Db.R')).toBe('i – iv – i or i – V – i? In C♯ minor');
     expect(describeSkill(get('hear.mchords4'), 'F', 'R').subtitle).toBe('By ear · name them from i, iv and V, heard twice');
-    expect(prerequisites({ drill: 'hear.mcadence', key: 'C', hand: 'R' })).toEqual([{ drill: 'mprog.1451', key: 'C', hand: 'R' }, { drill: 'hear.chords4', key: 'C', hand: 'R' }]);
-    expect(prerequisites({ drill: 'hear.mchords4', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.mcadence', key: 'C', hand: 'R' }, { drill: 'mbass.1451', key: 'C', hand: 'B' }]);
+    // Minor drills start in A minor; the major drill they require starts in C.
+    expect(prerequisites({ drill: 'hear.mcadence', key: 'A', hand: 'R' })).toEqual([{ drill: 'mprog.1451', key: 'A', hand: 'R' }, { drill: 'hear.chords4', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'hear.mchords4', key: 'A', hand: 'R' })).toEqual([{ drill: 'hear.mcadence', key: 'A', hand: 'R' }, { drill: 'mbass.1451', key: 'A', hand: 'B' }]);
     // Each runs in its own key: the drill opens in the five-finger position of the minor key.
     expect(expand(get('hear.mcadence'), 'A', 'R').steps.map((s) => s.expect[0].midi)).toEqual([69, 71, 72, 74, 76]);
   });
