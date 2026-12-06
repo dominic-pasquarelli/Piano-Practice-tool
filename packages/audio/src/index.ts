@@ -1,42 +1,44 @@
 /** Sound output. Knows nothing about exercises or UI. */
+import { ClockSync } from './clock';
 import { type SampleLoader, type SampleSet, SampledPiano, loadSamples } from './sampler';
+import { Voices } from './voices';
 
 export * from './sampler';
+export * from './clock';
+export * from './voices';
 
 export interface Instrument {
-  noteOn(midi: number, velocity: number): void;
-  noteOff(midi: number): void;
+  /** Start a note. `when` is a time on the AudioContext's clock (seconds); omitted, or past, means now. */
+  noteOn(midi: number, velocity: number, when?: number): void;
+  /** Release a note, now or at `when`. */
+  noteOff(midi: number, when?: number): void;
+  /** Silence everything now, including notes scheduled to start or stop later. */
   allOff(): void;
 }
 
 const freq = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
-
-interface Voice {
-  gain: GainNode;
-  oscs: OscillatorNode[];
-}
 
 /**
  * A small synthesised piano-like voice. Stand-in for a sampled piano: it sits behind
  * `Instrument`, so a sampler can replace it without touching callers.
  */
 export class SynthPiano implements Instrument {
-  private voices = new Map<number, Voice>();
-  constructor(private ctx: AudioContext, private out: AudioNode) {}
+  private voices: Voices;
+  constructor(private ctx: BaseAudioContext, private out: AudioNode) { this.voices = new Voices(ctx); }
 
-  noteOn(midi: number, velocity: number): void {
-    this.release(midi, 0.02);
-    const t = this.ctx.currentTime, f = freq(midi);
-    const gain = this.ctx.createGain();
+  noteOn(midi: number, velocity: number, when?: number): void {
+    const t = this.voices.at(when), f = freq(midi);
+    this.voices.release(midi, 0.02, t);
+    const env = this.ctx.createGain(), amp = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(Math.min(12000, f * (3 + velocity * 6)), t);
     filter.frequency.exponentialRampToValueAtTime(Math.max(400, f * 2), t + 1.2);
     const peak = 0.12 + 0.3 * velocity * velocity;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(peak, t + 0.006);
-    gain.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.35);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.5 + (96 - midi) * 0.04);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+    env.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.35);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 2.5 + (96 - midi) * 0.04);
     const oscs = ([['triangle', 1, 1], ['sine', 2, 0.35], ['sine', 3.01, 0.12]] as const).map(([type, mult, level]) => {
       const o = this.ctx.createOscillator(), g = this.ctx.createGain();
       o.type = type; o.frequency.value = f * mult; g.gain.value = level;
@@ -44,23 +46,14 @@ export class SynthPiano implements Instrument {
       o.start(t); o.stop(t + 8);
       return o;
     });
-    filter.connect(gain).connect(this.out);
-    this.voices.set(midi, { gain, oscs });
+    filter.connect(env).connect(amp).connect(this.out);
+    const voice = { amp, level: 1, sources: oscs };
+    oscs[0].onended = () => this.voices.ended(midi, voice);
+    this.voices.add(midi, voice);
   }
 
-  noteOff(midi: number): void { this.release(midi, 0.18); }
-  allOff(): void { [...this.voices.keys()].forEach((m) => this.release(m, 0.05)); }
-
-  private release(midi: number, seconds: number): void {
-    const v = this.voices.get(midi);
-    if (!v) return;
-    this.voices.delete(midi);
-    const t = this.ctx.currentTime;
-    v.gain.gain.cancelScheduledValues(t);
-    v.gain.gain.setValueAtTime(Math.max(v.gain.gain.value, 0.0001), t);
-    v.gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    v.oscs.forEach((o) => o.stop(t + seconds + 0.05));
-  }
+  noteOff(midi: number, when?: number): void { this.voices.release(midi, 0.18, when); }
+  allOff(): void { this.voices.releaseAll(0.05); }
 }
 
 /** Volume of each part, 0 to 1. 1 is the designed level, not a maximum to stay under. */
@@ -101,11 +94,13 @@ export class AudioEngine implements Instrument {
   private statusListeners = new Set<(s: SampleStatus) => void>();
   private _muted = false;
   private _levels: AudioLevels = { ...DEFAULT_LEVELS };
+  private sync = new ClockSync();
+  private clicks = new Set<{ o: OscillatorNode; g: GainNode }>();
 
   /** A second, quieter voice for accompaniment (Jam backing), so the player's notes never cut its notes off. */
   readonly backing: Instrument = {
-    noteOn: (midi, velocity) => { this.resume(); this.accompaniment?.noteOn(midi, velocity); },
-    noteOff: (midi) => this.accompaniment?.noteOff(midi),
+    noteOn: (midi, velocity, when) => { this.resume(); this.accompaniment?.noteOn(midi, velocity, when); },
+    noteOff: (midi, when) => this.accompaniment?.noteOff(midi, when),
     allOff: () => this.accompaniment?.allOff(),
   };
 
@@ -196,17 +191,46 @@ export class AudioEngine implements Instrument {
     return this.ctx ? Math.round(((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000) : null;
   }
 
-  noteOn(midi: number, velocity: number): void { this.resume(); this.instrument?.noteOn(midi, velocity); }
-  noteOff(midi: number): void { this.instrument?.noteOff(midi); }
+  noteOn(midi: number, velocity: number, when?: number): void { this.resume(); this.instrument?.noteOn(midi, velocity, when); }
+  noteOff(midi: number, when?: number): void { this.instrument?.noteOff(midi, when); }
   allOff(): void { this.instrument?.allOff(); }
 
-  /** Metronome click. */
-  click(accent: boolean): void {
+  /**
+   * The AudioContext time (seconds) at which a sound is heard at a performance.now() time, for scheduling
+   * ahead; undefined before there is a context. Uses the browser's output timestamp where it has one,
+   * so the output latency is allowed for: a click scheduled for a beat is heard on that beat.
+   */
+  timeAt(perfMs: number): number | undefined {
+    const ctx = this.ctx;
+    if (!ctx) return undefined;
+    const ts = typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
+    if (ts?.contextTime && ts.performanceTime) this.sync.observe(ts.contextTime, ts.performanceTime);
+    else this.sync.observe(ctx.currentTime - (ctx.baseLatency ?? 0) - (ctx.outputLatency ?? 0), performance.now());
+    return this.sync.toContext(perfMs) ?? undefined;
+  }
+
+  /** Metronome click, now or at `when` (AudioContext seconds). */
+  click(accent: boolean, when?: number): void {
     const level = BASE.click * this._levels.click;
     if (!this.ctx || !this.master || level < 0.001) return;
-    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    const t = Math.max(when ?? 0, this.ctx.currentTime), o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = 'square'; o.frequency.value = accent ? 1600 : 1100;
     g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.07);
+    const click = { o, g };
+    this.clicks.add(click);
+    o.onended = () => this.clicks.delete(click);
+  }
+
+  /** Silence clicks scheduled ahead (and any still sounding), e.g. when a drill stops. */
+  cancelClicks(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const { o, g } of this.clicks) {
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(0, now);
+      o.stop(now);
+    }
+    this.clicks.clear();
   }
 }

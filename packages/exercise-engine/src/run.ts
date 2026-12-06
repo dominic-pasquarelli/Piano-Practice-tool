@@ -1,4 +1,5 @@
 import type { Exercise, Mode, RunEvent, StepResult, StepStatus } from './types';
+import type { BeatClock } from './lookahead';
 
 export interface RunOptions {
   mode: Mode;
@@ -41,7 +42,7 @@ export const LATE_WINDOW = 0.6;
  * With a range, a pass is steps `first` to `last` and base starts at -starts[first], so the first
  * step played is always due at beat 0.
  */
-export class DrillRun {
+export class DrillRun implements BeatClock {
   readonly starts: number[];
   /** Length of the whole exercise in beats. */
   readonly total: number;
@@ -95,6 +96,18 @@ export class DrillRun {
   }
 
   get beatMs(): number { return 60000 / this.bpm; }
+  /** Tempo mode: where the playhead is at a time (beats). */
+  playheadAt(nowMs: number): number { return (nowMs - this.startMs) / this.beatMs - this.countIn; }
+  /** Tempo mode: when a beat falls (ms). */
+  timeAt(beat: number): number { return this.startMs + (beat + this.countIn) * this.beatMs; }
+  /**
+   * Tempo mode clicks every beat, accenting the first of each bar of four, until the end of the pass
+   * (looping goes on into the next pass). Wait mode has no clicks.
+   */
+  clickAt(beat: number): { accent: boolean } | null {
+    if (this.mode !== 'tempo' || (!this.loop && beat >= this.base + this.starts[this.first] + this.passBeats)) return null;
+    return { accent: ((beat % 4) + 4) % 4 === 0 };
+  }
   /** Beats in one pass: the whole exercise, or the range. */
   get passBeats(): number { return this.starts[this.last] + this.exercise.steps[this.last].dur - this.starts[this.first]; }
   /** Steps in one pass. */
@@ -114,12 +127,12 @@ export class DrillRun {
   /** Change tempo without a jump: in a running tempo drill the playhead carries on from where it is. */
   setBpm(bpm: number, nowMs: number): void {
     if (this.mode !== 'tempo' || !this.running) { this.bpm = bpm; return; }
-    this.playhead = (nowMs - this.startMs) / this.beatMs - this.countIn;
+    this.playhead = this.playheadAt(nowMs);
     this.bpm = bpm;
     this.startMs = nowMs - (this.playhead + this.countIn) * this.beatMs;
   }
 
-  /** Tempo mode: begin the count-in. */
+  /** Tempo mode: begin the count-in at `nowMs`, which may be a moment in the future (see START_LEAD_MS). */
   start(nowMs: number): void {
     this.running = true;
     this.startMs = nowMs;
@@ -141,7 +154,7 @@ export class DrillRun {
   noteOn(midi: number, nowMs: number, latch = false): RunEvent[] {
     if (!latch) this.down.add(midi);
     if (this.finished) return [];
-    if (this.mode === 'tempo' && this.running) this.playhead = (nowMs - this.startMs) / this.beatMs - this.countIn;
+    if (this.mode === 'tempo' && this.running) this.playhead = Math.max(this.playheadAt(nowMs), -this.countIn);
     if (this.targets.includes(midi)) {
       if (latch && this.mode === 'wait') this.latched.add(midi);
       return this.evaluate();
@@ -154,11 +167,11 @@ export class DrillRun {
 
   noteOff(midi: number): void { this.down.delete(midi); }
 
-  /** Advance the clock. Call every animation frame; returns beats crossed and any missed steps. */
+  /** Advance the clock. Call every animation frame; returns beats crossed and any missed steps. Nothing happens before the start time. */
   tick(nowMs: number): RunEvent[] {
-    if (this.mode !== 'tempo' || !this.running) return [];
+    if (this.mode !== 'tempo' || !this.running || this.playheadAt(nowMs) < -this.countIn) return [];
     const events: RunEvent[] = [];
-    this.playhead = (nowMs - this.startMs) / this.beatMs - this.countIn;
+    this.playhead = this.playheadAt(nowMs);
     const beat = Math.floor(this.playhead);
     if (beat !== this.lastBeat) {
       this.lastBeat = beat;

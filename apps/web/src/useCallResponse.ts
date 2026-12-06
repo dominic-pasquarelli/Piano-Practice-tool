@@ -32,12 +32,31 @@ export interface CallResult {
 const CALL_VELOCITY = 0.75;
 /** The answer window opens this many beats before the answer bar, for players who come in early. */
 const EARLY_BEATS = 0.5;
+/** Call notes sound for this much of their length, so repeated notes are heard as two. */
+const GATE = 0.9;
+
+/** A chord planned ahead of being reached: a call bar carries its phrase, an answer bar none. */
+interface CallBar {
+  /** Beat the bar starts on. */
+  beat: number;
+  chord: number;
+  /** The call, in beats from the start of the jam. */
+  phrase: PhraseNote[] | null;
+}
 
 interface CallState {
-  /** Chords since the jam started: even ones carry a call, odd ones the answer. */
+  /** Chords planned since calls started: even ones carry a call, odd ones the answer. */
   count: number;
   seed: number;
-  phrase: (PhraseNote & { played?: boolean })[];
+  /** Bars planned (and their calls scheduled) but not reached yet. */
+  plan: CallBar[];
+  /** Call notes not yet scheduled to start, and ones started but not yet scheduled to stop. */
+  waiting: PhraseNote[];
+  ringing: PhraseNote[];
+  /** Call notes to light on the keys while they sound. */
+  shown: PhraseNote[];
+  /** The call being answered, and its notes. */
+  phrase: PhraseNote[];
   call: number[];
   answer: number[];
   /** Playhead (beats) of each answer note, when known. */
@@ -51,9 +70,10 @@ interface CallState {
   answerChord: number;
 }
 const fresh = (): CallState => ({
-  count: 0, seed: Math.floor(Math.random() * 1e9), phrase: [], call: [], answer: [], answerAt: [], callBar: 0, answerBar: 0,
-  answerFrom: null, answering: false, answerChord: 0,
+  count: 0, seed: Math.floor(Math.random() * 1e9), plan: [], waiting: [], ringing: [], shown: [], phrase: [], call: [], answer: [],
+  answerAt: [], callBar: 0, answerBar: 0, answerFrom: null, answering: false, answerChord: 0,
 });
+const endOf = (n: PhraseNote): number => n.beat + n.dur * GATE;
 
 /** Onsets of a call and its answer, each in beats from the start of its own bar. */
 export interface CallRhythm {
@@ -90,7 +110,9 @@ export function callFeedback(mode: CallMode, jam: Jam, call: number[], answer: n
 
 /**
  * Call and response over a running jam: on every other chord the app plays a short phrase, and on the
- * chord after it the player answers. Driven by the jam's clock through `listener`.
+ * chord after it the player answers. Driven by the jam's clock through `listener`: calls are planned and
+ * their notes scheduled on the audio clock a little ahead (`schedule`); the phase, the lit keys and the
+ * judging follow the playhead (`segment`, `frame`).
  */
 export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallResult) => void): CallView {
   const [phase, setPhase] = useState<CallView['phase']>(null);
@@ -99,14 +121,9 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
   const st = useRef<CallState>(fresh());
   const cur = useRef({ jam, mode, onJudged });
   cur.current = { jam, mode, onJudged };
-  const timers = useRef<number[]>([]);
 
   const listener = useMemo<JamListener>(() => {
-    const light = (m: number, on: boolean): void => setLit((prev) => {
-      const next = new Map(prev);
-      if (on) next.set(m, 'hit'); else next.delete(m);
-      return next;
-    });
+    let litKey = '';
     const judge = (): void => {
       const s = st.current;
       if (!s.answering) return;
@@ -120,39 +137,61 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
       report?.({ mode: m, answered: s.answer.length > 0, matched: echo.matched, total: echo.total });
     };
     return {
-      segment(index, beat) {
+      schedule(span, segments, at) {
         const { jam: j, mode: m } = cur.current;
         if (m === 'off') return;
         const s = st.current;
-        if (s.count++ % 2 === 0) {
+        for (const seg of segments) {
+          const isCall = s.count++ % 2 === 0;
+          const phrase = isCall ? makePhrase(j, seg.index, s.seed + s.count).map((n) => ({ ...n, beat: seg.beat + n.beat })) : null;
+          s.plan.push({ beat: seg.beat, chord: seg.index, phrase });
+          if (phrase) { s.waiting.push(...phrase); s.shown.push(...phrase); }
+        }
+        // Start and stop the call notes that fall in this stretch, in time order (a repeated note stops before it starts again).
+        const starting = s.waiting.filter((n) => n.beat < span.to);
+        s.waiting = s.waiting.filter((n) => n.beat >= span.to);
+        s.ringing.push(...starting);
+        const events = [
+          ...starting.map((n) => ({ beat: n.beat, on: true, n })),
+          ...s.ringing.filter((n) => endOf(n) < span.to).map((n) => ({ beat: endOf(n), on: false, n })),
+        ].sort((a, b) => a.beat - b.beat || Number(a.on) - Number(b.on));
+        for (const e of events) {
+          if (e.on) audio.noteOn(e.n.midi, CALL_VELOCITY, at(e.beat));
+          else audio.noteOff(e.n.midi, at(e.beat));
+        }
+        s.ringing = s.ringing.filter((n) => endOf(n) >= span.to);
+      },
+      segment(index, beat) {
+        const { jam: j, mode: m } = cur.current;
+        const s = st.current;
+        while (s.plan.length && s.plan[0].beat < beat) s.plan.shift();
+        const bar = s.plan[0]?.beat === beat ? s.plan.shift() : undefined;
+        if (m === 'off' || !bar) return;                     // calls start with the first chord planned after switching on
+        if (bar.phrase) {
           judge();
           s.callBar = beat;
-          s.phrase = makePhrase(j, index, s.seed + s.count).map((n) => ({ ...n, beat: beat + n.beat }));
-          s.call = s.phrase.map((n) => n.midi);
+          s.phrase = bar.phrase;
+          s.call = bar.phrase.map((n) => n.midi);
           s.answerFrom = beat + j.chords[index].beats - EARLY_BEATS;
           setPhase('listen');
         } else {
-          s.answerChord = index;
+          s.answerChord = bar.chord;
           s.answerBar = beat;
           setPhase('answer');
         }
       },
-      frame(playhead, beatMs) {
+      frame(playhead) {
         const s = st.current;
-        for (const n of s.phrase) {
-          if (n.played || n.beat > playhead) continue;
-          n.played = true;
-          audio.noteOn(n.midi, CALL_VELOCITY);
-          light(n.midi, true);
-          timers.current.push(window.setTimeout(() => { audio.noteOff(n.midi); light(n.midi, false); }, n.dur * beatMs * 0.9));
-        }
+        s.shown = s.shown.filter((n) => endOf(n) > playhead);
+        const now = s.shown.filter((n) => n.beat <= playhead).map((n) => n.midi);
+        const key = now.join(',');
+        if (key !== litKey) { litKey = key; setLit(new Map(now.map((m) => [m, 'hit' as const]))); }
         if (s.answerFrom != null && playhead >= s.answerFrom) { s.answerFrom = null; s.answer = []; s.answerAt = []; s.answering = true; }
       },
       stop() {
-        timers.current.forEach((t) => clearTimeout(t));
-        timers.current = [];
-        st.current.phrase.forEach((n) => audio.noteOff(n.midi));
+        st.current.ringing.forEach((n) => audio.noteOff(n.midi));   // started, or about to, and not yet stopped
         st.current = fresh();
+        litKey = '';
         setPhase(null);
         setLit(new Map());
       },

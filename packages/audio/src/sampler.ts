@@ -1,4 +1,5 @@
 import type { Instrument } from './index';
+import { type Voice, Voices } from './voices';
 
 /** One recorded note and the keys it is stretched to cover (MIDI note numbers, inclusive). */
 export interface SampleRegion {
@@ -74,50 +75,36 @@ export async function loadSamples(ctx: BaseAudioContext, set: SampleSet, load: S
   return new Map(buffers);
 }
 
-interface SampleVoice {
-  src: AudioBufferSourceNode;
-  gain: GainNode;
-}
-
 /** Plays a sample set. Same `Instrument` contract as the synth, so either can be used anywhere. */
 export class SampledPiano implements Instrument {
-  private voices = new Map<number, SampleVoice>();
-  constructor(private ctx: BaseAudioContext, private out: AudioNode, private set: SampleSet, private buffers: Map<string, AudioBuffer>) {}
+  private voices: Voices;
+  constructor(private ctx: BaseAudioContext, private out: AudioNode, private set: SampleSet, private buffers: Map<string, AudioBuffer>) {
+    this.voices = new Voices(ctx);
+  }
 
-  noteOn(midi: number, velocity: number): void {
-    this.release(midi, 0.03);
+  noteOn(midi: number, velocity: number, when?: number): void {
+    const t = this.voices.at(when);
+    this.voices.release(midi, 0.03, t);
     const region = regionFor(this.set, midi), buffer = this.buffers.get(region.file);
     if (!buffer) return;
-    const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = playbackRate(midi, region.root);
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = velocityCutoff(velocity);
-    const gain = this.ctx.createGain();
-    gain.gain.value = this.set.gain * velocityGain(velocity);
-    src.connect(filter).connect(gain).connect(this.out);
+    const amp = this.ctx.createGain(), level = this.set.gain * velocityGain(velocity);
+    amp.gain.value = level;
+    src.connect(filter).connect(amp).connect(this.out);
     src.start(t);
-    const voice = { src, gain };
-    src.onended = () => { if (this.voices.get(midi) === voice) this.voices.delete(midi); };
-    this.voices.set(midi, voice);
+    const voice: Voice = { amp, level, sources: [src] };
+    src.onended = () => this.voices.ended(midi, voice);
+    this.voices.add(midi, voice);
   }
 
-  noteOff(midi: number): void { this.release(midi, this.set.release); }
-  allOff(): void { [...this.voices.keys()].forEach((m) => this.release(m, 0.05)); }
+  noteOff(midi: number, when?: number): void { this.voices.release(midi, this.set.release, when); }
+  allOff(): void { this.voices.releaseAll(0.05); }
 
-  /** Notes sounding now, for tests. */
-  get sounding(): number[] { return [...this.voices.keys()]; }
-
-  private release(midi: number, seconds: number): void {
-    const v = this.voices.get(midi);
-    if (!v) return;
-    this.voices.delete(midi);
-    const t = this.ctx.currentTime;
-    v.gain.gain.cancelScheduledValues(t);
-    v.gain.gain.setValueAtTime(v.gain.gain.value, t);
-    v.gain.gain.setTargetAtTime(0, t, seconds / 5);           // about 99% quieter after `seconds`
-    v.src.stop(t + seconds + 0.05);
-  }
+  /** Notes sounding now (or about to), for tests. */
+  get sounding(): number[] { return this.voices.keys; }
 }

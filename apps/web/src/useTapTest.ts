@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { type OffsetEstimate, TapTest } from '@ppt/exercise-engine';
+import { scheduleClicks, startScheduler, startTime } from './scheduler';
 import { audio } from './services';
 
 export interface TapTestView {
@@ -18,8 +19,8 @@ export interface TapTestView {
 
 /**
  * Wires a TapTest to the metronome click and the animation clock; the screen passes note times to `tap`.
- * Clicks are made exactly as tempo mode makes them (on the animation frame that crosses the beat), so the
- * measured offset is the one tempo mode needs to correct for.
+ * Clicks are scheduled exactly as tempo mode schedules them (ahead, on the audio clock), so the measured
+ * offset is the one tempo mode needs to correct for.
  */
 export function useTapTest(): TapTestView {
   const test = useRef(new TapTest());
@@ -36,21 +37,23 @@ export function useTapTest(): TapTestView {
 
   useEffect(() => {
     if (!running) return;
+    const t = test.current;
+    const clicks = startScheduler(t, -t.countIn, (span, at) => scheduleClicks(t, span, at));
     let raf = 0;
     const frame = (now: number): void => {
-      for (const e of test.current.tick(now)) {
-        if (e.type === 'beat') { audio.click(e.accent); setBeat(e.beat); }
-        else { setResult(test.current.result()); setRunning(false); return; }
+      for (const e of t.tick(now)) {
+        if (e.type === 'beat') setBeat(e.beat);
+        else { setResult(t.result()); setRunning(false); return; }
       }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); clicks.stop(); audio.cancelClicks(); };
   }, [running]);
 
   const start = useCallback(() => {
     audio.resume();
-    test.current.start(performance.now());
+    test.current.start(startTime());
     setResult(undefined);
     setBeat(-test.current.countIn);
     setRunning(true);

@@ -1,3 +1,5 @@
+import type { BeatClock } from './lookahead';
+
 /** Result of a tap-along test: how late (positive) or early the player's notes arrive after the click they hear. */
 export interface OffsetEstimate {
   /** Median offset from the beat in ms. */
@@ -50,7 +52,7 @@ export type TapEvent = { type: 'beat'; beat: number; accent: boolean } | { type:
  * the beat and the note arriving: audio output, the player, and the instrument's input.
  * Pure: time is always passed in.
  */
-export class TapTest {
+export class TapTest implements BeatClock {
   readonly bpm: number;
   readonly beats: number;
   readonly countIn: number;
@@ -69,9 +71,19 @@ export class TapTest {
   get beatMs(): number { return 60000 / this.bpm; }
   /** Beat position: negative during the count-in, 0 at the first beat to tap on. */
   beatAt(nowMs: number): number { return (nowMs - this.startMs) / this.beatMs - this.countIn; }
+  /** Same as beatAt, by the name the scheduler uses. */
+  playheadAt(nowMs: number): number { return this.beatAt(nowMs); }
+  /** When a beat falls (ms). */
+  timeAt(beat: number): number { return this.startMs + (beat + this.countIn) * this.beatMs; }
+  /** Every beat of the count-in and the test clicks; the first of each and every fourth beat after are accented. */
+  clickAt(beat: number): { accent: boolean } | null {
+    if (beat < -this.countIn || beat >= this.beats) return null;
+    return { accent: beat < 0 ? beat === -this.countIn : beat % 4 === 0 };
+  }
   /** When each beat to tap on is due. */
-  get beatTimes(): number[] { return Array.from({ length: this.beats }, (_, k) => this.startMs + (k + this.countIn) * this.beatMs); }
+  get beatTimes(): number[] { return Array.from({ length: this.beats }, (_, k) => this.timeAt(k)); }
 
+  /** Begin the count-in at `nowMs`, which may be a moment in the future (see START_LEAD_MS). */
   start(nowMs: number): void {
     this.running = true;
     this.done = false;
@@ -82,8 +94,8 @@ export class TapTest {
 
   /** Call every animation frame: returns beats to click, then 'done' half a beat after the last one. */
   tick(nowMs: number): TapEvent[] {
-    if (!this.running) return [];
     const at = this.beatAt(nowMs);
+    if (!this.running || at < -this.countIn) return [];
     if (at > this.beats - 0.5) {
       this.running = false;
       this.done = true;
@@ -92,7 +104,7 @@ export class TapTest {
     const beat = Math.floor(at);
     if (beat === this.lastBeat) return [];
     this.lastBeat = beat;
-    return [{ type: 'beat', beat, accent: beat < 0 ? beat === -this.countIn : beat % 4 === 0 }];
+    return [{ type: 'beat', beat, accent: this.clickAt(beat)?.accent ?? false }];
   }
 
   /** A key went down. Taps during the count-in are ignored. */

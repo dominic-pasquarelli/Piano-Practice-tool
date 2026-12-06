@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { DrillRun, type Exercise, type Mode, type RunEvent } from '@ppt/exercise-engine';
 import type { WaterfallHandle } from '@ppt/ui';
 import { useNotes } from './hooks';
+import { scheduleClicks, startScheduler, startTime } from './scheduler';
 import { audio } from './services';
 
 export interface DrillOptions {
@@ -42,7 +43,8 @@ const FLASH_MS = 300;
 const reduceMotion = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Wires a DrillRun to input, audio, the animation clock and the waterfall.
+ * Wires a DrillRun to input, audio, the animation clock and the waterfall. Tempo mode's clicks are
+ * scheduled ahead on the audio clock; everything else follows the animation frame.
  * `onAttempt` is called each time a pass of the drill is completed.
  * A tempo change does not restart the run: it carries on at the new speed.
  */
@@ -79,12 +81,15 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   const handle = useCallback((events: RunEvent[]) => {
     let changed = false;
     for (const e of events) {
-      if (e.type === 'beat') { audio.click(e.accent); continue; }
+      if (e.type === 'beat') continue;
       changed = true;
       if (e.type === 'wrong') flashKey(e.midi, 'wrong');
       else if (e.type === 'step' && e.result.status === 'hit') e.notes.forEach((m) => flashKey(m, 'hit'));
       else if (e.type === 'pass') attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
-      else if (e.type === 'finish') attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
+      else if (e.type === 'finish') {
+        audio.cancelClicks();                    // beats past the end may already be scheduled
+        attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
+      }
     }
     if (changed) bump();
   }, [run, flashKey]);
@@ -98,9 +103,10 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   useEffect(() => {
     if (pendingStart.current) {
       pendingStart.current = false;
-      run.start(performance.now());
+      run.start(startTime());
       bump();
     }
+    const clicks = startScheduler(run, -run.countIn, (span, at) => scheduleClicks(run, span, at));
     let raf = 0, shown = '', playhead = run.playhead;
     const still = reduceMotion();
     const frame = (now: number): void => {
@@ -113,7 +119,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); clicks.stop(); audio.cancelClicks(); };
   }, [run, handle, waterfall]);
 
   const start = useCallback(() => { audio.resume(); pendingStart.current = true; setNonce((n) => n + 1); }, []);

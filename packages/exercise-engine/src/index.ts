@@ -4,3 +4,4 @@ export * from './loop';
 export * from './calibrate';
 export * from './echo';
 export * from './rhythm';
+export * from './lookahead';
