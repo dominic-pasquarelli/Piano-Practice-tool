@@ -5,11 +5,13 @@ import { Explore } from './Explore';
 import { Home } from './Home';
 import { Jam } from './Jam';
 import { Practice } from './Practice';
+import { StreakPill } from './PracticeTime';
 import { Settings } from './Settings';
 import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { arrowsInGroups, focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
+import { usePracticeTracking } from './usePracticeTime';
 import { useSession } from './useSession';
 
 type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'settings';
@@ -26,7 +28,9 @@ export function App(): ReactElement {
   const [levels, setLevels] = usePersistent<AudioLevels>('ppt.levels', DEFAULT_LEVELS);
   const [offsetMs, setOffset] = usePersistent('ppt.timingOffset', 0);
   const [voice, setVoice] = usePersistent<PianoVoice>('ppt.voice', 'sampled');
+  const [goalMin, setGoal] = usePersistent('ppt.dailyGoal', 0);
   const status = useMidiStatus();
+  usePracticeTracking(screen === 'practice' || screen === 'jam' || screen === 'explore' ? screen : null);
 
   useEffect(() => {
     void midi.connect();
@@ -76,13 +80,14 @@ export function App(): ReactElement {
           ))}
         </nav>
         <span className="spacer" />
+        <StreakPill goalMin={goalMin} onOpen={() => setScreen('home')} />
         <button className="pill" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound: off' : 'Sound: on'}</button>
         <button className="pill" onClick={cycleTheme}>Theme: {theme[0].toUpperCase() + theme.slice(1)}</button>
         <button className="pill" onClick={() => void midi.connect()} title="Click to look for MIDI devices again">
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} />
+      {screen === 'home' ? <Home goalMin={goalMin} session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
             session={session} onSessionNext={nextInSession} onSessionEnd={endSession} offsetMs={offsetMs} />
@@ -91,7 +96,7 @@ export function App(): ReactElement {
         : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
         : screen === 'settings' ? (
           <Settings muted={muted} onMuted={setMuted} levels={{ ...DEFAULT_LEVELS, ...levels }} onLevels={setLevels} theme={theme} onTheme={setTheme}
-            status={status} onRescan={() => void midi.connect()} offsetMs={offsetMs} onOffset={setOffset} voice={voice} onVoice={setVoice} />
+            status={status} onRescan={() => void midi.connect()} offsetMs={offsetMs} onOffset={setOffset} voice={voice} onVoice={setVoice} goalMin={goalMin} onGoal={setGoal} />
         )
         : <Explore keyName={key} onKey={setKey} />}
     </div>

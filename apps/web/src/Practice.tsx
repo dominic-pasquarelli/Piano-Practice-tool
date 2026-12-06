@@ -7,7 +7,7 @@ import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
 import { prefersReducedMotion, usePersistent, useProgressVersion } from './hooks';
-import { keyboard, pointer, progress } from './services';
+import { keyboard, pointer, practiceLog, progress } from './services';
 import { useShortcuts } from './shortcuts';
 import { type AttemptInfo, useDrill } from './useDrill';
 import { type SessionControls, listItems } from './useSession';
@@ -82,6 +82,7 @@ export function Practice(props: PracticeProps): ReactElement {
     const weight = partial ? partWeight(played, exercise.steps.length) : 1;
     progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight });
     if (partial) return;
+    practiceLog.run(Date.now(), accuracy);
     if (item?.skill === exercise.skill) record(accuracy);
   }, [exercise, mode, bpm, item, record, speedUp, setBpm]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);

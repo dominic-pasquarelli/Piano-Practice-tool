@@ -1,6 +1,6 @@
 import { AudioEngine, type SampleLoader, UPRIGHT_KW } from '@ppt/audio';
 import { KeyboardSource, PointerSource, WebMidiSource, mergeSources } from '@ppt/input';
-import { JamStatsStore, type KeyValue, ProgressStore } from '@ppt/progress';
+import { JamStatsStore, type KeyValue, PracticeLogStore, ProgressStore } from '@ppt/progress';
 
 /** App-wide singletons. Everything else receives these through hooks, so they can be swapped in one place. */
 export function safeStorage(): KeyValue | null {
@@ -27,3 +27,4 @@ export const midi = new WebMidiSource();
 export const notes = mergeSources(pointer, keyboard, midi);
 export const progress = new ProgressStore(safeStorage());
 export const jamStats = new JamStatsStore(safeStorage());
+export const practiceLog = new PracticeLogStore(safeStorage());

@@ -7,3 +7,5 @@ export * from './HandDiagram';
 export * from './SessionList';
 export * from './SkillMap';
 export * from './marks';
+export * from './PracticeCalendar';
+export * from './practiceText';

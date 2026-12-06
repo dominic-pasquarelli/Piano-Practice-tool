@@ -1,4 +1,7 @@
 /** What the player has practised and how well. Knows nothing about UI. */
+import { DAY_MS, localDay } from './time';
+
+export { DAY_MS, dateOfDay, localDay } from './time';
 
 export type Mastery = 'new' | 'learning' | 'solid' | 'stale';
 
@@ -45,7 +48,6 @@ export const partWeight = (partSteps: number, totalSteps: number): number =>
 export const RECENT_KEPT = 5;
 export const SOLID_ACCURACY = 0.9;
 export const SOLID_RUN = 3;
-export const DAY_MS = 24 * 3600 * 1000;
 /** A solid skill goes stale after this long unplayed... */
 export const STALE_AFTER_MS = 14 * DAY_MS;
 /** ...but never before its review has been due for this long, so a skill on a long review interval is not stale while it waits. */
@@ -67,12 +69,6 @@ export const isDue = (r: SkillRecord, now: number): boolean => dueAt(r) <= now;
 function nextStep(prev: SkillRecord | undefined, a: Attempt): number {
   if (a.accuracy < SOLID_ACCURACY || !prev || prev.step == null) return 0;
   return a.at >= dueAt(prev) ? Math.min(prev.step + 1, REVIEW_DAYS.length - 1) : prev.step;
-}
-
-/** The local calendar day of a time, as a day number: two times on the same date give the same number. */
-export function localDay(ms: number): number {
-  const d = new Date(ms);
-  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
 }
 
 /** The last SOLID_RUN whole runs were all good. */
@@ -174,3 +170,4 @@ export class ProgressStore implements ProgressView {
   }
 }
 export * from './jam';
+export * from './practice';

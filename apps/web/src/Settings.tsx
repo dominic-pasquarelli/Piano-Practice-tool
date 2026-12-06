@@ -20,10 +20,15 @@ export interface SettingsProps {
   onOffset: (ms: number) => void;
   voice: PianoVoice;
   onVoice: (v: PianoVoice) => void;
+  /** Daily practice goal in minutes; 0 for none. */
+  goalMin: number;
+  onGoal: (min: number) => void;
 }
 
 const LEVELS: [keyof AudioLevels, string][] = [['master', 'Volume'], ['click', 'Metronome click'], ['backing', 'Jam backing chords']];
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
+/** Daily goals offered, in minutes; 0 is no goal. */
+const GOALS = [0, 5, 10, 15, 20, 30, 45, 60];
 const VOICES: [PianoVoice, string][] = [['sampled', 'Recorded piano'], ['synth', 'Synthesised']];
 const SAMPLE_STATUS: Record<SampleStatus, string> = {
   off: 'The recording loads when sound first starts.',
@@ -42,7 +47,7 @@ const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${M
 
 /** Settings: sound levels, theme, input check and the latency test. */
 export function Settings(props: SettingsProps): ReactElement {
-  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice } = props;
+  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal } = props;
   const sampleStatus = useSampleStatus();
   const set = audio.sampleSet;
   const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
@@ -93,6 +98,14 @@ export function Settings(props: SettingsProps): ReactElement {
         <p className="hint">
           {latency == null ? 'Output latency is shown once sound has started.' : `Output latency reported by the browser: ${latency} ms.`}
         </p>
+      </section>
+
+      <section className="card" aria-labelledby="set-goal">
+        <h2 id="set-goal" className="eyebrow">Daily goal</h2>
+        <div className="seg" role="group" aria-label="Daily goal">
+          {GOALS.map((m) => <button key={m} aria-pressed={goalMin === m} onClick={() => onGoal(m)}>{m ? `${m} min` : 'Off'}</button>)}
+        </div>
+        <p className="hint">Minutes of playing a day. Any day with at least a minute keeps your streak going, goal or not.</p>
       </section>
 
       <section className="card" aria-labelledby="set-look">

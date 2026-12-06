@@ -152,3 +152,21 @@ main:focus-visible { outline: none; }
 .skip:focus { top: 8px; }
 .shortcuts { display: grid; gap: 2px; margin: 0; }
 .shortcuts dd { margin: 0 0 8px; font-size: 14px; }
+
+/* Practice time on Home: stat tiles, the daily-goal meter, the calendar's table view. */
+.home h2.eyebrow { font-size: 12px; margin: 0; }
+.practice-time .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 10px; }
+.tile-label { font-size: 12px; color: var(--muted); }
+.tile-value { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.tile-note { font-size: 12px; color: var(--muted); }
+.tile-note.up { color: var(--ok-ink); }
+.goal { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; }
+.goal .meter { flex: 1; height: 8px; border-radius: 4px; background: var(--heat-track); overflow: hidden; }
+.goal .meter span { display: block; height: 100%; border-radius: 4px; background: var(--heat-3); }
+.practice-time .pcal { margin-top: 10px; }
+.pt-table { margin-top: 10px; font-size: 13px; }
+.pt-table summary { cursor: pointer; color: var(--muted); }
+.pt-table table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+.pt-table th, .pt-table td { text-align: left; padding: 3px 10px 3px 0; font-weight: normal; font-variant-numeric: tabular-nums; }
+.pt-table thead th { color: var(--muted); }
+.pill.streak.met { border-color: var(--heat-3); }

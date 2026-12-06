@@ -4,6 +4,7 @@ import { type Mastery, isDue } from '@ppt/progress';
 import { type SessionItem, planSession } from '@ppt/session';
 import { SessionList } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
+import { PracticeCard } from './PracticeTime';
 import { progress } from './services';
 import { type SessionControls, type SessionSummary, listItems } from './useSession';
 
@@ -53,9 +54,11 @@ export interface HomeProps {
   onExplore: () => void;
   onJam: () => void;
   onMap: () => void;
+  /** Daily goal in minutes; 0 for none. */
+  goalMin: number;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap }: HomeProps): ReactElement {
+export function Home({ session, onPlay, onExplore, onJam, onMap, goalMin }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,6 +98,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap }: HomeProps): R
         )}
       </section>
       <div className="home-side">
+        <PracticeCard goalMin={goalMin} />
         {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} /> : null}
         <section className="card" aria-label="Progress">
           <div className="eyebrow">Progress</div>
