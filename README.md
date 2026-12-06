@@ -4,8 +4,11 @@ A desktop/browser trainer for learning to play piano **freely** rather than lear
 finger position first, then scales, chords and chord progressions, built around a
 Novation Launchkey 49.
 
-Status: **working first version**. Guided drills in all 12 keys, Wait / Tempo / Recall / Loop,
-a daily session, a skill map, Explore and Jam screens, a latency test in Settings, and saved progress. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
+Status: **working first version**. Guided drills in all 12 keys; what you see (lit keys, staff only, memory)
+chosen apart from timing (Wait / Tempo); listening drills (major or minor, play it back); a daily session, a skill map,
+stage tests that have to be passed on two days before the next stage opens, individual and global practice mixes,
+practice time and statistics, Explore and Jam screens, and Settings for your keyboard's size, its buttons and pads,
+and a latency test. Progress is saved locally. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
 
 ## Run it
 
@@ -49,17 +52,18 @@ pnpm --filter @ppt/web exec playwright install chromium
 ## Layout
 
 ```
-apps/web           React app: Home, Practice, Skill map, Explore, Jam and Settings screens
+apps/web           React app: Home, Practice, Skill map, Explore, Jam, Stats, Settings and the stage test screens
 apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
 packages/fingering         fingering tables, hand-motion derivation               (pure)
 packages/exercise-engine   drill state machine, latency tap test, echo and rhythm scoring, look-ahead (pure)
-packages/curriculum        drill recipes, the catalogue, Jam progressions         (pure)
-packages/input             Web MIDI, computer keyboard, on-screen keys
+packages/curriculum        drill recipes, the catalogue, stage tests and listening rounds as data, Jam progressions (pure)
+packages/input             Web MIDI, computer keyboard, on-screen keys; your keyboard's range; MIDI controls
 packages/audio             sampled and synthesised piano, metronome, scheduling on the audio clock
 packages/progress          per-skill mastery and review schedule, persisted locally
 packages/session           today's session plan and the skill map model (pure)
+packages/gates             stage tests, send-back, spot checks and practice mixes (pure, plus its store)
 packages/ui                Keyboard, Waterfall, Staff, HandDiagram, SessionList, SkillMap + tokens
 mockup/            the original single-file design mockup (reference only)
 ```
@@ -81,4 +85,5 @@ A synthesised piano is also built in; choose between them in Settings.
 | [docs/04-curriculum.md](docs/04-curriculum.md) | Learning path from near-beginner to freestyle |
 | [docs/05-roadmap.md](docs/05-roadmap.md) | Phased build plan with exit criteria |
 | [docs/06-research.md](docs/06-research.md) | Fingerings and teaching choices checked against published sources |
+| [docs/07-gates.md](docs/07-gates.md) | Stage tests, sending back, spot checks, and ways to practise: the research and the owner's decisions |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, known gaps, next steps |

@@ -2,7 +2,7 @@
 
 **Goal:** you can only move on once a skill has stuck, not after copying lit keys for an afternoon. Things already learned keep getting checked, so they are not quietly forgotten.
 
-**Status:** the owner decided on the following, in December 2026.
+**Status:** built, all five steps of the build order (section 8). The owner decided on the following, in December 2026.
 
 - **Pass rule:** pass twice, on two different days.
 - **Pass mark:** 90% in every section.
@@ -138,7 +138,12 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **`packages/progress`:** a store for test results, kept separate from skill records.
 - **`packages/session`:** offers tests, spot checks and refresh drills. The next stage unlocks only once the stage's test has passed.
 - **`apps/web`:** the test screen, plus the gate shown on the skill map and on Home.
-- **Listening items** need new drill kinds: say major or minor, and play back a tune.
+- **Listening items** use two drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a
+  five-finger pattern and its chord, or a major or minor triad of the key), and play back a tune of 3 to 5 notes
+  in the five-finger position, heard twice after the key chord. A round (6 questions, or 3 tunes) is one run.
+  Stages 1 to 4 have a listening section of 2 items; stages 0, 5 and 6 have none of their own. In a test there
+  are no marks until the end and one extra listen per question. Listening drills run on their own unlock line
+  beside the playing drills.
 - **Build order:**
   1. Split what you see from timing in Practice, and record guided practice.
   2. The gates logic and its data.

@@ -30,26 +30,33 @@ packages/
   theory/             notes, intervals, scales, chords, keys, Roman numerals, voicings   (pure)
   fingering/          finger assignment for scales, chords and transitions                (pure)
   exercise-engine/    exercise model, step sequencer, evaluator, scoring                  (pure)
-  curriculum/         lessons and exercises as data; unlock graph                         (pure data)
-  input/              NoteSource adapters: Web MIDI, computer keyboard, on-screen clicks
+  curriculum/         lessons and exercises as data; unlock graph; stage tests and listening rounds as data  (pure data)
+  input/              NoteSource adapters: Web MIDI, computer keyboard, on-screen clicks; keyboard range; MIDI controls
   audio/              Instrument (sampler), metronome, audio clock
   progress/           per-skill mastery, review schedule, persistence
   session/            today's session plan and the skill map, from progress + curriculum  (pure)
+  gates/              stage tests: when they open, building, scoring, send-back, spot checks; practice mixes  (pure + a store)
   ui/                 presentational primitives (Keyboard, HandDiagram, Waterfall, Staff, ...); no app state
 ```
 
 ```
             apps/web ──────────────── apps/desktop
                │
-   ┌───────────┼───────────┬───────────┬──────────┐
-   ui        input       audio      progress   curriculum
-   │                                    │          │
-   └──────────── exercise-engine ───────┘          │
-                      │                            │
-                  fingering ───────────────────────┘
+   ┌───────────┼───────────┬───────────┬──────────┬──────────┐
+   ui        input       audio       gates     session   (and below)
+   │                                   │  ╲        │
+   │                                   │   ╲───────┤
+   │                               progress    curriculum
+   │                                               │
+   └──────────── exercise-engine ──────────────────┘
+                      │
+                  fingering
                       │
                    theory
 ```
+
+`gates` and `session` both read `curriculum` (the drills and the stage tests as data) and `progress` (through
+`ProgressView`); neither depends on the other. `progress` depends on nothing but its own time helpers.
 
 ### Responsibilities and boundaries
 
@@ -59,10 +66,11 @@ packages/
 | `fingering` | Scale fingering tables; rule-based chord fingering by hand and inversion; thumb-under / cross-over cues. | How notes arrive, how they are drawn. |
 | `exercise-engine` | A state machine: given an exercise and a stream of note events, emit step results. | React, Web MIDI, audio. |
 | `curriculum` | What to practise and in what order. Declarative. | How exercises are evaluated. |
-| `input` | Turning devices into one normalised event stream. Device profiles (key range, pads). | Exercises. |
+| `input` | Turning devices into one normalised event stream. The player's key range (sizes, octave buttons) and MIDI controls (which button or pad does what; drum-channel notes). | Exercises. |
 | `audio` | Making sound with low latency; metronome scheduling. | Exercises, UI. |
 | `progress` | What the player has mastered; what is due for review. | UI. |
-| `session` | Which skills to practise today (due reviews, one new skill, top-up) and each skill's map state (locked / open / mastery). | UI, storage: it reads a `ProgressView`. |
+| `session` | Which skills to practise today (refresh items, due reviews, one new skill, top-up) and each skill's map state (locked / open / mastery). Stages open through a `StageOpen` function passed in. | UI, storage, the test rules: it reads a `ProgressView`. |
+| `gates` | Stage tests: when one opens, building and scoring it, two passes on two days, the two-strike send-back, spot checks, refresh items; practice mixes (individual and global). `GateStore` keeps the record. | UI, audio, devices. |
 | `ui` | Drawing. Every primitive is driven entirely by props. | Engine internals, storage. |
 
 ## Core contracts
