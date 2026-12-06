@@ -68,7 +68,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
   - **Reading:** play from the staff only: known drills, and unseen tunes from the sight-reading drills (stages 1 and 2; stage 2 includes A and D minor).
-  - **Listening:** say major or minor by ear, play back a short tune heard twice, clap back a rhythm, or name I, IV and V in a progression.
+  - **Listening:** say major or minor by ear, play back a short tune heard twice, clap back a rhythm, name an interval, or name I, IV and V in a progression.
 - **Tempo items** must be played at or above the stage's minimum tempo:
 
   | Stage | Minimum tempo | Based on |
@@ -151,8 +151,9 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   five-finger pattern and its chord, or a major or minor triad of the key); play back a tune of 3 to 5 notes
   in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style
   (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference; both again
-  with i, iv and V in minor keys in stage 8). A round
-  (6 questions, 3 tunes, 6 cadences or 4 progressions) is one run. Stages 1 to 6 and 8 have a listening section of 2
+  with i, iv and V in minor keys in stage 8). Stages 1 to 6 also name intervals, adding them as RCM Levels 1 to 6
+  do (3rds; 5th; 4th; octave; 6ths, then heard together; 2nds). A round
+  (6 questions, 3 tunes, 6 cadences, 4 progressions or 8 intervals) is one run. Stages 1 to 6 and 8 have a listening section of 2
   items; stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line
   beside the playing drills.

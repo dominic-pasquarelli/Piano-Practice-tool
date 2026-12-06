@@ -4,10 +4,13 @@
  * the right answers. A round is built from random numbers passed in, so the same seed gives the same round.
  * Modelled on the aural tests of the exam boards (see docs/07-gates.md): say major or minor, play back a short tune
  * within a fifth, heard twice after the key chord, and name I – IV – I or I – V – I played twice in keyboard style.
- * Minor keys use i, iv and V, the dominant taken from harmonic minor as the minor progressions are.
+ * Minor keys use i, iv and V, the dominant taken from harmonic minor as the minor progressions are. Intervals are
+ * named as the RCM's ear tests ask, level by level: two notes going up or down, then (from Level 5) together.
  */
 import { echoScore } from '@ppt/exercise-engine';
-import { chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, mod, noteName, pcOf, scaleMidi, scaleNotes, spellMidi } from '@ppt/theory';
+import {
+  type Spelled, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, intervalAbove, mod, noteName, parseNote, pcOf, scaleMidi, scaleNotes, spellMidi,
+} from '@ppt/theory';
 import { countRhythm, rhythmScore } from '@ppt/exercise-engine';
 import { pick, shuffle } from './random';
 import { SIGHT_LEVELS, sightRhythm } from './sightReading';
@@ -72,15 +75,34 @@ export interface RhythmQuestion {
   notes: HeardNote[];
 }
 
-export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion | RhythmQuestion;
+/** Name an interval: two notes, one after the other going up or down, and then together if `together`. */
+export interface IntervalQuestion {
+  kind: 'interval';
+  /** The answer: the interval's size in semitones. */
+  semitones: number;
+  direction: 'up' | 'down';
+  /** The two notes in the order they are played, and their names. */
+  midis: [number, number];
+  names: [string, string];
+  together: boolean;
+  /** Everything played, from beat 0. */
+  notes: HeardNote[];
+  /** Sizes the player chooses from, in semitones, smallest first. */
+  choices: number[];
+}
 
-/** What the player gave: a quality, the notes played (for a rhythm, the times of the taps, in ms), or the numerals named. */
-export type EarAnswer = Quality | number[] | string[];
+export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion | RhythmQuestion | IntervalQuestion;
+
+/**
+ * What the player gave: a quality, the notes played (for a rhythm, the times of the taps, in ms), the numerals named,
+ * or an interval's size in semitones.
+ */
+export type EarAnswer = Quality | number | number[] | string[];
 
 /** Speed the app plays at. */
 export const EAR_BPM = 80;
 /** Questions in a round, which is one run of the drill. */
-export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4 } as const;
+export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4, interval: 8 } as const;
 /** How near a tapped note must be to the rhythm's, in beats, once both are measured from their first note. */
 export const RHYTHM_TOLERANCE = 0.25;
 /** Beats each chord of a progression lasts. */
@@ -219,6 +241,35 @@ function rhythmQuestion(key: string, meter: number, durs: number[]): RhythmQuest
   };
 }
 
+/** Lower notes of intervals: the usual name of each key, from F3 to E4, so both notes sit around middle C. */
+const LOWER_NOTES = ['F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'C', 'Db', 'D', 'Eb', 'E'].map(parseNote);
+const LOWEST = 53;
+/** A name a beginner reads easily: no double sharps or flats, and no E♯, B♯, C♭ or F♭. */
+const plain = (s: Spelled): boolean =>
+  Math.abs(s.accidental) <= 1 && !(s.accidental === 1 && (s.letter === 2 || s.letter === 6)) && !(s.accidental === -1 && (s.letter === 0 || s.letter === 3));
+
+/** An interval of `semitones` from `lower` (a note name), played going up or down; `together` adds both at once after. */
+export function intervalQuestion(semitones: number, direction: 'up' | 'down', lower: Spelled, together: boolean, choices: number[]): IntervalQuestion {
+  const upper = intervalAbove(lower, semitones);
+  const low = LOWEST + mod(pcOf(lower) - LOWEST, 12), high = low + semitones;
+  const midis: [number, number] = direction === 'up' ? [low, high] : [high, low];
+  const names: [string, string] = direction === 'up' ? [noteName(lower), noteName(upper)] : [noteName(upper), noteName(lower)];
+  const notes: HeardNote[] = [{ midi: midis[0], beat: 0, beats: 1 }, { midi: midis[1], beat: 1, beats: 2 }];
+  if (together) notes.push(...midis.map((midi) => ({ midi, beat: 3 + GAP, beats: 2 })));
+  return { kind: 'interval', semitones, direction, midis, names, together, notes, choices };
+}
+
+/**
+ * A round of intervals: each size about as often as the others and as many going up as down, so always giving one
+ * answer scores no better than chance; the lower note is new each time.
+ */
+export function intervalRound(intervals: number[], together: boolean, rand: () => number): IntervalQuestion[] {
+  const n = ROUND_SIZE.interval, order = shuffle(intervals, rand), choices = [...intervals].sort((a, b) => a - b);
+  const sizes = shuffle(Array.from({ length: n }, (_, i) => order[i % order.length]), rand);
+  const directions = shuffle(Array.from({ length: n }, (_, i) => (i % 2 ? 'down' : 'up') as 'up' | 'down'), rand);
+  return sizes.map((s, i) => intervalQuestion(s, directions[i], pick(LOWER_NOTES.filter((l) => plain(intervalAbove(l, s))), rand), together, choices));
+}
+
 /** `count` items from `make`, none the same as another if that can be managed in a few tries. */
 function distinct<T>(count: number, make: () => T, key: (t: T) => string): T[] {
   const out: T[] = [];
@@ -260,15 +311,16 @@ export function earRound(t: DrillTemplate, key: string, hand: HandChoice, rand: 
     return distinct(ROUND_SIZE.rhythm, () => sightRhythm(SIGHT_LEVELS[recipe.level], rand, 2, true), (r) => `${r.meter}:${r.durs.join()}`)
       .map((r) => rhythmQuestion(key, r.meter, r.durs));
   }
+  if (recipe.kind === 'hearInterval') return intervalRound(recipe.intervals, !!recipe.together, rand);
   return [];
 }
 
 /**
- * Everything to play for a question, in beats. The first time: a quality question as it is; a tune after its key
+ * Everything to play for a question, in beats. The first time: a quality or interval question as it is; a tune after its key
  * chord, then again; a progression twice. Heard again: just the pattern, chord, tune or progression, once.
  */
 export function earSound(q: EarQuestion, again = false): HeardNote[] {
-  if (q.kind === 'quality') return q.notes;
+  if (q.kind === 'quality' || q.kind === 'interval') return q.notes;
   const len = (ns: HeardNote[]): number => Math.max(...ns.map((n) => n.beat + n.beats));
   const shift = (ns: HeardNote[], by: number): HeardNote[] => ns.map((n) => ({ ...n, beat: n.beat + by }));
   if (q.kind === 'chords') return again ? q.chords : [...q.chords, ...shift(q.chords, len(q.chords) + GAP)];
@@ -306,6 +358,7 @@ export const chordsToName = (q: ChordsQuestion): number => q.asked.length;
  */
 export function earMarks(q: EarQuestion, a: EarAnswer | null): { right: number; total: number } {
   if (q.kind === 'quality') return { right: a === q.answer ? 1 : 0, total: 1 };
+  if (q.kind === 'interval') return { right: a === q.semitones ? 1 : 0, total: 1 };
   if (q.kind === 'chords') {
     const named = Array.isArray(a) ? a : [];
     return { right: q.asked.filter((at, i) => named[i] === q.numerals[at]).length, total: chordsToName(q) };

@@ -28,7 +28,7 @@ const passed = (stage: number, book: GateBook = emptyBook()): GateBook =>
 describe('test sets and the stages they open', () => {
   it('lists each drill, key and hand the drill has', () => {
     const set = testSet(spec(1));
-    expect(set).toHaveLength(2 * 5 * 3 + 2 * 3 + 1 + 3 * 2);                   // playing, listening (clapping in C only), sight-reading
+    expect(set).toHaveLength(2 * 5 * 3 + 2 * 3 + 1 + 1 + 3 * 2);               // playing, listening (clapping and intervals in C only), sight-reading
     expect(set[0]).toEqual({ drill: 'five.major', key: 'C', hand: 'R', skill: 'five.major.C.R' });
     expect(set.filter((s) => s.drill === 'echo.3').map((s) => s.skill)).toEqual(['echo.3.C.R', 'echo.3.G.R', 'echo.3.D.R']);
     expect(set.filter((s) => s.drill === 'sight.five')).toHaveLength(6);
@@ -67,7 +67,7 @@ describe('test sets and the stages they open', () => {
 describe('when a test opens', () => {
   it('waits until every skill in the set is solid', () => {
     const some = progressWith(allOf(1).slice(0, 10));
-    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 33, total: 43 });
+    expect(gateStatus(spec(1), emptyBook(), some, at(3))).toEqual({ state: 'locked', missing: 34, total: 44 });
   });
 
   it('waits 20 hours after practice with lit keys', () => {

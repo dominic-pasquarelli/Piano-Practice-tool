@@ -3,8 +3,9 @@ import { MAJOR_KEYS } from '@ppt/theory';
 import {
   type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
-  soundBeats, tuneDegrees, minorTonic,
+  soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound,
 } from './index';
+import { parseNote } from '@ppt/theory';
 
 /** A small seeded generator, so rounds can be compared. */
 function rng(seed: number): () => number {
@@ -15,7 +16,10 @@ const get = (id: string) => drillById(id)!;
 
 describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
-    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'clap.1', 'echo.4', 'clap.2', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4', 'hear.mcadence', 'hear.mchords4']);
+    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual([
+      'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.cadence',
+      'hear.int5', 'hear.int6', 'hear.chords4', 'hear.mcadence', 'hear.mchords4',
+    ]);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
     expect(skillTitle('hear.five.G.R')).toBe('Major or minor? Five-finger patterns on G');
@@ -303,5 +307,63 @@ describe('clapping back a rhythm', () => {
     expect(earAccuracy([q], [atTempo(60, q.onsets)])).toBe(1);
     expect(countBars(q.onsets, 4)).toBe('1 2 & 3 | 1');
     expect(countBars([0, 2, 3, 3.5, 4.5, 6], 3)).toBe('1 3 | 1 & 2& | 1');
+  });
+});
+
+describe('naming intervals', () => {
+  it('adds intervals stage by stage as the RCM levels do, one skill each, named not played', () => {
+    const ints = ['hear.int1', 'hear.int2', 'hear.int3', 'hear.int4', 'hear.int5', 'hear.int6'].map(get);
+    expect(ints.map((d) => d.stage)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ints.map((d) => (d.recipe.kind === 'hearInterval' ? d.recipe.intervals : []))).toEqual([
+      [3, 4], [3, 4, 7], [3, 4, 5, 7], [3, 4, 5, 7, 12], [3, 4, 5, 7, 8, 9, 12], [1, 2, 3, 4, 5, 7, 8, 9, 12],
+    ]);
+    for (const d of ints) { expect(keysOf(d)).toEqual(['C']); expect(handFree(d)).toBe(true); }
+    expect(skillTitle('hear.int1.C.R')).toBe('Minor or major 3rd?');
+    expect(skillTitle('hear.int4.C.R')).toBe('Which interval? 3rds, 4th, 5th and octave');
+    expect(describeSkill(get('hear.int2'), 'C', 'R').subtitle).toBe('By ear · name it, heard going up or down');
+    expect(describeSkill(get('hear.int5'), 'C', 'R').subtitle).toBe('By ear · name it, heard one note after the other, then together');
+    expect(prerequisites({ drill: 'hear.int1', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.five', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'hear.int2', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.int1', key: 'C', hand: 'R' }, { drill: 'scale.up', key: 'C', hand: 'R' }]);
+    // Each stage's test set has its interval drill.
+    for (const d of ints) expect(GATES.find((g) => g.stage === d.stage)!.set.some((p) => p.drills.includes(d.id)), d.id).toBe(true);
+  });
+
+  it('plays two notes going up or down, spelled by the interval, around middle C', () => {
+    const up = intervalQuestion(4, 'up', parseNote('Eb'), false, [3, 4]);
+    expect(up).toMatchObject({ kind: 'interval', semitones: 4, midis: [63, 67], names: ['E♭', 'G'] });
+    expect(up.notes).toEqual([{ midi: 63, beat: 0, beats: 1 }, { midi: 67, beat: 1, beats: 2 }]);
+    const down = intervalQuestion(9, 'down', parseNote('A'), false, [9]);
+    expect(down).toMatchObject({ midis: [66, 57], names: ['F♯', 'A'] });
+    const together = intervalQuestion(7, 'up', parseNote('F'), true, [7]);
+    expect(together.notes.slice(2)).toEqual([{ midi: 53, beat: 4, beats: 2 }, { midi: 60, beat: 4, beats: 2 }]);
+    expect(earSound(together)).toEqual(together.notes);
+  });
+
+  it('balances a round: sizes about equally, as many up as down, plain note names, from F3 to E4', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const qs = intervalRound([1, 2, 3, 4, 5, 7, 8, 9, 12], true, rng(seed));
+      expect(qs).toHaveLength(ROUND_SIZE.interval);
+      expect(qs.filter((q) => q.direction === 'up')).toHaveLength(ROUND_SIZE.interval / 2);
+      expect(new Set(qs.map((q) => q.semitones)).size).toBe(8);                  // 8 of the 9, none twice
+      for (const q of qs) {
+        expect(Math.min(...q.midis)).toBeGreaterThanOrEqual(53);
+        expect(Math.min(...q.midis)).toBeLessThanOrEqual(64);
+        expect(Math.abs(q.midis[1] - q.midis[0])).toBe(q.semitones);
+        for (const n of q.names) expect(n).toMatch(/^[A-G][♯♭]?$/);
+        expect(q.names.some((n) => ['E♯', 'B♯', 'C♭', 'F♭'].includes(n))).toBe(false);
+        expect(q.choices).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 12]);
+      }
+      const thirds = intervalRound([3, 4], false, rng(seed));
+      expect(thirds.filter((q) => q.semitones === 3)).toHaveLength(4);
+      expect(thirds.every((q) => q.notes.length === 2)).toBe(true);
+    }
+  });
+
+  it('marks the size named, one mark a question', () => {
+    const q = earRound(get('hear.int1'), 'C', 'R', rng(3))[0] as IntervalQuestion;
+    expect(earMarks(q, q.semitones)).toEqual({ right: 1, total: 1 });
+    expect(earMarks(q, q.semitones === 3 ? 4 : 3)).toEqual({ right: 0, total: 1 });
+    expect(earMarks(q, null)).toEqual({ right: 0, total: 1 });
+    expect(notesToAnswer(q)).toBe(0);
   });
 });

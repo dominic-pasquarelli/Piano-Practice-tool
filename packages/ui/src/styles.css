@@ -54,6 +54,7 @@
 .key.w.target .nm { color: var(--ink); }
 .key.w.down .nm { color: var(--black-key); }
 .key.b.target { background: var(--hc); }
+.key.b.target .nm { color: var(--on-accent); }
 .key.target .fg { background: var(--hc); color: #fff; }
 .key.b.target .fg { background: #fff; color: var(--hc); }
 .key.tone::before { content: ""; position: absolute; left: 50%; bottom: 24px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;

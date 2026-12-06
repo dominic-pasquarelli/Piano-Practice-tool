@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type ChordsQuestion, type RhythmQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
+import { type ChordsQuestion, type IntervalQuestion, type RhythmQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
+import { intervalOf } from '@ppt/theory';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
 import { fakeMidi, tapAt } from './midi';
@@ -136,6 +137,52 @@ test.describe('Listening', () => {
         if (k < 2) await expect(page.locator('.ear-status')).toHaveText(`${k + 1} of 3 chords named`);
       }
       if (i < rounds.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
+  test('minor or major 3rd: named with buttons, the two notes shown on the keys after, half right by always saying minor', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('Minor or major 3rd? (by ear)').click();
+    await expect(page.locator('.ear-heading')).toHaveText('Which interval?');
+    await expect(page.locator('.ear-what')).toHaveText('Two notes, one after the other going up or down. Is it a minor 3rd or a major 3rd?');
+    await expect(page.locator('.ear-dots li')).toHaveCount(8);
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    await expect(answers.getByRole('button')).toHaveText(['Minor 3rd', 'Major 3rd']);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (let i = 0; i < 8; i++) {
+      await answers.getByRole('button', { name: 'Minor 3rd' }).click();
+      await expect(page.locator('.ear-status')).toContainText(/^(✓ Right: a minor 3rd (up|down), [A-G][♯♭]? to [A-G][♯♭]?\.|✗ It was a major 3rd (up|down), .*; you said minor 3rd\. A major 3rd is the brighter third)/);
+      await expect(page.locator('.kb .key.target')).toHaveCount(2);              // the two notes, named, on the keys
+      await expect(page.locator('.kb .key.target .nm').first()).not.toBeEmpty();
+      if (i === 0) {                                                             // right and wrong answers marked in colour
+        const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+        expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+      }
+      await page.getByRole('button', { name: i < 7 ? 'Next question' : 'Finish' }).click();
+    }
+    await expect(page.locator('.summary')).toContainText('50% right.');            // as many minor as major 3rds
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['hear.int1.C.R']).toMatchObject({ attempts: 1, recent: [0.5] });
+  });
+
+  test('intervals in a stage test: heard then together, no marks until the end, scored in the listening section', async ({ app: _app, page }) => {
+    const startedAt = 1_765_300_000_000;
+    await oneItemTest(page, { drill: 'hear.int6', key: 'C', hand: 'R', skill: 'hear.int6.C.R', see: 'listening', stage: 6, timing: 'wait' }, 6, startedAt);
+    await expect(page.locator('.ear-heading')).toHaveText('Which interval?');
+    await expect(page.locator('.ear-what')).toHaveText('Two notes, one after the other going up or down, then both together. Name the interval, from 2nds, 3rds, 4th, 5th, 6ths and octave.');
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    await expect(answers.getByRole('button')).toHaveCount(9);
+    const round = earRound(drillById('hear.int6')!, 'C', 'R', seeded(startedAt)) as IntervalQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (const [i, q] of round.entries()) {
+      await page.clock.runFor(10_000);
+      await expect(page.locator('.ear-status')).toHaveText('Which interval?');
+      const name = intervalOf(q.semitones).name;
+      await answers.getByRole('button', { name: name[0].toUpperCase() + name.slice(1), exact: true }).click();
+      await expect(page.locator('.kb .key.target')).toHaveCount(0);              // nothing shown in a test
+      if (i < round.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
     }
     await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
