@@ -57,6 +57,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 
 - "Solid" already needs good runs on two different days (`SOLID_RUN`, see HANDOFF).
 - Each stage's test set is listed with its drills, in `packages/curriculum/src/catalog.ts`. It comes from the exit checks in `04-curriculum.md`. For example, stage 1 uses C, G, D, A and F, with each hand and then both hands.
+- Stage 8's exit check ("skill map mostly solid across keys") is not a test, so its set is *our inference*: harmonic minor up and down and i – iv – V – i in A, E and D minor (the boards' first minor keys); two-octave major scales in D, B♭ and E♭ (black-key flat keys, as the boards add around Grade 3); seventh chords and ii7 – V7 – Imaj7 in C, G and F; left-hand shells; and four minor chords by ear. Stage 7 (freestyle) has no drills and no test.
 - *Inference:* there is no minimum number of days per stage. No source supports one, and the rules below already spread a stage over several days.
 
 ### 2. What a test is
@@ -75,6 +76,8 @@ A stage's test opens once every skill in the stage's **test set** is solid.
   | 1 | ♩=100, one note per beat | RCM Prep A |
   | 2 | ♩=60, two notes per beat | ABRSM Grade 1 |
   | 3 | broken chords ♩=50, blocked chords ♩=100 | RCM Level 1 |
+
+  Stages 4 to 6 and 8 test at ♩=60.
 
 - **About a quarter of every test is earlier material.** It favours items that are weak or have not been checked for the longest time.
 
@@ -148,9 +151,9 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   five-finger pattern and its chord, or a major or minor triad of the key); play back a tune of 3 to 5 notes
   in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style
   (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference; both again
-  with i, iv and V in minor keys in stage 8, which has no test). A round
-  (6 questions, 3 tunes, 6 cadences or 4 progressions) is one run. Stages 1 to 6 have a listening section of 2 items;
-  stage 0 has none. In a test there
+  with i, iv and V in minor keys in stage 8). A round
+  (6 questions, 3 tunes, 6 cadences or 4 progressions) is one run. Stages 1 to 6 and 8 have a listening section of 2
+  items; stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line
   beside the playing drills.
 - **Build order:**

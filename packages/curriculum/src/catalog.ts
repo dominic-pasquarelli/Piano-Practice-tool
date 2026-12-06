@@ -115,10 +115,14 @@ export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find(
 
 const FIRST_KEYS = ['C', 'G', 'D', 'A', 'F'];
 const THREE_KEYS = ['C', 'G', 'F'];
+/** Minor keys tested in stage 8 (drills play the parallel minor): the exam boards' first minor keys, A, E and D minor. */
+const MINOR_KEYS = ['A', 'E', 'D'];
+/** Two-octave scales in stage 8 widen to the flat keys that start on a black key. */
+const WIDER_KEYS = ['D', 'Bb', 'Eb'];
 /**
- * Stage tests, from the exit checks in docs/04-curriculum.md and the tempos in docs/07-gates.md. Stage 8 has
- * none: it is the last. Stages 1 to 6 have a listening section: major or minor and playing back, then naming
- * I, IV and V.
+ * Stage tests, from the exit checks in docs/04-curriculum.md and the tempos in docs/07-gates.md. Stage 7 (freestyle)
+ * has no drills and no test. Stages 1 to 6 and 8 have a listening section: major or minor and playing back, then
+ * naming I, IV and V, and in stage 8 i, iv and V.
  */
 export const GATES: GateSpec[] = [
   { stage: 0, set: [{ drills: ['orient.find'], keys: ['C', 'G'], hands: ['R'] }, { drills: ['orient.fingers'], keys: ['C'], hands: ['R', 'L'] }, { drills: ['orient.octaves'], keys: ['C'], hands: ['B'] }],
@@ -135,6 +139,14 @@ export const GATES: GateSpec[] = [
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
   { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }, { drills: ['hear.chords4'], keys: THREE_KEYS, hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
+  // Stage 8's exit check ("mostly solid across keys") is not a test: this set is our own pick of its new skills.
+  { stage: 8, set: [
+    { drills: ['minor.updown', 'mprog.1451'], keys: MINOR_KEYS, hands: ['R', 'L'] },
+    { drills: ['scale2.updown'], keys: WIDER_KEYS, hands: ['R', 'L'] },
+    { drills: ['seventh.diatonic', 'prog7.251'], keys: THREE_KEYS, hands: ['R', 'L'] },
+    { drills: ['lh.shell.251'], keys: THREE_KEYS, hands: ['L'] },
+    { drills: ['hear.mchords4'], keys: MINOR_KEYS, hands: ['R'] },
+  ], sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
 ];
 
 export const gateFor = (stage: number): GateSpec | undefined => GATES.find((g) => g.stage === stage);

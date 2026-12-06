@@ -11,8 +11,8 @@ It plays a recorded piano (CC0) with the synth as an option, and `pnpm desktop:p
 The fingerings and teaching choices were checked against published sources ([06-research.md](06-research.md)),
 and the drills the research suggested were added. Clicks, Jam chords and call notes are scheduled ahead on the
 audio clock (phase 3's "metronome on the audio clock"); Jam's Answer mode also judges rhythm.
-Since then: practice time with streaks, a calendar and a daily goal; a Stats screen (improvement over time);
-stage tests with two passes on two days, a two-strike send-back and spot checks ([07-gates.md](07-gates.md));
+Since then: practice time with streaks, a calendar, a daily goal and personal bests; sessions that last as long as you keep going; a Stats screen (improvement over time);
+stage tests for stages 0 to 6 and 8 with two passes on two days, a two-strike send-back and spot checks ([07-gates.md](07-gates.md));
 what you see chosen apart from timing; individual and global practice mixes; listening drills (major or minor,
 play it back, clap back a rhythm, name I, IV and V, and i, iv and V in minor) with a listening section in stage tests; sight-reading with a new tune each run; the player's keyboard size, with octave-button hints; and
 MIDI buttons and pads assignable to actions (phase "Later": Launchkey pads for navigation, without LED feedback).

@@ -38,6 +38,20 @@ describe('test sets and the stages they open', () => {
     for (const g of GATES) for (const part of g.set) for (const d of part.drills) expect(drillById(d), d).toBeDefined();
   });
 
+  it('stage 8 tests its own new skills: minor keys, wider keys, sevenths and minor chords by ear', () => {
+    const set = testSet(spec(8));
+    expect(set).toHaveLength(2 * 3 * 2 + 3 * 2 + 2 * 3 * 2 + 3 + 3);
+    expect(set.every((s) => drillById(s.drill)!.stage === 8)).toBe(true);
+    expect(set.filter((s) => s.drill === 'hear.mchords4').map((s) => s.skill)).toEqual(['hear.mchords4.A.R', 'hear.mchords4.E.R', 'hear.mchords4.D.R']);
+    expect(set.filter((s) => s.drill === 'scale2.updown').map((s) => s.key)).toEqual(['D', 'D', 'Bb', 'Bb', 'Eb', 'Eb']);
+    expect(stageOpen(8, emptyBook())).toBe(false);
+    expect(stageOpen(8, passed(6))).toBe(true);
+    const test = buildTest(spec(8), emptyBook(), progressWith(allOf(8)), at(3), seeded(4));
+    expect(test).toHaveLength(9);
+    expect(test.filter((i) => i.see === 'listening').map((i) => i.drill)).toEqual(['hear.mchords4', 'hear.mchords4']);
+    expect(test.filter((i) => i.see !== 'listening').every((i) => i.timing === 'tempo' && i.bpm === 60)).toBe(true);
+  });
+
   it('opens a stage’s new skills once the test before it is first passed, and keeps them open after a send-back', () => {
     expect(stageOpen(0, emptyBook())).toBe(true);
     expect(stageOpen(1, emptyBook())).toBe(false);
