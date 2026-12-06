@@ -111,6 +111,15 @@ importers:
         specifier: workspace:*
         version: link:../theory
 
+  packages/gates:
+    dependencies:
+      '@ppt/curriculum':
+        specifier: workspace:*
+        version: link:../curriculum
+      '@ppt/progress':
+        specifier: workspace:*
+        version: link:../progress
+
   packages/input: {}
 
   packages/progress: {}

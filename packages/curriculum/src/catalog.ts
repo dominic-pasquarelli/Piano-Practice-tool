@@ -7,6 +7,24 @@ export interface Stage {
   blurb: string;
 }
 
+/** How a test item is shown: from memory (the name alone), from the staff alone, or by ear. */
+export type GateSection = 'memory' | 'staff' | 'listening';
+
+/**
+ * A stage test: what it draws items from and how they are played. Content data; the rules that use it
+ * (when it opens, passing, sending back, spot checks) are in packages/gates. See docs/07-gates.md.
+ */
+export interface GateSpec {
+  /** The stage it closes; the next stage's new skills open once it is passed. */
+  stage: number;
+  /** Drills, keys and hands in the test set. Each must be solid before the test first opens. */
+  set: { drills: string[]; keys: string[]; hands: HandChoice[] }[];
+  /** Items drawn for each section, earlier stages' items included. */
+  sections: { see: GateSection; items: number }[];
+  /** Tempo items are played at this speed, one step a beat; none for Wait timing. */
+  bpm?: number;
+}
+
 export const STAGES: Stage[] = [
   { n: 0, title: 'Orientation', blurb: 'Finger numbers, finding notes by name, and the same note in every octave.' },
   { n: 1, title: 'Five-finger patterns', blurb: 'One finger per key. Learn the hand shape and the sound of major and minor.' },
@@ -76,6 +94,31 @@ export const DRILLS: DrillTemplate[] = [
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);
+
+const FIRST_KEYS = ['C', 'G', 'D', 'A', 'F'];
+const THREE_KEYS = ['C', 'G', 'F'];
+/**
+ * Stage tests, from the exit checks in docs/04-curriculum.md and the tempos in docs/07-gates.md. Stage 8 has
+ * none: it is the last. Listening sections join once the listening drills exist.
+ */
+export const GATES: GateSpec[] = [
+  { stage: 0, set: [{ drills: ['orient.find'], keys: ['C', 'G'], hands: ['R'] }, { drills: ['orient.fingers'], keys: ['C'], hands: ['R', 'L'] }, { drills: ['orient.octaves'], keys: ['C'], hands: ['B'] }],
+    sections: [{ see: 'memory', items: 3 }, { see: 'staff', items: 2 }] },
+  { stage: 1, set: [{ drills: ['five.major', 'five.minor'], keys: FIRST_KEYS, hands: ['R', 'L', 'B'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }], bpm: 100 },
+  { stage: 2, set: [{ drills: ['scale.up', 'scale.updown'], keys: FIRST_KEYS, hands: ['R', 'L'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 4 }], bpm: 108 },
+  { stage: 3, set: [{ drills: ['triad.I', 'triad.vi'], keys: THREE_KEYS, hands: ['R', 'L'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
+  { stage: 4, set: [{ drills: ['diatonic'], keys: THREE_KEYS, hands: ['R', 'L'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
+  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
+  { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
+];
+
+export const gateFor = (stage: number): GateSpec | undefined => GATES.find((g) => g.stage === stage);
 
 /** Backing progressions for Jam mode. Each works in all 12 keys; minor ones are played in the key's parallel minor. */
 export const JAMS: JamTemplate[] = [

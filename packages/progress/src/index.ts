@@ -1,7 +1,7 @@
 /** What the player has practised and how well. Knows nothing about UI. */
 import { DAY_MS, localDay } from './time';
 
-export { DAY_MS, dateOfDay, localDay } from './time';
+export { DAY_MS, dateOfDay, dayStart, localDay } from './time';
 
 export type Mastery = 'new' | 'learning' | 'solid' | 'stale';
 

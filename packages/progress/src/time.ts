@@ -13,3 +13,9 @@ export function dateOfDay(day: number): { year: number; month: number; date: num
   const d = new Date(day * DAY_MS);
   return { year: d.getUTCFullYear(), month: d.getUTCMonth(), date: d.getUTCDate(), weekday: d.getUTCDay() };
 }
+
+/** When a local day starts, in ms since epoch: the inverse of `localDay`. */
+export function dayStart(day: number): number {
+  const d = dateOfDay(day);
+  return new Date(d.year, d.month, d.date).getTime();
+}
