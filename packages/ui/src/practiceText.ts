@@ -32,3 +32,27 @@ export const days = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
 export function goalText(ms: number, goalMs: number): string {
   return ms >= goalMs ? `Goal reached: ${duration(ms)}` : `${Math.floor(ms / MIN)} of ${Math.round(goalMs / MIN)} min`;
 }
+
+/** Hours as a milestone: "1 hour", "25 hours". */
+export const hoursText = (h: number): string => `${h} ${h === 1 ? 'hour' : 'hours'}`;
+
+/**
+ * The records today's playing set, in words: "best day (44 min)", "best week (4 h 13 min)", "longest streak
+ * (12 days)", "25 hours in all". Empty when it set none.
+ */
+export function newRecordsText(
+  set: { day: boolean; week: boolean; streak: boolean; milestones: number[] },
+  values: { dayMs: number; weekMs: number; streak: number },
+): string[] {
+  return [
+    set.day ? `best day (${duration(values.dayMs)})` : '',
+    set.week ? `best week (${duration(values.weekMs)})` : '',
+    set.streak ? `longest streak (${days(values.streak)})` : '',
+    ...set.milestones.map((h) => `${hoursText(h)} in all`),
+  ].filter(Boolean);
+}
+
+/** The next milestone and how far off it is: "25 hours in all, 3 h 10 min to go". Null after the last. */
+export function nextMilestoneText(next: number | null, totalMs: number): string | null {
+  return next == null ? null : `${hoursText(next)} in all, ${duration(next * 60 * MIN - totalMs)} to go`;
+}

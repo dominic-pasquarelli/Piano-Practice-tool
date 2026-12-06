@@ -5,6 +5,7 @@ import { StatTile, type TrendPoint, TrendChart, days as dayCount, duration, grid
 import { usePersistent, useProgressVersion } from './hooks';
 import { progress } from './services';
 import { usePracticeDays, weekStart } from './usePracticeTime';
+import { BestsCard, usePersonalBests } from './PersonalBests';
 
 const MIN = 60_000;
 /** How far back the charts look, in weeks. */
@@ -66,6 +67,7 @@ export function Stats({ onPractice }: { onPractice: () => void }): ReactElement 
   const view = useMemo(() => statsView(log, today, weeks), [log, today, weeks]);
   const solidNow = useMemo(() => solidCount(progress, Date.now()), [progressVersion]);
   const streak = streakOf(log, today);
+  const bests = usePersonalBests();
   const { series, totals, labels } = view;
   const thisWeek = series[series.length - 1];
 
@@ -121,6 +123,8 @@ export function Stats({ onPractice }: { onPractice: () => void }): ReactElement 
             note={solidGain == null ? 'now' : solidGain > 0 ? `${solidGain} more than ${rangeName} ago` : `the same as ${rangeName} ago`} />
         </div>
       </section>
+
+      <BestsCard bests={bests} streakNow={streak.current} />
 
       <div className="stats-charts">
         <ChartCard id="st-time" title="Time per week" headline={`This week: ${duration(thisWeek.ms)}`}>

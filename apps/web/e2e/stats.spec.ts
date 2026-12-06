@@ -61,6 +61,38 @@ test.describe('Stats', () => {
     await expect(page.getByRole('region', { name: 'The last 26 weeks' })).toBeVisible();
   });
 
+  test('personal bests: the best day, week and streak of all time, and milestones of hours', async ({ app, page }) => {
+    await seedLog(page);
+    await app.screen('Stats');
+    const bests = page.getByRole('region', { name: 'Personal bests, all time' });
+    await expect(bests.locator('.tile').nth(0)).toContainText('Best day40 min');
+    await expect(bests.locator('.tile').nth(1)).toContainText(/^Best week40 min/);
+    await expect(bests.locator('.tile').nth(2)).toContainText('Longest streak1 dayNow: 1 day');
+    await expect(bests.locator('.tile').nth(3)).toContainText('Time in all1 h 30 minNext: 5 hours in all, 3 h 30 min to go');
+    const milestones = bests.getByRole('list', { name: 'Milestones of time in all' }).getByRole('listitem');
+    await expect(milestones).toHaveCount(9);
+    await expect(milestones.nth(0)).toHaveText('1 h, reached');
+    await expect(milestones.nth(1)).toHaveText('5 h, next');
+    await expect(milestones.nth(2)).toHaveText('10 h, not yet');
+    await expect(bests.locator('.pb-new')).toHaveCount(0);                         // nothing played today
+  });
+
+  test('Home marks the records today set: a best day and week, and an hour in all', async ({ app, page }) => {
+    await page.evaluate(() => {
+      const now = new Date(), DAY = 86_400_000, MIN = 60_000;
+      const today = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY);
+      const day = (ms: number) => ({ ms, notes: 10, areas: { practice: ms }, runs: 0, good: 0 });
+      // Two weeks ago is always another week, whatever today's weekday.
+      localStorage.setItem('ppt.practice.v1', JSON.stringify({ [today - 14]: day(40 * MIN), [today]: day(45 * MIN) }));
+    });
+    await page.reload();
+    void app;
+    const card = page.getByRole('region', { name: 'Practice time' });
+    // One day is not a longer streak than the one before: no streak record.
+    await expect(card.locator('.pb-new')).toHaveText('New today: best day (45 min) · best week (45 min) · 1 hour in all');
+    await expect(card).toContainText('Next milestone: 5 hours in all, 3 h 35 min to go.');
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`with data, has no serious accessibility violations (${theme})`, async ({ app, page }) => {
       await page.evaluate((t) => localStorage.setItem('ppt.theme', JSON.stringify(t)), theme);

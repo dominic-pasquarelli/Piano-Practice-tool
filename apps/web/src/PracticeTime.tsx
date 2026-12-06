@@ -1,7 +1,8 @@
 import { type ReactElement, useMemo } from 'react';
 import { type PracticeDays, calendarWeeks, compareDays, dateOfDay, localDay, streakOf } from '@ppt/progress';
-import { type CalendarCell, PracticeCalendar, StatTile as Tile, days as dayCount, duration, goalText, trend, versus } from '@ppt/ui';
+import { type CalendarCell, PracticeCalendar, StatTile as Tile, days as dayCount, duration, goalText, nextMilestoneText, trend, versus } from '@ppt/ui';
 import { usePracticeDays, weekStart } from './usePracticeTime';
+import { NewRecords, usePersonalBests } from './PersonalBests';
 
 const MIN = 60_000;
 /** Weeks shown in the calendar: half a year fits beside the session at desktop widths. */
@@ -36,6 +37,8 @@ export function PracticeCard({ goalMin, onStats }: { goalMin: number; onStats?: 
   const log = usePracticeDays();
   const today = localDay(Date.now()), goalMs = goalMin * MIN;
   const streak = streakOf(log, today), c = compareDays(log, today);
+  const bests = usePersonalBests();
+  const next = nextMilestoneText(bests.next, bests.totalMs);
   const view = useMemo(() => calendarView(log, today, goalMs, weekStart()), [log, today, goalMs]);
   const total = view.practised.reduce((a, d) => a + d.ms, 0);
   const summary = `Practice calendar for the last ${CALENDAR_WEEKS} weeks: ${dayCount(view.practised.length)} with practice, ${duration(total)} in all.`;
@@ -49,6 +52,7 @@ export function PracticeCard({ goalMin, onStats }: { goalMin: number; onStats?: 
         <Tile label="Today" value={duration(c.today)} note={versus(c.today, c.yesterday, 'yesterday')} dir={trend(c.today, c.yesterday)} />
         <Tile label="Last 7 days" value={duration(c.last7)} note={versus(c.last7, c.previous7, 'the week before')} dir={trend(c.last7, c.previous7)} />
       </div>
+      <NewRecords bests={bests} />
       {goalMs > 0 ? (
         <div className="goal">
           <div className="meter" role="meter" aria-label="Daily goal" aria-valuemin={0} aria-valuemax={goalMin} aria-valuenow={Math.min(goalMin, Math.floor(c.today / MIN))}
@@ -59,7 +63,7 @@ export function PracticeCard({ goalMin, onStats }: { goalMin: number; onStats?: 
         </div>
       ) : null}
       <p className="muted small">
-        Today is {versus(c.today, c.weekAverage, 'your daily average over the 7 days before')}. Time counts while you play; a pause of more than half a minute stops the clock.
+        Today is {versus(c.today, c.weekAverage, 'your daily average over the 7 days before')}.{next && bests.totalMs > 0 ? ` Next milestone: ${next}.` : ''} Time counts while you play; a pause of more than half a minute stops the clock.
       </p>
       <PracticeCalendar weeks={view.cells} monthLabels={view.months} weekdayLabels={view.weekdays} summary={summary}
         hint={view.practised.length ? 'Point at a day to see it.' : 'Days you practise fill in here.'} showGoal={goalMs > 0} />

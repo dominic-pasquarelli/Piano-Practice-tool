@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { days, duration, goalText, trend, versus } from './practiceText';
+import { days, duration, goalText, trend, versus, hoursText, newRecordsText, nextMilestoneText } from './practiceText';
 
 const MIN = 60_000;
 
@@ -18,5 +18,15 @@ describe('practice time in words', () => {
     expect([days(1), days(5)]).toEqual(['1 day', '5 days']);
     expect(goalText(12.7 * MIN, 15 * MIN)).toBe('12 of 15 min');
     expect(goalText(18 * MIN, 15 * MIN)).toBe('Goal reached: 18 min');
+  });
+
+  it('names the records today set, and the next milestone', () => {
+    const values = { dayMs: 44 * 60_000, weekMs: 253 * 60_000, streak: 12 };
+    expect(newRecordsText({ day: true, week: true, streak: true, milestones: [1, 5] }, values))
+      .toEqual(['best day (44 min)', 'best week (4 h 13 min)', 'longest streak (12 days)', '1 hour in all', '5 hours in all']);
+    expect(newRecordsText({ day: false, week: false, streak: false, milestones: [] }, values)).toEqual([]);
+    expect(hoursText(25)).toBe('25 hours');
+    expect(nextMilestoneText(25, 21 * 3_600_000 + 50 * 60_000)).toBe('25 hours in all, 3 h 10 min to go');
+    expect(nextMilestoneText(null, 0)).toBeNull();
   });
 });

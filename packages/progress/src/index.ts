@@ -186,3 +186,4 @@ export class ProgressStore implements ProgressView {
 export * from './jam';
 export * from './practice';
 export * from './stats';
+export * from './records';
