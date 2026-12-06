@@ -68,6 +68,10 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'mlh.broken.1451', stage: 8, title: 'Broken chords: i – iv – V – i (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'iv', 'V', 'i'], pattern: 'broken', mode: 'minor' }, hands: ['L'], requires: ['mlh.root.1451', 'lh.broken.1451'] },
   { id: 'mtones.1673', stage: 8, title: 'Bass and chord tones: i – VI – III – VII (minor)', recipe: { kind: 'bassAndTones', numerals: ['i', 'VI', 'III', 'VII'], mode: 'minor' }, hands: ['B'], requires: ['mlh.fifth.1673', 'tones.1564'] },
   { id: 'mlh.shell.251', stage: 8, title: 'Left-hand shells: iiø7 – V7 – i7 (minor)', recipe: { kind: 'bassLine', numerals: ['iiø7', 'V7', 'i7'], pattern: 'shell', mode: 'minor' }, hands: ['L'], requires: ['mprog7.251', 'lh.shell.251'] },
+  // From the research (docs/06-research.md): the minor ii–V–i often ends on a minor sixth chord, and shells can
+  // put the third a tenth above the root for a fuller bass, for hands that reach it.
+  { id: 'mprog6.251', stage: 8, title: 'iiø7 – V7 – im6 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'im6'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog7.251'] },
+  { id: 'lh.shell10.251', stage: 8, title: 'Shells with tenths: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shellTenth' }, hands: ['L'], requires: ['lh.shell.251'] },
   { id: 'minor2.updown', stage: 8, title: 'Harmonic minor scale, two octaves', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['minor.updown', 'scale2.updown'] },
 ];
 

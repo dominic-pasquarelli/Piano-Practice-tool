@@ -138,6 +138,14 @@ describe('numerals in minor keys', () => {
     expect(chordFromNumeral('C', 'V7', 'minor').numeral).toBe('V7');
     expect(chordFromNumeral('C', 'V7', 'minor').tones.map(noteName)).toEqual(['G', 'B', 'D', 'F']);
   });
+  it('builds a minor sixth chord with the major sixth, spelled from its root', () => {
+    const cm6 = chordFromNumeral('C', 'im6', 'minor');
+    expect(cm6.tones.map(noteName)).toEqual(['C', 'E♭', 'G', 'A']);
+    expect(chordSymbol(cm6)).toBe('Cm6');
+    expect(cm6.numeral).toBe('im6');
+    expect(chordFromNumeral('C#', 'im6', 'minor').tones.map(noteName)).toEqual(['C♯', 'E', 'G♯', 'A♯']);
+    expect(recogniseChord([60, 63, 67, 69])?.symbol).toBe('Cm6');
+  });
   it('leaves major-key numerals as they were', () => {
     expect(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'].map((n) => chordSymbol(chordFromNumeral('C', n)))).toEqual(['C', 'Dm', 'Em', 'F', 'G', 'Am', 'B°']);
   });

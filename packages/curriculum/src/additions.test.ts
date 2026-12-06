@@ -204,3 +204,18 @@ describe('V7 between triads (stage 5)', () => {
     expect(drillById('prog.145v7')!.stage).toBe(5);
   });
 });
+
+describe('drills from the research', () => {
+  it('ends the minor ii–V–i on a minor sixth chord', () => {
+    expect(labels('mprog6.251', 'C', 'R').split(' ').map((l) => l.split('/')[0])).toEqual(['Dm7♭5', 'G7', 'Cm6']);
+    const last = ex('mprog6.251', 'C', 'R').steps[2];
+    expect(last.expect.map((n) => n.midi % 12).sort((a, b) => a - b)).toEqual([0, 3, 7, 9]);    // C E♭ G A
+    expect(ex('mprog6.251', 'Db', 'R').steps[2].label.split('/')[0]).toBe('C♯m6');
+  });
+  it('plays shells with the third a tenth above the root, root on finger 5', () => {
+    const e = ex('lh.shell10.251', 'C', 'L');
+    expect(e.steps.map((s) => s.detail)).toEqual(['ii7 · root and seventh', 'V7 · root and tenth', 'Imaj7 · root and seventh']);
+    expect(e.steps.map((s) => s.expect.map((n) => n.midi))).toEqual([[50, 60], [43, 59], [48, 59]]);  // D3+C4, G2+B3, C3+B3
+    expect(fingers('lh.shell10.251', 'C', 'L')).toBe('51 51 51');
+  });
+});

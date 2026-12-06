@@ -2,7 +2,7 @@ import { type Spelled, mod, noteName, pcOf, spellMidi, transpose } from './pitch
 
 export type ChordQuality =
   | 'major' | 'minor' | 'diminished' | 'augmented' | 'sus2' | 'sus4'
-  | 'maj7' | 'min7' | 'dom7' | 'm7b5' | 'dim7';
+  | 'maj7' | 'min7' | 'dom7' | 'm7b5' | 'dim7' | 'min6';
 
 /** [letter steps, semitones] above the root for each chord tone. */
 const FORMULAS: Record<ChordQuality, [number, number][]> = {
@@ -17,11 +17,13 @@ const FORMULAS: Record<ChordQuality, [number, number][]> = {
   dom7: [[0, 0], [2, 4], [4, 7], [6, 10]],
   m7b5: [[0, 0], [2, 3], [4, 6], [6, 10]],
   dim7: [[0, 0], [2, 3], [4, 6], [6, 9]],
+  /** Minor triad with a major sixth: the usual jazz minor tonic (Cm6 = C E♭ G A). */
+  min6: [[0, 0], [2, 3], [4, 7], [5, 9]],
 };
 
 export const CHORD_SUFFIX: Record<ChordQuality, string> = {
   major: '', minor: 'm', diminished: '°', augmented: '+', sus2: 'sus2', sus4: 'sus4',
-  maj7: 'maj7', min7: 'm7', dom7: '7', m7b5: 'm7♭5', dim7: '°7',
+  maj7: 'maj7', min7: 'm7', dom7: '7', m7b5: 'm7♭5', dim7: '°7', min6: 'm6',
 };
 
 export const INVERSION_LABEL = ['root position', 'first inversion', 'second inversion', 'third inversion'];

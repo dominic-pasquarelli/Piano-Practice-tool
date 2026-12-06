@@ -40,7 +40,7 @@ export type Mode = 'major' | 'minor';
 /** The mode a recipe's numerals are read in: only numeral recipes can be minor. */
 export const modeOf = (recipe: Recipe): Mode => ('mode' in recipe && recipe.mode) || 'major';
 
-export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell';
+export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell' | 'shellTenth';
 
 export interface DrillTemplate {
   id: string;
@@ -122,6 +122,7 @@ const BASS_PATTERN: Record<BassPattern, { title: string; what: string }> = {
   octave: { title: 'Root and octave', what: 'root and octave together' },
   broken: { title: 'Broken chords', what: 'root, fifth, octave, fifth' },
   shell: { title: 'Shells', what: 'root with the seventh or third' },
+  shellTenth: { title: 'Shells with tenths', what: 'root with the seventh, or with the third an octave up' },
 };
 
 /** Orientation drills: fingers in a mixed order, and scale degrees in a mixed order (0 = tonic, 7 = tonic above). */
@@ -137,8 +138,8 @@ function twoOctaveStart(tonicPc: number, hand: Hand): number {
   return hand === 'L' ? KEYS_LO + tonicPc : tonicPc === 0 ? 60 : 48 + tonicPc;
 }
 
-/** Where left-hand shells start: the first top note is placed nearest A3. */
-const SHELL_START = 57;
+/** Where left-hand shells start: the first top note is placed nearest A3; with tenths, nearest C♯4, so the low roots stay on the keyboard. */
+const SHELL_START = 57, SHELL_TENTH_START = 61;
 
 /** Octave name of a midi note, e.g. 60 → 4. */
 const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
@@ -277,7 +278,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       break;
     }
     case 'bassLine': {
-      let shellIndex = 0, shellTop = SHELL_START;
+      let shellIndex = 0, shellTop = recipe.pattern === 'shellTenth' ? SHELL_TENTH_START : SHELL_START;
       steps = recipe.numerals.flatMap((numeral): Step[] => {
         const chord = chordFromNumeral(tonic, numeral, modeOf(recipe));
         const spell = chordContext(chord, ctx);
@@ -288,14 +289,17 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
         if (recipe.pattern === 'root') return [{ expect: [L(root, 5)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root` }];
         if (recipe.pattern === 'rootFifth') return [{ expect: [L(root, 5), L(fifth, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and fifth` }];
         if (recipe.pattern === 'octave') return [{ expect: [L(root, 5), L(root + 12, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and octave` }];
-        if (recipe.pattern === 'shell') {
+        if (recipe.pattern === 'shell' || recipe.pattern === 'shellTenth') {
           // Alternate root + seventh and root + third; the top note is placed nearest the previous top note.
+          // With tenths, the root under a third goes down an octave: a fuller bass, and a stretch.
           const pcs = chord.tones.map(pcOf), useSeventh = shellIndex++ % 2 === 0 && pcs.length > 3;
+          const tenth = recipe.pattern === 'shellTenth' && !useSeventh;
           const topPc = useSeventh ? pcs[3] : pcs[1];
           const top = shellTop + mod(topPc - shellTop + 6, 12) - 6;
           shellTop = top;
-          const low = top - mod(top - pcs[0], 12);
-          return [{ expect: [L(low, useSeventh ? 5 : 3), L(top, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and ${useSeventh ? 'seventh' : 'third'}` }];
+          const low = top - mod(top - pcs[0], 12) - (tenth ? 12 : 0);
+          const what = useSeventh ? 'seventh' : tenth ? 'tenth' : 'third';
+          return [{ expect: [L(low, useSeventh || tenth ? 5 : 3), L(top, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and ${what}` }];
         }
         return ([[root, 5, 'root'], [fifth, 2, 'fifth'], [root + 12, 1, 'octave'], [fifth, 2, 'fifth']] as const).map(([m, f, what], i) => ({
           expect: [L(m, f)], dur: 1, label: noteName(spellMidi(m, spell)), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${what}`,
