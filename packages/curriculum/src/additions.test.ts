@@ -87,10 +87,12 @@ describe('two-octave scales', () => {
   });
   it('fits two octaves up and back inside the 49 keys in every key and hand', () => {
     for (const key of ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F']) for (const hand of ['L', 'R', 'B'] as const) {
-      const all = midis('scale2.updown', key, hand).flat();
-      expect(Math.min(...all), `${key} ${hand}`).toBeGreaterThanOrEqual(36);
-      expect(Math.max(...all), `${key} ${hand}`).toBeLessThanOrEqual(84);
-      expect(ex('scale2.updown', key, hand).steps).toHaveLength(29);
+      for (const id of ['scale2.updown', 'minor2.updown']) {
+        const all = midis(id, key, hand).flat();
+        expect(Math.min(...all), `${id} ${key} ${hand}`).toBeGreaterThanOrEqual(36);
+        expect(Math.max(...all), `${id} ${key} ${hand}`).toBeLessThanOrEqual(84);
+        expect(ex(id, key, hand).steps).toHaveLength(29);
+      }
     }
     expect(midis('scale2.updown', 'C', 'R')[0]).toEqual([60]);
     expect(midis('scale2.updown', 'D', 'R')[14]).toEqual([74]);                       // D3 to D5
@@ -161,5 +163,32 @@ describe('more seventh-chord progressions', () => {
         }
       }
     }
+  });
+});
+
+describe('the left hand in minor keys', () => {
+  const names = (id: string, key: string, hand: 'L' | 'B') => ex(id, key, hand).steps.map((s) => s.expect.filter((n) => n.hand === 'L').map((n) => noteName(n.spelling)).join('+')).join(' ');
+
+  it('plays roots, root and fifth, and broken chords in the parallel minor', () => {
+    expect(ex('mlh.root.1451', 'A', 'L').title).toBe('Bass roots: i – iv – V – i in A minor');
+    expect(midis('mlh.root.1451', 'A', 'L').flat()).toEqual([45, 50, 52, 45]);           // A2 D3 E3 A2
+    expect(names('mlh.fifth.1673', 'C', 'L')).toBe('C+G A♭+E♭ E♭+B♭ B♭+F');
+    expect(names('mlh.broken.1451', 'Db', 'L').split(' ').slice(8, 12).join(' ')).toBe('G♯ D♯ G♯ D♯');
+    expect(ex('mlh.broken.1451', 'Db', 'L').steps[8].label).toBe('G♯');
+  });
+
+  it('plays shells for the minor ii–V–i, and bass under chord tones', () => {
+    expect(names('mlh.shell.251', 'C', 'L')).toBe('D+C G+B C+B♭');
+    expect(fingers('mlh.shell.251', 'C', 'L')).toBe('51 31 51');
+    const tones = ex('mtones.1673', 'C', 'B');
+    expect(tones.steps).toHaveLength(16);
+    expect(names('mtones.1673', 'C', 'B').split(' ').filter(Boolean)).toEqual(['C', 'A♭', 'E♭', 'B♭']);
+    expect(tones.signature).toEqual({ accidental: -1, count: 3 });
+  });
+
+  it('plays two-octave harmonic minor with the one-octave fingering twice', () => {
+    expect(ex('minor2.updown', 'A', 'R').title).toBe('A harmonic minor scale');
+    expect(fingers('minor2.updown', 'A', 'R').split(' ').slice(0, 15).join('')).toBe('123123412312345');
+    expect(ex('minor2.updown', 'A', 'R').steps.map((s) => s.label).slice(0, 15).join(' ')).toBe('A B C D E F G♯ A B C D E F G♯ A');
   });
 });

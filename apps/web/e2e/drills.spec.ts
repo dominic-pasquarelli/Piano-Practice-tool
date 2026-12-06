@@ -57,6 +57,15 @@ test.describe('Curriculum drills', () => {
     await expect(app.summary).toContainText('4 of 4 steps clean');
   });
 
+  test('left-hand roots in A minor play A2 D3 E3 A2', async ({ app, page }) => {
+    await app.drill('Left-hand roots: i – iv – V – i (minor)').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
+    await expect(page.locator('.eyebrow .as-written')).toHaveText('Bass roots: i – iv – V – i in A minor');
+    await expect(page.locator('.strip .chip b')).toHaveText(['Am', 'Dm', 'E', 'Am']);
+    await app.click(45, 50, 52, 45);
+    await expect(app.summary).toContainText('4 of 4 steps clean');
+  });
+
   test('both-hands lines show left-hand fingers under the bass staff', async ({ app, page }) => {
     await app.drill('Major scale, up').click();
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();

@@ -60,6 +60,13 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'mprog.1673', stage: 8, title: 'i – VI – III – VII (minor)', recipe: { kind: 'progression', numerals: ['i', 'VI', 'III', 'VII'], mode: 'minor' }, hands: ['R', 'L'] },
   { id: 'mbass.1451', stage: 8, title: 'i – iv – V – i with bass (minor)', recipe: { kind: 'progression', numerals: ['i', 'iv', 'V', 'i'], bass: true, mode: 'minor' }, hands: ['B'], requires: ['mprog.1451', 'bass.1451'] },
   { id: 'mprog7.251', stage: 8, title: 'iiø7 – V7 – i7 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'i7'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog.1451', 'prog7.251'] },
+  // The left hand in minor keys: the stage 6 patterns again, then shells for the minor ii–V–i.
+  { id: 'mlh.root.1451', stage: 8, title: 'Left-hand roots: i – iv – V – i (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'iv', 'V', 'i'], pattern: 'root', mode: 'minor' }, hands: ['L'], requires: ['mprog.1451', 'lh.root.1451'] },
+  { id: 'mlh.fifth.1673', stage: 8, title: 'Root and fifth: i – VI – III – VII (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'VI', 'III', 'VII'], pattern: 'rootFifth', mode: 'minor' }, hands: ['L'], requires: ['mlh.root.1451', 'mprog.1673'] },
+  { id: 'mlh.broken.1451', stage: 8, title: 'Broken chords: i – iv – V – i (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'iv', 'V', 'i'], pattern: 'broken', mode: 'minor' }, hands: ['L'], requires: ['mlh.root.1451', 'lh.broken.1451'] },
+  { id: 'mtones.1673', stage: 8, title: 'Bass and chord tones: i – VI – III – VII (minor)', recipe: { kind: 'bassAndTones', numerals: ['i', 'VI', 'III', 'VII'], mode: 'minor' }, hands: ['B'], requires: ['mlh.fifth.1673', 'tones.1564'] },
+  { id: 'mlh.shell.251', stage: 8, title: 'Left-hand shells: iiø7 – V7 – i7 (minor)', recipe: { kind: 'bassLine', numerals: ['iiø7', 'V7', 'i7'], pattern: 'shell', mode: 'minor' }, hands: ['L'], requires: ['mprog7.251', 'lh.shell.251'] },
+  { id: 'minor2.updown', stage: 8, title: 'Harmonic minor scale, two octaves', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['minor.updown', 'scale2.updown'] },
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);

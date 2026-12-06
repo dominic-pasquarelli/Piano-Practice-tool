@@ -21,15 +21,24 @@ export type Recipe =
   | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
   | { kind: 'diatonic'; sevenths?: boolean }
-  /** Chords by numeral. `mode: 'minor'` plays them in the key's parallel minor, where a capital V is the major dominant. */
-  | { kind: 'progression'; numerals: string[]; bass?: boolean; mode?: 'major' | 'minor' }
+  /** Chords by numeral, with closest voicings. */
+  | { kind: 'progression'; numerals: string[]; bass?: boolean; mode?: Mode }
   /**
    * Left hand alone: the root of each chord; root and fifth; root and octave; broken (root, fifth, octave, fifth);
    * or shells for seventh chords (root with the seventh or the third, alternating so the top note moves little).
    */
-  | { kind: 'bassLine'; numerals: string[]; pattern: BassPattern }
+  | { kind: 'bassLine'; numerals: string[]; pattern: BassPattern; mode?: Mode }
   /** Both hands: the left hand plays each chord's root while the right hand plays its chord tones, one a beat. */
-  | { kind: 'bassAndTones'; numerals: string[] };
+  | { kind: 'bassAndTones'; numerals: string[]; mode?: Mode };
+
+/**
+ * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
+ * where a capital V is the major dominant.
+ */
+export type Mode = 'major' | 'minor';
+
+/** The mode a recipe's numerals are read in: only numeral recipes can be minor. */
+export const modeOf = (recipe: Recipe): Mode => ('mode' in recipe && recipe.mode) || 'major';
 
 export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell';
 
@@ -70,7 +79,7 @@ function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string
   // Minor progressions are spelled against harmonic minor, so the dominant's raised seventh (B♯ in C♯ minor) is in the context.
   const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality
     : recipe.kind === 'scale' ? recipe.quality ?? 'major'
-    : recipe.kind === 'progression' && recipe.mode === 'minor' ? 'harmonicMinor'
+    : modeOf(recipe) === 'minor' ? 'harmonicMinor'
     : 'major';
   return { scale, tonic: scale === 'major' ? key : minorTonic(key) };
 }
@@ -137,7 +146,7 @@ const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 function describe(recipe: Recipe, key: string): { title: string; what: string; kind: Exercise['kind'] } {
   const { tonic } = scaleOf(recipe, key);
   const k = noteName(scaleNotes(tonic)[0]);
-  const mode = recipe.kind === 'progression' && recipe.mode === 'minor' ? 'minor' : 'major';
+  const mode = modeOf(recipe);
   const prog = (numerals: string[]): string => `${numerals.join(' – ')} in ${k} ${mode}`;
   switch (recipe.kind) {
     case 'fingerNumbers': return { title: `Finger numbers in ${k} position`, what: 'play the finger the prompt names', kind: 'sequence' };
@@ -250,7 +259,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       const chordHands: Hand[] = recipe.bass ? ['R'] : handsOf(hand);
       const prev: Partial<Record<Hand, number[]>> = {};
       steps = recipe.numerals.map((numeral) => {
-        const chord = chordFromNumeral(tonic, numeral, recipe.mode ?? 'major');
+        const chord = chordFromNumeral(tonic, numeral, modeOf(recipe));
         const pcs = chord.tones.map(pcOf);
         const perHand = chordHands.map((h) => {
           const v = closestVoicing(pcs, prev[h] ?? CENTRE[h]);
@@ -267,10 +276,11 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
       break;
     }
     case 'bassLine': {
-      const L = (m: number, f: Finger): ExpectedNote => note(m, 'L', f, ctx);
       let shellIndex = 0, shellTop = SHELL_START;
       steps = recipe.numerals.flatMap((numeral): Step[] => {
-        const chord = chordFromNumeral(key, numeral);
+        const chord = chordFromNumeral(tonic, numeral, modeOf(recipe));
+        const spell = chordContext(chord, ctx);
+        const L = (m: number, f: Finger): ExpectedNote => note(m, 'L', f, spell);
         const root = BASS_FLOOR + mod(pcOf(chord.root) - BASS_FLOOR, 12);
         const fifth = root + mod(pcOf(chord.tones[2]) - pcOf(chord.root), 12);
         const symbol = chordSymbol(chord);
@@ -287,7 +297,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
           return [{ expect: [L(low, useSeventh ? 5 : 3), L(top, 1)], dur: 2, label: symbol, roman: numeral, detail: `${numeral} · root and ${useSeventh ? 'seventh' : 'third'}` }];
         }
         return ([[root, 5, 'root'], [fifth, 2, 'fifth'], [root + 12, 1, 'octave'], [fifth, 2, 'fifth']] as const).map(([m, f, what], i) => ({
-          expect: [L(m, f)], dur: 1, label: noteName(spellMidi(m, ctx)), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${what}`,
+          expect: [L(m, f)], dur: 1, label: noteName(spellMidi(m, spell)), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${what}`,
         }));
       });
       break;
@@ -295,16 +305,17 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     case 'bassAndTones': {
       let prev: number[] | number = CENTRE.R;
       steps = recipe.numerals.flatMap((numeral): Step[] => {
-        const chord = chordFromNumeral(key, numeral);
+        const chord = chordFromNumeral(tonic, numeral, modeOf(recipe));
+        const spell = chordContext(chord, ctx);
         const pcs = chord.tones.map(pcOf);
         const v = closestVoicing(pcs, prev);
         prev = v.midis;
         const fingers = chordFingering('R', v.inversion, v.midis.length, v.midis);
         const root = BASS_FLOOR + mod(pcs[0] - BASS_FLOOR, 12), symbol = chordSymbol(chord);
         return TONE_PATTERN.map((t, i) => {
-          const tone = note(v.midis[t], 'R', fingers[t], ctx);
+          const tone = note(v.midis[t], 'R', fingers[t], spell);
           return {
-            expect: i === 0 ? [note(root, 'L', 5, ctx), tone] : [tone],
+            expect: i === 0 ? [note(root, 'L', 5, spell), tone] : [tone],
             dur: 1, label: noteName(tone.spelling), roman: i === 0 ? numeral : '·', detail: `${symbol} · ${i === 0 ? 'root in the bass' : 'chord tone'}`,
           };
         });
