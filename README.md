@@ -54,10 +54,10 @@ apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hard
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
 packages/fingering         fingering tables, hand-motion derivation               (pure)
-packages/exercise-engine   drill state machine, latency tap test, echo scoring    (pure)
+packages/exercise-engine   drill state machine, latency tap test, echo and rhythm scoring, look-ahead (pure)
 packages/curriculum        drill recipes, the catalogue, Jam progressions         (pure)
 packages/input             Web MIDI, computer keyboard, on-screen keys
-packages/audio             sampled and synthesised piano, metronome
+packages/audio             sampled and synthesised piano, metronome, scheduling on the audio clock
 packages/progress          per-skill mastery and review schedule, persisted locally
 packages/session           today's session plan and the skill map model (pure)
 packages/ui                Keyboard, Waterfall, Staff, HandDiagram, SessionList, SkillMap + tokens

@@ -8,7 +8,9 @@ plus a Settings screen with a latency test, stage 0 orientation drills, the stag
 Jam has minor progressions, call and response, and stats. The app can be used from the keyboard alone, and an
 accessibility pass (contrast, screen-reader text for the staff, arrow keys in button groups, reduced motion) is done.
 It plays a recorded piano (CC0) with the synth as an option, and `pnpm desktop:package` builds a desktop installer with the app icon.
-The fingerings and teaching choices were checked against published sources ([06-research.md](06-research.md)).
+The fingerings and teaching choices were checked against published sources ([06-research.md](06-research.md)),
+and the drills the research suggested were added. Clicks, Jam chords and call notes are scheduled ahead on the
+audio clock (phase 3's "metronome on the audio clock"); Jam's Answer mode also judges rhythm.
 Hardware checks in phase 0's exit are still open.
 See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.
 

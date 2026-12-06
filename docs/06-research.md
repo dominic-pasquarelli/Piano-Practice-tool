@@ -103,11 +103,11 @@ Nothing here needed changing.
 | Root and fifth | 5 1 | Confirmed [pianochord G5], and fits the left-hand triad 5 3 1 |
 | Root and octave | 5 1 | Confirmed [Dummies][Yamaha][PGL]. Some players use 4 on a black lower note |
 | Broken root, fifth, octave, fifth | 5 2 1 2 | Confirmed [Dummies] |
-| Shells over ii–V–I | root with the seventh, then root with the third, alternating, inside one octave | Confirmed [Jonny, two lessons][Siskind][Richards][MacDonald]. Siskind and MacDonald also use the third an octave higher (a tenth): a stretch, so not used here |
+| Shells over ii–V–I | root with the seventh, then root with the third, alternating, inside one octave | Confirmed [Jonny, two lessons][Siskind][Richards][MacDonald]. Siskind and MacDonald also use the third an octave higher (a tenth): a stretch, so it has its own later drill (`lh.shell10.251`) |
 | Shell fingers | root and seventh 5 1; root and third 3 1 | **Unconfirmed**: no source gives finger numbers. Sources put the thumb on the top note, which both shapes do; nothing names the finger on the root of the narrow shape |
 | Minor ii–V–i | ends on i7 (iiø7 – V7 – i7) | **Variant**: an accepted ending [Open Music Theory][Jonny], but many jazz sources prefer a minor sixth (im6, im6/9) or im(maj7) [Keller][Jazz Piano Site][Jazzadvice]. They also often write the V as V7♭9 |
 
-Possible later drills from this: the minor ii–V–i ending on im6, and a shells drill with tenths for larger hands.
+**Added** from this: the minor ii–V–i ending on im6 (`mprog6.251`, after the i7 ending) and shells with tenths (`lh.shell10.251`, after the plain shells). The V7♭9 is not used: the drills keep to chords the theory package can already name.
 
 ### Sources
 
@@ -148,21 +148,23 @@ Could not open: Baylor *Piano Basics*, MuseScore "All About Piano", Super Simple
 
 | Choice | Verdict | Notes |
 |---|---|---|
-| Stage order: orientation, five-finger, scales, triads, chords in a key, progressions, left hand, sevenths and minor | Common | Matches *Alfred's Group Piano for Adults* closely; RCM and Faber also put five-finger patterns before scales. Methods bring in V7 earlier than stage 8, and mix in pieces and reading, which this app does not try to do |
+| Stage order: orientation, five-finger, scales, triads, chords in a key, progressions, left hand, sevenths and minor | Common | Matches *Alfred's Group Piano for Adults* closely; RCM and Faber also put five-finger patterns before scales. Methods bring in V7 earlier than stage 8, and mix in pieces and reading, which this app does not try to do. **Changed**: I – IV – V7 – I now comes in stage 5, after I – IV – V – I |
 | Key order C G D A F E B B♭ E♭ A♭ D♭ F♯ | Reasonable | Close to the circle of fifths and to fingering groups (C G D A E share one fingering). ABRSM and RCM bring in F, B♭ and E♭ a little earlier. No order is wrong |
 | Right hand, then left, then both | Common | Exam boards set a key hands separately one grade and hands together the next. Both hands is offered from stage 1 here; the unlock rules ask for one hand first |
 | Minor from the parallel major (lower the third) | Common | Standard for five-finger patterns. Exam boards pair relative keys for signatures; the app teaches signatures through the staff |
 | Harmonic minor first | Common for harmony work | Exam boards start with natural minor for scales; Alfred uses harmonic for chords of the key |
 | Stage 0 drills | Common | Finger numbers, finding notes and octaves are all first-lesson topics. The jumbled note order (C G E A D F B) is not from any source, but stops counting up from C. **Changed**: each step now says where the note is among the black keys ("just left of the two black keys"), the way sources teach it |
 | Minor progressions and scales | Common | i–VI–III–VII and i–VII–VI–VII are named pop progressions; i–iv–V–i is the classical cadence. **Changed**: pentatonic and blues have the minor seventh, which clashes with the major V. Over a chord from outside the key, the Jam lights now swap the altered note in (B for B♭ over G in C minor), as teachers advise |
-| Call and response | Consistent with teaching | Echo first, then answer; few notes; chord tones on the beat. Sources stress rhythm over exact pitches when answering |
-| Mastery: 90% accuracy, three runs in a row | 90% is typical of mastery learning | Research suggests that success on separate days predicts retention better than three runs in one sitting. Not changed: see the open questions below |
+| Call and response | Consistent with teaching | Echo first, then answer; few notes; chord tones on the beat. Sources stress rhythm over exact pitches when answering. **Changed**: Answer now also compares the answer's rhythm with the call's and counts both out when they differ |
+| Mastery: 90% accuracy, three runs in a row | 90% is typical of mastery learning | Research suggests that success on separate days predicts retention better than three runs in one sitting. **Changed**: solid now needs the last three good runs to fall on at least two days |
 | Reviews after 1, 3, 7, 16 days | Spacing is well supported | No study supports these exact numbers, and growing gaps are not clearly better than equal ones. They are a reasonable default. **Changed**: a solid skill used to go stale after 14 days even while waiting for its 16-day review; it now goes stale only when its review is a week overdue (and never before 14 days) |
 
 ### Open questions (decisions, not facts)
 
-- Should "solid" need a good run on a second day, as the spacing research suggests? It would slow the first unlocks by a day.
-- Should seventh chords (V7 at least) come in earlier, as methods do?
+Both were decided by the owner:
+
+- Should "solid" need a good run on a second day, as the spacing research suggests? **Yes.** It slows the first unlocks by a day.
+- Should seventh chords (V7 at least) come in earlier, as methods do? **Yes, V7 in stage 5**, in I – IV – V7 – I. The four-note seventh chords of the key stay in stage 8.
 
 ### Sources
 
@@ -183,5 +185,6 @@ Could not open: Baylor *Piano Basics*, Robert Estrin's pages, the Kang et al. 20
 
 - Shell fingering 3 1 for root and third (no source gives finger numbers for shells).
 - The left-hand rule for four-note chords with a second at the bottom (two sources disagree).
-- Whether the review intervals and mastery rule are the best numbers (no study fixes them; see the open questions).
+- Whether the review intervals and the mastery numbers (three runs at 90%, on two days) are the best ones (no study fixes them).
+- How close an answer's rhythm has to be to count as the call's (a quarter of a beat is a choice, not from a source).
 - Everything about sound and feel on a real keyboard: these need playing, not reading.
