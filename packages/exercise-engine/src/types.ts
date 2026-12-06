@@ -1,10 +1,11 @@
 import type { FingeredNote } from '@ppt/fingering';
 import type { KeySignature, Spelled, SpelledPitch } from '@ppt/theory';
+import type { TimeSignature } from './time';
 
 export interface ExpectedNote extends FingeredNote {
   /** How the note is written, for labels and the staff. */
   spelling: SpelledPitch;
-  /** Its written length in beats, when it is held past its step: a left-hand note under a moving tune. */
+  /** Its written length in beats, when it differs from its step's: held past it (a left-hand note under a moving tune, a note tied over a bar line) or cut short by a rest. */
   beats?: number;
 }
 
@@ -33,8 +34,8 @@ export interface Exercise {
   /** Key signature the staff is written in. Without one, every accidental is written on its note. */
   signature?: KeySignature;
   steps: Step[];
-  /** Beats in a bar, for drills written with a time signature and bar lines (sight-reading). */
-  meter?: number;
+  /** The time signature, for drills written with one and with bar lines (sight-reading). */
+  time?: TimeSignature;
 }
 
 export type Mode = 'wait' | 'tempo';

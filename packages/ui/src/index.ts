@@ -13,5 +13,6 @@ export * from './chartScale';
 export * from './TrendChart';
 export * from './StatTile';
 export * from './rhythm';
+export * from './staffLayout';
 export * from './keepCase';
 export * from './KeepCase';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
-  GATES, describeSkill, foldRests, noteBars, sightBass, sightHands,
+  GATES, describeSkill, foldRests, noteBars, sightBass, sightHands, tieOver,
 } from './index';
 
 const get = (id: string) => drillById(id)!;
@@ -9,14 +9,14 @@ const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
 describe('sight-reading tunes', () => {
   it('fill whole bars, end on a long note, and fit on one page of the staff', () => {
-    for (const id of [1, 2, 3, 4, 5, 6] as const) {
+    for (const id of [1, 2, 3, 4, 5, 6, 7] as const) {
       const level = SIGHT_LEVELS[id];
       for (let seed = 1; seed < 60; seed++) {
-        const { meter, durs: rhythm } = sightRhythm(level, seeded(seed));
+        const { time, meter, durs: rhythm } = sightRhythm(level, seeded(seed));
         const durs = rhythm.map(Math.abs);                                       // a rest is a negative length
-        expect(level.meters).toContain(meter);
+        expect(level.meters).toContain(`${time.top}/${time.bottom}`);
         expect(sum(durs)).toBe(meter * level.bars);
-        expect(durs[durs.length - 1]).toBeGreaterThanOrEqual(2);
+        expect(durs[durs.length - 1]).toBeGreaterThanOrEqual(time.bottom === 8 ? 1.5 : 2);   // a dotted quarter in 6/8
         expect(durs.length).toBeLessThanOrEqual((SIGHT_MAX_NOTES * level.bars) / 4);   // a page for every four bars
         // No note crosses a bar line.
         let at = 0;
@@ -29,7 +29,7 @@ describe('sight-reading tunes', () => {
     const rhythms = (id: 1 | 2 | 3 | 4 | 5 | 6): number[][] => Object.values(SIGHT_LEVELS[id].rhythms).flat();
     expect(rhythms(2).flat().some((d) => d === 1.5 || d < 0)).toBe(false);
     expect(rhythms(3).some((b) => b.includes(1.5))).toBe(true);
-    expect(SIGHT_LEVELS[3].meters).toEqual([4, 3, 2]);
+    expect(SIGHT_LEVELS[3].meters).toEqual(['4/4', '3/4', '2/4']);
     expect(rhythms(3).flat().some((d) => d < 0)).toBe(false);
     for (const id of [4, 5, 6] as const) {
       expect(rhythms(id).some((b) => b.some((d) => d < 0))).toBe(true);
@@ -102,7 +102,7 @@ describe('sight-reading drills', () => {
   it('expand a tune in the five-finger position of the key, for each hand, with its meter', () => {
     const ex = expand(get('sight.rhythm'), 'G', 'R', { variant: 3 });
     const tune = sightTune(SIGHT_LEVELS[2], seeded(3));
-    expect(ex.meter).toBe(tune.meter);
+    expect(ex.time).toEqual(tune.time);
     expect(ex.steps.map((s) => s.dur)).toEqual(tune.durs);
     expect(ex.steps.map((s) => s.expect[0].midi)).toEqual(tune.degrees.map((d) => [67, 69, 71, 72, 74][d]));
     expect(ex.steps.map((s) => s.expect[0].finger)).toEqual(tune.degrees.map((d) => d + 1));
@@ -110,7 +110,7 @@ describe('sight-reading drills', () => {
     expect(left.steps.every((s) => s.expect[0].hand === 'L' && s.expect[0].midi >= 48 && s.expect[0].midi <= 55)).toBe(true);
     expect(left.steps.map((s) => s.expect[0].finger)).toEqual(left.steps.map((s) => 5 - (s.expect[0].midi === 48 ? 0 : [48, 50, 52, 53, 55].indexOf(s.expect[0].midi))));
     expect(expand(get('sight.five'), 'C', 'R', { variant: 4 }).steps).not.toEqual(expand(get('sight.five'), 'C', 'R', { variant: 5 }).steps);
-    expect(expand(get('scale.up'), 'C', 'R').meter).toBeUndefined();
+    expect(expand(get('scale.up'), 'C', 'R').time).toBeUndefined();
   });
 
   it('minor tunes are in the minor five-finger position of the key’s parallel minor, with its key signature', () => {
@@ -137,7 +137,7 @@ describe('sight-reading past stage 2', () => {
   it('adds a level a stage, as the RCM’s sight-reading tests grow, each for both hands and in its stage’s test', () => {
     const drills = ['sight.divided', 'sight.wider', 'sight.together', 'sight.eight', 'sight.mtogether'].map(get);
     expect(drills.map((d) => d.stage)).toEqual([3, 4, 5, 6, 8]);
-    expect(drills.map((d) => (d.recipe.kind === 'sightRead' ? d.recipe.level : 0))).toEqual([3, 4, 5, 6, 6]);
+    expect(drills.map((d) => (d.recipe.kind === 'sightRead' ? d.recipe.level : 0))).toEqual([3, 4, 5, 6, 7]);
     for (const d of drills) {
       expect(d.hands).toEqual(['B']);
       expect(GATES.find((g) => g.stage === d.stage)!.set.some((p) => p.drills.includes(d.id)), d.id).toBe(true);
@@ -262,5 +262,47 @@ describe('sight-reading past stage 2', () => {
     expect(ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L'))).toHaveLength(tune.left!.length);
     expect(ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi)).every((x) => x >= 48 && x <= 55)).toBe(true);
     expect(ex.steps.reduce((a, s) => a + s.dur, 0)).toBe(tune.meter * 8);
+  });
+
+  it('ties a note over a bar line, never into the last bar or onto a note with a rest after it', () => {
+    const first = (): number => 0;                                                // always tie, at the first place it can
+    expect(tieOver([1, 1, 1, 1, 2, 2, 4, 4], 4, first)).toEqual([1, 1, 1, 3, 2, 4, 4]);
+    expect(tieOver([1, 1, 1, 1, 1, -1, 2, 4, 4], 4, first)).toEqual([1, 1, 1, 1, 1, -1, 6, 4]);
+    expect(tieOver([1, 1, 1, 1, 2, 2, 4, 4], 4, () => 0.9)).toEqual([1, 1, 1, 1, 2, 2, 4, 4]);   // not every tune
+    let tied = 0;
+    for (let seed = 1; seed < 60; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[6], seeded(seed));
+      // A note crosses a bar line when it is written past the end of the bar it starts in.
+      let at = 0, crossing = 0;
+      tune.durs.forEach((d, i) => {
+        const len = d - (tune.rests?.[i] ?? 0), endBar = Math.floor((at + len - 1e-9) / tune.meter);
+        if (endBar !== Math.floor(at / tune.meter)) { crossing++; expect(endBar).toBeLessThan(7); }   // never into the last bar
+        at += d;
+      });
+      if (crossing) tied++;
+      expect(crossing).toBeLessThanOrEqual(1);
+    }
+    expect(tied).toBeGreaterThan(15);
+    expect(SIGHT_LEVELS[5].ties).toBeFalsy();
+  });
+
+  it('adds 6/8 at level 7 (stage 8), counted in two, the left hand in dotted quarters', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 60; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[7], seeded(seed), true);
+      seen.add(`${tune.time.top}/${tune.time.bottom}`);
+      if (tune.time.bottom !== 8) continue;
+      expect(tune.meter).toBe(3);
+      expect(sum(tune.durs)).toBe(24);
+      expect(tune.left!.every((n) => n.beats === 1.5 || n.beats === 3)).toBe(true);
+      expect(tune.left!.every((n) => n.at % 1.5 === 0)).toBe(true);
+    }
+    expect([...seen].sort()).toEqual(['2/4', '3/4', '4/4', '6/8']);
+    let six = 0;
+    for (let v = 1; v < 30; v++) {
+      const ex = expand(get('sight.mtogether'), 'A', 'B', { variant: v });
+      if (ex.time?.bottom === 8) { six++; expect(ex.time).toEqual({ top: 6, bottom: 8 }); }
+    }
+    expect(six).toBeGreaterThan(5);
   });
 });

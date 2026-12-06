@@ -1,4 +1,4 @@
-import { type Exercise, type ExpectedNote, type Step, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Step, type TimeSignature, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
@@ -284,6 +284,7 @@ const SIGHT_WHAT: Record<SightLevelId, string> = {
   4: 'a new tune each time, between the hands and past five notes',
   5: 'a new tune each time, hands together',
   6: 'a new piece each time: eight bars, hands together',
+  7: 'a new piece each time: eight bars, hands together, in 6/8 too',
 };
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
@@ -304,7 +305,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   const ctx = scaleNotes(tonic, scale);
   const d = describe(recipe, key);
   let steps: Step[];
-  let meter: number | undefined;
+  let time: TimeSignature | undefined;
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -490,7 +491,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       });
       const left: VoiceNote[] = (tune.left ?? []).map((n) => ({ at: n.at, beats: n.beats, step: bass[n.degree] }));
       steps = stepsFromVoices([melody, left], at);
-      meter = tune.meter;
+      time = tune.time;
       break;
     }
   }
@@ -503,6 +504,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     context: ctx,
     signature: keySignature(tonic, scale),
     steps,
-    ...(meter ? { meter } : {}),
+    ...(time ? { time } : {}),
   };
 }

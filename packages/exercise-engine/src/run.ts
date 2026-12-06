@@ -1,5 +1,6 @@
 import type { Exercise, Mode, RunEvent, StepResult, StepStatus } from './types';
 import type { BeatClock } from './lookahead';
+import { COMMON_TIME, type TimeSignature, barBeats, pulseOf } from './time';
 
 export interface RunOptions {
   mode: Mode;
@@ -57,8 +58,12 @@ export class DrillRun implements BeatClock {
   /** Length of the whole exercise in beats. */
   readonly total: number;
   readonly countIn: number;
-  /** Beats in a bar: the exercise's meter, or 4. Clicks accent the first beat of each bar. */
+  /** The exercise's time signature, or 4/4. Clicks fall on its pulse and accent the first of each bar. */
+  readonly time: TimeSignature;
+  /** Beats in a bar. */
   readonly meter: number;
+  /** Beats from one click to the next: 1, or 1.5 in 6/8. */
+  readonly pulse: number;
   /** First and last step of a pass (the whole exercise unless a range was given). */
   readonly first: number;
   readonly last: number;
@@ -98,7 +103,9 @@ export class DrillRun implements BeatClock {
     this.bpm = opts.bpm;
     this.loop = opts.loop;
     this.offsetMs = opts.offsetMs ?? 0;
-    this.meter = exercise.meter ?? 4;
+    this.time = exercise.time ?? COMMON_TIME;
+    this.meter = barBeats(this.time);
+    this.pulse = pulseOf(this.time);
     this.countIn = opts.countIn ?? defaultCountIn(this.meter);
     this.playhead = this.mode === 'tempo' ? -this.countIn : 0;
     const n = exercise.steps.length;
@@ -114,7 +121,7 @@ export class DrillRun implements BeatClock {
   /** Tempo mode: when a beat falls (ms). */
   timeAt(beat: number): number { return this.startMs + (beat + this.countIn) * this.beatMs; }
   /**
-   * Tempo mode clicks every beat, accenting the first of each bar (`meter`), until the end of the pass
+   * Tempo mode clicks every pulse (`pulse`: a beat, or a dotted quarter in 6/8), accenting the first of each bar, until the end of the pass
    * (looping goes on into the next pass). Wait mode has no clicks.
    */
   clickAt(beat: number): { accent: boolean } | null {
@@ -185,7 +192,7 @@ export class DrillRun implements BeatClock {
     if (this.mode !== 'tempo' || !this.running || this.playheadAt(nowMs) < -this.countIn) return [];
     const events: RunEvent[] = [];
     this.playhead = this.playheadAt(nowMs);
-    const beat = Math.floor(this.playhead);
+    const beat = Math.floor(this.playhead / this.pulse) * this.pulse;
     if (beat !== this.lastBeat) {
       this.lastBeat = beat;
       events.push({ type: 'beat', beat, accent: isDownbeat(beat, this.meter) });

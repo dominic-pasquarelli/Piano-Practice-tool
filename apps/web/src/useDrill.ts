@@ -114,7 +114,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
       if (run.mode === 'tempo') playhead = run.playhead;
       else playhead = still ? run.restPlayhead : playhead + (run.restPlayhead - playhead) * 0.2;
       waterfall.current?.setPlayhead(playhead);
-      const text = run.mode !== 'tempo' || run.finished ? '' : !run.running ? 'Press Start or Space' : run.playhead < 0 ? String(Math.ceil(-run.playhead)) : '';
+      const text = run.mode !== 'tempo' || run.finished ? '' : !run.running ? 'Press Start or Space' : run.playhead < 0 ? String(Math.ceil(-run.playhead / run.pulse)) : '';
       if (text !== shown) { shown = text; setOverlay(text); }
       raf = requestAnimationFrame(frame);
     };

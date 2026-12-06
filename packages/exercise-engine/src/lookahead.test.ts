@@ -18,7 +18,7 @@ describe('LookAhead', () => {
     const spans = [975, 1000, 1700, 2500, 2501].map((t) => ahead.next(c, t)!);
     for (let i = 1; i < spans.length; i++) expect(spans[i].from).toBe(spans[i - 1].to);
     expect(spans.at(-1)!.to).toBeCloseTo(-2 + (2501 + LOOKAHEAD_MS - 1000) / 1000);
-    const beats = [{ from: -2, to: -1.95 }, ...spans].flatMap(beatsIn);
+    const beats = [{ from: -2, to: -1.95 }, ...spans].flatMap((s) => beatsIn(s));
     expect(beats).toEqual([-2, -1]);                                    // every whole beat once, up to -0.4
   });
   it('keeps counting in beats across a tempo change', () => {
@@ -41,6 +41,10 @@ describe('beatsIn', () => {
     expect(beatsIn({ from: -4, to: -2 })).toEqual([-4, -3]);
     expect(beatsIn({ from: 0.5, to: 3.5 })).toEqual([1, 2, 3]);
     expect(beatsIn({ from: 1.1, to: 1.9 })).toEqual([]);
+  });
+  it('lists whole pulses of another length: dotted quarters in 6/8', () => {
+    expect(beatsIn({ from: -3, to: 3 }, 1.5)).toEqual([-3, -1.5, 0, 1.5]);
+    expect(beatsIn({ from: 0.2, to: 1.6 }, 1.5)).toEqual([1.5]);
   });
 });
 

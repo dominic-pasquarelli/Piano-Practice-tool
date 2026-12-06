@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrillRun, type Exercise, type RunEvent, rampTempo } from './index';
+import { DrillRun, type Exercise, type RunEvent, clicksIn, rampTempo } from './index';
 
 const note = (midi: number) => ({ midi, hand: 'R' as const, finger: 1 as const, spelling: { letter: 0, accidental: 0, octave: 4 } });
 const ex: Exercise = {
@@ -60,13 +60,25 @@ describe('tempo mode', () => {
     const four = new DrillRun(ex, { mode: 'tempo', bpm: 60, loop: true });
     expect([four.meter, four.countIn]).toEqual([4, 4]);
     expect(accents(four)).toEqual([-4, 0, 4]);
-    const three = new DrillRun({ ...ex, meter: 3 }, { mode: 'tempo', bpm: 60, loop: true });
+    const three = new DrillRun({ ...ex, time: { top: 3, bottom: 4 } }, { mode: 'tempo', bpm: 60, loop: true });
     expect([three.countIn, ...accents(three)]).toEqual([3, -3, 0, 3, 6]);
-    const two = new DrillRun({ ...ex, meter: 2 }, { mode: 'tempo', bpm: 60, loop: true });
+    const two = new DrillRun({ ...ex, time: { top: 2, bottom: 4 } }, { mode: 'tempo', bpm: 60, loop: true });
     expect([two.countIn, ...accents(two)]).toEqual([4, -4, -2, 0, 2, 4, 6]);    // two bars of 2/4 to count in
     three.start(0);
     expect(three.tick(0)).toEqual([{ type: 'beat', beat: -3, accent: true }]);
     expect(three.tick(1000)).toEqual([{ type: 'beat', beat: -2, accent: false }]);
+  });
+  it('counts 6/8 in two: a click every dotted quarter, a bar of count-in', () => {
+    const six = new DrillRun({ ...ex, time: { top: 6, bottom: 8 } }, { mode: 'tempo', bpm: 60, loop: true });
+    expect([six.meter, six.pulse, six.countIn]).toEqual([3, 1.5, 3]);
+    expect(clicksIn(six, { from: -3, to: 6 })).toEqual([
+      { beat: -3, accent: true }, { beat: -1.5, accent: false }, { beat: 0, accent: true }, { beat: 1.5, accent: false },
+      { beat: 3, accent: true }, { beat: 4.5, accent: false },
+    ]);
+    six.start(0);
+    expect(six.tick(0)).toEqual([{ type: 'beat', beat: -3, accent: true }]);
+    expect(six.tick(1000)).toEqual([]);                                          // a quarter in: no click
+    expect(six.tick(1500)).toEqual([{ type: 'beat', beat: -1.5, accent: false }]);
   });
 
   const opts = { mode: 'tempo' as const, bpm: 60, loop: false, countIn: 2 };   // 1 beat = 1000 ms; step 0 due at 2000 ms

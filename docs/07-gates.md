@@ -149,7 +149,8 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   (stage 6, Level 5) and the same in minor keys (stage 8). They go only in the reading section. *Inference:* stages 1
   and 2 follow the boards' first-grade unseen tests in spirit (short, five-finger, hands separately); the later forms,
   lengths and keys are RCM's. The syllabus prints its note values as images, so the rhythms are our own order: the
-  dotted quarter and eighth and 2/4 time from stage 3, quarter rests inside the tune from stage 4 (no ties or 6/8 yet).
+  dotted quarter and eighth and 2/4 time from stage 3, quarter rests inside the tune from stage 4, ties over a bar
+  line from stage 6, and 6/8 time, counted in two, in stage 8.
 - **Clapping back** a two-bar rhythm on any key, after a bar's count-in (stages 1 and 2, in C only), marks the
   rhythm and not the speed: taps are stretched to the rhythm's length before they are compared.
 - **Listening items** use three more drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a

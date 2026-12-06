@@ -3,6 +3,7 @@ import { drillById, expand } from '@ppt/curriculum';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { fakeMidi, sendMidi } from './midi';
+import { recordSound, started } from './sound';
 
 /** Computer keys for the C position from middle C, by the names the staff gives screen readers. */
 const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F 4': 'f', 'G 4': 'g' };
@@ -146,6 +147,48 @@ test.describe('Sight-reading', () => {
     await playSteps(page, steps);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
     await expect(page.locator('.summary')).toContainText(`${steps.length} of ${steps.length} steps clean`);
+  });
+
+  test('a note tied over a bar line: two notes and a tie on the staff, played once and held', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: eight bars, hands together').click();
+    const staff = page.locator('svg.staff');
+    for (let i = 0; i < 20 && !/tied over the bar line/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+      await page.getByRole('button', { name: 'New tune' }).click();
+    }
+    await expect(staff).toHaveAttribute('aria-label', /[A-G](?: (?:sharp|flat))? \d tied over the bar line/);
+    await expect(staff.locator('path.tie').first()).toBeVisible();
+    const all: number[][] = [];
+    for (let p = 0; p < 2 && !(await page.getByRole('heading', { name: 'Drill complete' }).isVisible()); p++) {
+      const steps = await pageSteps(page);
+      all.push(...steps);
+      await playSteps(page, steps);
+    }
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.locator('.summary')).toContainText(`${all.length} of ${all.length} steps clean`);
+  });
+
+  test('6/8 in stage 8: written 6 over 8, counted in two dotted quarters', async ({ app, page }) => {
+    await recordSound(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: hands together in minor').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
+    const staff = page.locator('svg.staff');
+    for (let i = 0; i < 20 && !/6\/8 time/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+      await page.getByRole('button', { name: 'New tune' }).click();
+    }
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, 6\/8 time\. /);
+    await expect(staff.locator('text.time')).toHaveText(['6', '8', '6', '8']);
+    const steps = await pageSteps(page);
+    expect(steps.flat().filter((m) => m < 69).every((m) => m >= 57 && m <= 64)).toBe(true);   // left hand: A minor's position
+    // Tempo mode clicks every dotted quarter: two to a bar.
+    await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
+    const bpm = Number((await page.locator('.tempo output').textContent())!.replace(' bpm', ''));
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect.poll(async () => (await started(page)).filter((s) => s.kind === 'click').length, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
+    const clicks = (await started(page)).filter((s) => s.kind === 'click');
+    for (let i = 1; i < clicks.length; i++) expect(clicks[i].when - clicks[i - 1].when).toBeCloseTo((1.5 * 60) / bpm, 3);
   });
 
   test('in a stage test, a sight-reading item is an unseen tune, the same one if the test is resumed', async ({ app, page }) => {

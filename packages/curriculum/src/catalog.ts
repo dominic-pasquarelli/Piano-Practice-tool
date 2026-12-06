@@ -127,7 +127,7 @@ export const DRILLS: DrillTemplate[] = [
   // Naming i, iv and V by ear in minor keys, as stages 5 and 6 do in major: first the middle chord, then four chords.
   { id: 'hear.mcadence', stage: 8, title: 'i – iv – i or i – V – i? (minor, by ear)', recipe: { kind: 'hearChords', chords: 3, mode: 'minor' }, hands: ['R'], requires: ['mprog.1451', 'hear.chords4'] },
   { id: 'hear.mchords4', stage: 8, title: 'Which chords? Four chords (minor, by ear)', recipe: { kind: 'hearChords', chords: 4, mode: 'minor' }, hands: ['R'], requires: ['hear.mcadence', 'mbass.1451'] },
-  { id: 'sight.mtogether', stage: 8, title: 'Sight-reading: hands together in minor', recipe: { kind: 'sightRead', level: 6, mode: 'minor' }, hands: ['B'], requires: ['sight.eight', 'sight.minor'] },
+  { id: 'sight.mtogether', stage: 8, title: 'Sight-reading: hands together in minor', recipe: { kind: 'sightRead', level: 7, mode: 'minor' }, hands: ['B'], requires: ['sight.eight', 'sight.minor'] },
   { id: 'mprog7.251', stage: 8, title: 'iiø7 – V7 – i7 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'i7'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog.1451', 'prog7.251'] },
   // The left hand in minor keys: the stage 6 patterns again, then shells for the minor ii–V–i.
   { id: 'mlh.root.1451', stage: 8, title: 'Left-hand roots: i – iv – V – i (minor)', recipe: { kind: 'bassLine', numerals: ['i', 'iv', 'V', 'i'], pattern: 'root', mode: 'minor' }, hands: ['L'], requires: ['mprog.1451', 'lh.root.1451'] },

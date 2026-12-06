@@ -1,7 +1,7 @@
-import type { Step, StepStatus } from '@ppt/exercise-engine';
+import { type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
-import { staffRests } from './rhythm';
+import { staffLayout } from './staffLayout';
 
 /** What the staff shows, in words, for screen readers. Pure, so it can be tested and reused. */
 export interface StaffText {
@@ -12,8 +12,8 @@ export interface StaffText {
   /** The steps on the page being shown, as `staffPage` gives them. */
   first: number;
   count: number;
-  /** Beats in a bar, when the staff has a time signature. */
-  meter?: number;
+  /** The time signature, when the staff has one. */
+  time?: TimeSignature;
 }
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
@@ -40,23 +40,25 @@ export function stepText(step: Step): string {
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count, meter }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, time }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
   const last = first + shown.length;
   const range = first === 0 && last === steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `steps ${first + 1} to ${last} of ${steps.length}`;
-  const rests = meter ? staffRests(steps, meter) : [];
+  const layout = time ? staffLayout(steps, time) : null;
   const notes = shown.map((s, k) => {
-    const names = [...s.expect].sort((a, b) => a.midi - b.midi).map((n) => spokenPitchName(n.spelling));
-    const here = rests.filter((r) => r.step === first + k);
-    // A hand resting while the other plays: "C 3 (right hand rests)". A rest after a note: "C 4, rest".
-    const resting = here.filter((r) => !r.after).map((r) => ` (${r.hand === 'R' ? 'right' : 'left'} hand rests)`).join('');
-    const note = (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + resting;
-    return here.some((r) => r.after) ? `${note}, rest` : note;
+    const i = first + k, names = [...s.expect].sort((a, b) => a.midi - b.midi).map((n) => spokenPitchName(n.spelling));
+    const rests = layout?.rests.filter((r) => r.step === i) ?? [];
+    // Held over a bar line: "G 4 tied over the bar line". A hand resting while the other plays: "C 3 (right hand
+    // rests)". A rest after a note: "C 4, rest".
+    const tied = layout?.parts.some((p) => p.step === i && p.tiedFrom != null) ? ' tied over the bar line' : '';
+    const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${r.hand === 'R' ? 'right' : 'left'} hand rests)`).join('');
+    const note = (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + tied + resting;
+    return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
-  const time = meter ? `, ${meter}/4 time` : '';
-  const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}${time}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
+  const timeText = time ? `, ${timeName(time)} time` : '';
+  const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
   if (current != null && steps[current]) parts.push(`Now step ${current + 1}: ${stepText(steps[current])}.`);
   if (played) parts.push(`${played} played${missed ? `, ${missed} missed` : ''}.`);
   return parts.join(' ');

@@ -6,3 +6,4 @@ export * from './echo';
 export * from './rhythm';
 export * from './lookahead';
 export * from './voices';
+export * from './time';
