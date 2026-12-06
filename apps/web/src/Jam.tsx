@@ -54,7 +54,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
     shown.tones.includes(mod(last, 12)) ? 'chord tone' : jam.scaleTones.includes(mod(last, 12)) ? 'in the scale' : 'outside the scale'}`;
 
   return (
-    <main className="jam">
+    <main id="main" className="jam">
       <section className="card jam-now" aria-live="polite">
         <div>
           <div className="eyebrow">Jam · <span className="as-written">{jam.title}</span></div>
@@ -62,7 +62,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
             <span className="name">{countIn != null ? countIn : now ? now.symbol : '—'}</span>
             <span className="fn">{countIn != null ? 'Count-in' : now ? `${now.numeral} · next ${next.symbol}` : 'Press Start or Space'}</span>
           </div>
-          <div className="beats" aria-label={clock.running ? `Beat ${clock.beatInBar + 1}` : 'Stopped'}>
+          <div className="beats" role="img" aria-label={clock.running ? `Beat ${clock.beatInBar + 1} of 4` : 'Stopped'}>
             {[0, 1, 2, 3].map((b) => <span key={b} className={clock.running && clock.beatInBar === b ? 'on' : ''} />)}
           </div>
           {callMode !== 'off' ? (
@@ -78,7 +78,7 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
           {jam.chords.map((c, i) => <div key={i} className={`chip${i === seg ? ' now' : ''}`}><small>{c.numeral}</small><b>{c.symbol}</b></div>)}
         </div>
         <p className="muted small">{jam.subtitle}.{lastText ? ` Last note ${lastText}.` : ''}</p>
-        <p className="jam-stats small" aria-label="Your stats for this progression and key">{statsText ?? 'Not played in this key yet.'}</p>
+        <p className="jam-stats small"><span className="sr-only">Your stats for this progression and key: </span><span className="v">{statsText ?? 'Not played in this key yet.'}</span></p>
       </section>
 
       <section className="card">

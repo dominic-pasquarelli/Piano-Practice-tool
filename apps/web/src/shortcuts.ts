@@ -56,3 +56,33 @@ export function focusMain(doc: Document = document): void {
   if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
   (main as HTMLElement).focus();
 }
+
+const GROUP = '[role="group"], [role="toolbar"], nav';
+const STEP: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+
+/** Where an arrow, Home or End key moves focus among `count` buttons from `index`, wrapping at the ends; null for other keys. */
+export function groupStep(key: string, index: number, count: number): number | null {
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return key in STEP ? (index + STEP[key] + count) % count : null;
+}
+
+/**
+ * Arrow keys move focus between the buttons of a group (the screen tabs, a key picker, a set of choices),
+ * Home and End to its first and last. Tab still moves from group to group; Enter or Space presses.
+ */
+export function arrowsInGroups(doc: Document = document): () => void {
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const button = e.target instanceof HTMLButtonElement ? e.target : null;
+    const group = button?.closest(GROUP);
+    if (!button || !group) return;
+    const buttons = [...group.querySelectorAll('button')].filter((b) => !b.disabled && b.closest(GROUP) === group);
+    const next = groupStep(e.key, buttons.indexOf(button), buttons.length);
+    if (next == null) return;
+    e.preventDefault();
+    buttons[next].focus();
+  };
+  doc.addEventListener('keydown', onKeyDown);
+  return () => doc.removeEventListener('keydown', onKeyDown);
+}

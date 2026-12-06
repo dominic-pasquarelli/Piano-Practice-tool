@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import type { ExpectedNote, Step } from '@ppt/exercise-engine';
+import type { Finger, Hand } from '@ppt/fingering';
+import { parseNote, spellMidi } from '@ppt/theory';
+import { type StaffText, describeStaff, signatureText, stepText } from './staffText';
+
+const note = (midi: number, hand: Hand, finger: Finger, name?: string): ExpectedNote => {
+  const spelling = name ? { ...parseNote(name), octave: Math.floor(midi / 12) - 1 } : spellMidi(midi);
+  return { midi, hand, finger, spelling };
+};
+const step = (...expect: ExpectedNote[]): Step => ({ expect, dur: 1, label: '' });
+const cMajorUp = [60, 62, 64, 65, 67].map((m, i) => step(note(m, 'R', (i + 1) as Finger)));
+
+describe('signatureText', () => {
+  it('names nothing for C major, and each sharp or flat in writing order', () => {
+    expect(signatureText({ accidental: 0, count: 0 })).toBe('no key signature');
+    expect(signatureText({ accidental: 1, count: 1 })).toBe('key signature of 1 sharp: F sharp');
+    expect(signatureText({ accidental: -1, count: 3 })).toBe('key signature of 3 flats: B flat, E flat, A flat');
+  });
+});
+
+describe('stepText', () => {
+  it('says the note and finger, with accidentals in words', () => {
+    expect(stepText(step(note(70, 'R', 4, 'Bb')))).toBe('B flat 4, finger 4');
+  });
+  it('lists a chord low to high and names hands when both play', () => {
+    expect(stepText(step(note(67, 'R', 5), note(60, 'R', 1), note(64, 'R', 3)))).toBe('C 4, E 4 and G 4, fingers 1 3 5');
+    expect(stepText(step(note(48, 'L', 5), note(64, 'R', 3)))).toBe('right hand E 4, finger 3; left hand C 3, finger 5');
+  });
+});
+
+describe('describeStaff', () => {
+  const base: Omit<StaffText, 'steps'> = { status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16 };
+  it('describes the staff, the notes and nothing else before playing', () => {
+    expect(describeStaff({ ...base, steps: cMajorUp }))
+      .toBe('Treble staff, no key signature. 5 steps: C 4, D 4, E 4, F 4, G 4.');
+  });
+  it('adds the step being played and how many are done', () => {
+    expect(describeStaff({ ...base, steps: cMajorUp, current: 2, status: ['hit', 'miss'] }))
+      .toBe('Treble staff, no key signature. 5 steps: C 4, D 4, E 4, F 4, G 4. Now step 3: E 4, finger 3. 2 played, 1 missed.');
+  });
+  it('names both staves, chords and the page shown for long drills', () => {
+    const steps = [...cMajorUp, step(note(48, 'L', 5), note(52, 'L', 3), note(55, 'L', 1))];
+    expect(describeStaff({ ...base, steps, signature: { accidental: 1, count: 1 }, first: 4, count: 4 }))
+      .toBe('Treble and bass staves, key signature of 1 sharp: F sharp. Steps 5 to 6 of 6: G 4, chord C 3 E 3 G 3.');
+  });
+});

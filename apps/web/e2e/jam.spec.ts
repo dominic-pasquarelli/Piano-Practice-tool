@@ -82,7 +82,7 @@ test.describe('Jam stats', () => {
   });
 
   test('saves time played, dots-off time and calls, per progression and key', async ({ app, page }) => {
-    const stats = page.getByLabel('Your stats for this progression and key');
+    const stats = page.locator('.jam-stats .v');
     const name = page.locator('.jam-now .name');
     await expect(stats).toHaveText('Not played in this key yet.');
 

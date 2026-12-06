@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAJOR_KEYS, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, diatonicChords, midiOf,
-  noteName, parseNote, pcOf, recogniseChord, scaleMidi, scaleNotes, spellMidi, staffStep, voicingsWithin,
+  noteName, parseNote, pcOf, recogniseChord, scaleMidi, scaleNotes, spellMidi, spokenNoteName, spokenPitchName, staffStep, voicingsWithin,
 } from './index';
 
 const names = (tonic: string, type: Parameters<typeof scaleNotes>[1] = 'major') => scaleNotes(tonic, type).map(noteName).join(' ');
 
 describe('pitch', () => {
+  it('names notes in words for screen readers', () => {
+    expect(spokenNoteName(parseNote('Bb'))).toBe('B flat');
+    expect(spokenNoteName(parseNote('F##'))).toBe('F double sharp');
+    expect(spokenPitchName({ ...parseNote('C'), octave: 4 })).toBe('C 4');
+  });
   it('converts names to MIDI', () => {
     expect(midiOf(parseNote('C'), 4)).toBe(60);
     expect(midiOf(parseNote('Bb'), 3)).toBe(58);

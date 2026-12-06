@@ -67,7 +67,7 @@ export function Settings(props: SettingsProps): ReactElement {
     : status.devices.length ? `Connected: ${status.devices.join(', ')}` : 'No MIDI keyboard found. Plug one in; it should appear here by itself.';
 
   return (
-    <main className="settings">
+    <main id="main" className="settings">
       <section className="card" aria-labelledby="set-sound">
         <h2 id="set-sound" className="eyebrow">Sound</h2>
         <div className="set-row">
@@ -135,8 +135,8 @@ export function Settings(props: SettingsProps): ReactElement {
         </p>
         <div className="set-row">
           <span>Timing correction: <b className="offset">{signed(offsetMs)}</b></span>
-          <button className="btn" aria-label="Less correction" onClick={() => onOffset(clampOffset(offsetMs - 5))}>−5</button>
-          <button className="btn" aria-label="More correction" onClick={() => onOffset(clampOffset(offsetMs + 5))}>+5</button>
+          <button className="btn" aria-label="−5 ms: less correction" onClick={() => onOffset(clampOffset(offsetMs - 5))}>−5</button>
+          <button className="btn" aria-label="+5 ms: more correction" onClick={() => onOffset(clampOffset(offsetMs + 5))}>+5</button>
           <button className="btn" onClick={() => onOffset(0)} disabled={offsetMs === 0}>Reset</button>
         </div>
 

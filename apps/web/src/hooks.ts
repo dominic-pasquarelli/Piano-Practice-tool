@@ -19,6 +19,11 @@ export function usePersistent<T>(key: string, initial: T): [T, Dispatch<SetState
   return [value, setValue];
 }
 
+/** The system asks for less motion. The moving waterfall starts hidden then; the player can still turn it on. */
+export function prefersReducedMotion(): boolean {
+  try { return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
 /** Subscribe to all note input, sound it, and track which keys are physically down. */
 export function useNotes(onEvent?: (e: NoteEvent) => void): Set<number> {
   const [down, setDown] = useState<Set<number>>(() => new Set());

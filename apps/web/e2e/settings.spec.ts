@@ -13,8 +13,8 @@ test.describe('Settings', () => {
   test('timing correction can be nudged, survives a reload and resets', async ({ page }) => {
     const offset = page.locator('.offset');
     await expect(offset).toHaveText('0 ms');
-    await page.getByRole('button', { name: 'More correction' }).click();
-    await page.getByRole('button', { name: 'More correction' }).click();
+    await page.getByRole('button', { name: /more correction/ }).click();
+    await page.getByRole('button', { name: /more correction/ }).click();
     await expect(offset).toHaveText('+10 ms');
     await page.reload();
     await expect(offset).toHaveText('+10 ms');

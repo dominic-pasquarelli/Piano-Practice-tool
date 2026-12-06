@@ -29,7 +29,7 @@ export function Skills({ session, current, onOpen }: { session: SessionControls;
   })), [model]);
   const columns = useMemo(() => model.keys.map((k) => noteName(parseNote(k))), [model]);
   return (
-    <main className="skills">
+    <main id="main" className="skills">
       <section className="card">
         <div className="eyebrow">Skill map</div>
         <p className="legend-row">

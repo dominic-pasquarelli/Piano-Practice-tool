@@ -32,7 +32,7 @@ export function Explore({ keyName, onKey }: { keyName: string; onKey: (k: string
   const nameOf = useMemo(() => keyNamer(context), [context]);
 
   return (
-    <main className="explore">
+    <main id="main" className="explore">
       <section className="card">
         <div className="explore-controls">
           <div>

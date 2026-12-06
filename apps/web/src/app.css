@@ -22,11 +22,12 @@ main { display: grid; gap: 14px; min-width: 0; }
 @media (max-width: 1100px) { .top { grid-template-columns: 1fr; } }
 
 .library { display: grid; gap: 8px; }
+.library h2 { margin: 0; font-weight: normal; }
 .library h3 { margin: 8px 0 2px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .library section { display: grid; gap: 2px; }
 .drill { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-size: 14px; }
 .drill:hover { background: var(--bg); }
-.drill[aria-pressed="true"] { background: var(--rh-soft); color: var(--rh); font-weight: 600; }
+.drill[aria-pressed="true"] { background: var(--rh-soft); color: var(--rh-ink); font-weight: 600; }
 .mastery { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); }
 .mastery.learning { border-color: var(--warn); background: var(--warn); }
 .mastery.solid { border-color: var(--ok); background: var(--ok); }
@@ -45,8 +46,8 @@ main { display: grid; gap: 14px; min-width: 0; }
 .chip small { display: block; color: var(--muted); font-size: 11px; }
 .chip b { font-size: 15px; }
 .chip.now { border-color: var(--hc, var(--rh)); box-shadow: 0 0 0 2px var(--hc, var(--rh)) inset; }
-.chip.hit { border-color: var(--ok); color: var(--ok); }
-.chip.miss { border-color: var(--bad); color: var(--bad); }
+.chip.hit { border-color: var(--ok); color: var(--ok-ink); }
+.chip.miss { border-color: var(--bad); color: var(--bad-ink); }
 .chip.hit small, .chip.miss small { color: inherit; }
 .hands { display: flex; gap: 18px; justify-content: center; margin-top: 4px; }
 .motion { text-align: center; font-size: 13px; margin-top: 4px; min-height: 20px; }
@@ -55,7 +56,7 @@ main { display: grid; gap: 14px; min-width: 0; }
 
 .kb-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .toggle { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
-.toggle[aria-pressed="true"] { background: var(--rh-soft); border-color: var(--rh); color: var(--rh); }
+.toggle[aria-pressed="true"] { background: var(--rh-soft); border-color: var(--rh); color: var(--rh-ink); }
 .stats { color: var(--muted); font-size: 13px; }
 .transport { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 14px; }
@@ -104,7 +105,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .chip.part { background: var(--rh-soft); }
 .chip.outside { opacity: .45; }
 .part-line { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
-.linkbtn { border: 0; background: none; padding: 0; color: var(--rh); text-decoration: underline; font-size: inherit; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--rh-ink); text-decoration: underline; font-size: inherit; }
 .recall-note { color: var(--muted); margin: 18px 0; }
 
 /* Settings */
@@ -132,8 +133,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .jam-controls .keys + .keys { margin-top: 6px; }
 .call { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .call-phase { padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; }
-.call-phase.listen { background: var(--lh-soft); border-color: var(--lh); color: var(--lh); }
-.call-phase.answer { background: var(--rh-soft); border-color: var(--rh); color: var(--rh); }
+.call-phase.listen { background: var(--lh-soft); border-color: var(--lh); color: var(--lh-ink); }
+.call-phase.answer { background: var(--rh-soft); border-color: var(--rh); color: var(--rh-ink); }
 .call-phase.idle { color: var(--muted); }
 .call-feedback { font-size: 14px; }
 /* Titles inside small-caps headings keep their case: in minor keys "i – iv – V" means something different from "I – IV – V". */
@@ -143,6 +144,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 /* Keyboard navigation: a clear focus ring, and a skip link that appears when tabbed to. */
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 main:focus-visible { outline: none; }
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .skip { position: absolute; left: 12px; top: -48px; z-index: 10; padding: 8px 14px; border-radius: 8px;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 .skip:focus { top: 8px; }

@@ -70,7 +70,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap }: HomeProps): R
   const recent = last && Date.now() - last.finishedAt < SUMMARY_FOR_MS ? last : null;
 
   return (
-    <main className="home">
+    <main id="main" className="home">
       <section className="card today">
         {active ? (
           <>

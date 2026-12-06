@@ -59,7 +59,7 @@ export const HandDiagram = memo(function HandDiagram({ hand, used, motion, idle 
   return (
     <div className={`hand ${hand}${idle ? ' idle' : ''}`}>
       <svg viewBox="-8 -8 176 196" aria-hidden="true">{els}</svg>
-      <div className="cap">{hand === 'R' ? 'Right hand' : 'Left hand'}</div>
+      <div className="cap">{hand === 'R' ? 'Right hand' : 'Left hand'}{idle ? ' · resting' : ''}</div>
     </div>
   );
 });

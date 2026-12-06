@@ -51,3 +51,42 @@ test.describe('Keyboard navigation', () => {
     await expect(page.locator('.last-note')).toContainText('Last note: C4');
   });
 });
+
+test.describe('Arrow keys in button groups', () => {
+  test('move focus along a group and wrap, without pressing anything', async ({ app: _app, page }) => {
+    const nav = page.getByRole('navigation', { name: 'Screen' });
+    await nav.getByRole('button', { name: 'Home' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.getByRole('button', { name: 'Practice' })).toBeFocused();
+    await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(nav.getByRole('button', { name: 'Settings' })).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(nav.getByRole('button', { name: 'Home' })).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.settings')).toBeVisible();
+  });
+
+  test('stay inside their own group', async ({ app: _app, page }) => {
+    await page.keyboard.press('6');
+    const theme = page.getByRole('group', { name: 'Theme' });
+    const buttons = theme.getByRole('button');
+    await buttons.last().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(buttons.first()).toBeFocused();
+  });
+});
+
+test.describe('Reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('the waterfall starts hidden and can still be turned on', async ({ app, page }) => {
+    await app.screen('Practice');
+    const toggle = page.getByRole('button', { name: 'Waterfall' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.lane')).toHaveCount(0);
+    await toggle.click();
+    await expect(page.locator('.lane')).toHaveCount(1);
+  });
+});

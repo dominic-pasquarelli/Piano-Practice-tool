@@ -2,6 +2,7 @@ import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Step, StepStatus } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
+import { describeStaff } from './staffText';
 
 export interface StaffProps {
   steps: Step[];
@@ -125,5 +126,5 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);
   });
 
-  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Staff notation for this drill">{out}</svg>;
+  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count: slots })}>{out}</svg>;
 });

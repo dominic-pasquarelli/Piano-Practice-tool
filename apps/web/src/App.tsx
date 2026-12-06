@@ -9,7 +9,7 @@ import { Settings } from './Settings';
 import { Skills } from './Skills';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
-import { focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
+import { arrowsInGroups, focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
 import { useSession } from './useSession';
 
 type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'settings';
@@ -34,8 +34,8 @@ export function App(): ReactElement {
     const wake = (): void => audio.resume();
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
-    const release = releaseMouseFocus();
-    return () => { detach(); release(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+    const release = releaseMouseFocus(), arrows = arrowsInGroups();
+    return () => { detach(); release(); arrows(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
   }, []);
   // Number keys 1 to 6 switch screens, in the order of the tabs.
   useShortcuts(Object.fromEntries(SCREENS.map(([s], i) => [String(i + 1), () => setScreen(s)])));
@@ -67,8 +67,8 @@ export function App(): ReactElement {
 
   return (
     <div className="app">
-      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>Skip to the screen</a>
       <header>
+        <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusMain(); }}>Skip to the screen</a>
         <h1>Piano Practice Tool</h1>
         <nav className="seg" aria-label="Screen">
           {SCREENS.map(([s, label], i) => (

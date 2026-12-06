@@ -6,7 +6,7 @@ import { partWeight } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
-import { usePersistent, useProgressVersion } from './hooks';
+import { prefersReducedMotion, usePersistent, useProgressVersion } from './hooks';
 import { keyboard, pointer, progress } from './services';
 import { useShortcuts } from './shortcuts';
 import { type AttemptInfo, useDrill } from './useDrill';
@@ -45,7 +45,7 @@ export function Practice(props: PracticeProps): ReactElement {
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);
   const [speedUp, setSpeedUp] = usePersistent('ppt.speedUp', false);
-  const [show, setShow] = usePersistent('ppt.show', { fall: true, names: true, fingers: true });
+  const [show, setShow] = usePersistent('ppt.show', { fall: !prefersReducedMotion(), names: true, fingers: true });
   const progressVersion = useProgressVersion();
 
   // In a session the item decides drill, key and hand; otherwise the library and key picker do.
@@ -144,7 +144,7 @@ export function Practice(props: PracticeProps): ReactElement {
         const mastery = progress.mastery(`${d.id}.${keyName}.${h}`);
         return (
           <button key={d.id} className="drill" aria-pressed={d.id === template.id} onClick={() => setDrillId(d.id)}>
-            <span className={`mastery ${mastery}`} title={mastery} />{d.title}
+            <span className={`mastery ${mastery}`} title={mastery} />{d.title}<span className="sr-only">, {mastery}</span>
           </button>
         );
       })}
@@ -167,13 +167,13 @@ export function Practice(props: PracticeProps): ReactElement {
         <aside className="card library">
           <div className="eyebrow">Key</div>
           <KeyPicker value={keyName} onChange={onKey} />
-          <div className="eyebrow">Drills</div>
+          <h2 className="eyebrow">Drills</h2>
           {library}
           <div className="legend"><span className="mastery new" /> new <span className="mastery learning" /> learning <span className="mastery solid" /> solid <span className="mastery stale" /> stale</div>
         </aside>
       )}
 
-      <main className={`h-${lead}`}>
+      <main id="main" className={`h-${lead}`}>
         <div className="top">
           <section className="card prompt">
             <div className="eyebrow">Play now</div>

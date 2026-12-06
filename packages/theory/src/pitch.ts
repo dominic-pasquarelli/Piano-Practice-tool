@@ -37,6 +37,12 @@ export const noteName = (s: Spelled): string => LETTERS[s.letter] + accidentalSi
 /** Name with octave, in scientific pitch notation: C4 is middle C, and B♯3 sounds the same. */
 export const pitchName = (p: SpelledPitch): string => noteName(p) + p.octave;
 
+const SPOKEN_ACCIDENTAL: Record<number, string> = { [-2]: ' double flat', [-1]: ' flat', 0: '', 1: ' sharp', 2: ' double sharp' };
+/** A note name in words, for screen readers, which read ♯ and ♭ unreliably: "B flat", "F sharp". */
+export const spokenNoteName = (s: Spelled): string => LETTERS[s.letter] + (SPOKEN_ACCIDENTAL[s.accidental] ?? '');
+/** With the octave: "B flat 3". */
+export const spokenPitchName = (p: SpelledPitch): string => `${spokenNoteName(p)} ${p.octave}`;
+
 /** MIDI number of a spelled note in an octave. */
 export const midiOf = (s: Spelled, octave: number): number => (octave + 1) * 12 + LETTER_PC[s.letter] + s.accidental;
 

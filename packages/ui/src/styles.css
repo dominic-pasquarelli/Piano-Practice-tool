@@ -6,6 +6,9 @@
   --white-key: #fdfdfb; --key-edge: #b9b5ab; --black-key: #23262e; --key-down: #cfd6e4;
   --on-accent: #ffffff; /* text on a filled hand-colour or ok-colour surface */
   --focus: #7b3fe4; /* keyboard focus ring: distinct from both hand colours and the ok / bad colours */
+  /* "Ink" versions of the colours above, for text: each reads at 4.5:1 or better on the panel and on its own -soft colour. */
+  --rh-ink: #1d55b8; --lh-ink: #9a4c10; --ok-ink: #1c6f43; --bad-ink: #b33434; --warn-ink: #8a5a10;
+  --key-name: #55554f; /* note names on white keys, idle or pressed */
 }
 :root[data-theme="dark"] {
   --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
@@ -13,6 +16,7 @@
   --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
   --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa; --on-accent: #0d1420;
   --focus: #b794ff;
+  --rh-ink: #8db6ff; --lh-ink: #f5b07a; --ok-ink: #4cc487; --bad-ink: #ef6b6b; --warn-ink: #e0b050; --key-name: #3a3a36;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -21,24 +25,27 @@
     --ok: #4cc487; --ok-soft: #1d3a2c; --bad: #ef6b6b; --warn: #e0b050;
     --white-key: #dddbd4; --key-edge: #6f6c64; --black-key: #0b0c0f; --key-down: #8e97aa; --on-accent: #0d1420;
     --focus: #b794ff;
+    --rh-ink: #8db6ff; --lh-ink: #f5b07a; --ok-ink: #4cc487; --bad-ink: #ef6b6b; --warn-ink: #e0b050; --key-name: #3a3a36;
   }
 }
-.h-R { --hc: var(--rh); --hs: var(--rh-soft); }
-.h-L { --hc: var(--lh); --hs: var(--lh-soft); }
+.h-R { --hc: var(--rh); --hs: var(--rh-soft); --hi: var(--rh-ink); }
+.h-L { --hc: var(--lh); --hs: var(--lh-soft); --hi: var(--lh-ink); }
 
 /* P1 Keyboard */
 .kb { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
-.key { position: relative; cursor: pointer; --hc: var(--rh); --hs: var(--rh-soft); }
-.key.h-L { --hc: var(--lh); --hs: var(--lh-soft); }
+.key { position: relative; cursor: pointer; --hc: var(--rh); --hs: var(--rh-soft); --hi: var(--rh-ink); }
+.key.h-L { --hc: var(--lh); --hs: var(--lh-soft); --hi: var(--lh-ink); }
 .key.w { flex: 1; background: var(--white-key); border: 1px solid var(--key-edge); border-radius: 0 0 5px 5px; margin-right: -1px; }
 .key.b { position: absolute; top: 0; height: 60%; background: var(--black-key); border-radius: 0 0 4px 4px; z-index: 2; }
-.key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: #7d7d79; pointer-events: none; }
+.key .nm { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 10px; color: var(--key-name); pointer-events: none; }
 .key.b .nm { color: #9aa0ad; bottom: 3px; font-size: 9px; }
 .key .fg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20px; width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; pointer-events: none; }
 .key.b .fg { bottom: 16px; width: 18px; height: 18px; font-size: 11px; }
 .key.upcoming .fg { border: 2px solid var(--hc); color: var(--hc); background: var(--white-key); opacity: .7; }
 .key.w.target { background: var(--hs); }
+.key.w.target .nm { color: var(--ink); }
+.key.w.down .nm { color: var(--black-key); }
 .key.b.target { background: var(--hc); }
 .key.target .fg { background: var(--hc); color: #fff; }
 .key.b.target .fg { background: #fff; color: var(--hc); }
@@ -48,7 +55,7 @@
 .key.tone.strong::before { opacity: 1; width: 14px; height: 14px; margin-left: -7px; }
 .key.down { background: var(--key-down); }
 .key.held { background: var(--ok) !important; }
-.key.held .fg { background: #fff; color: var(--ok); }
+.key.held .fg { background: #fff; color: #1c6f43; } /* the light ok-ink: the disc is white in both themes */
 .key.wrong { background: var(--bad) !important; animation: key-shake .18s; }
 .key.midc::after { content: ""; position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--muted); }
 @keyframes key-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
@@ -93,7 +100,7 @@
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }
 .hand.L { --hc: var(--lh); }
-.hand.idle { opacity: .35; }
+.hand.idle svg { opacity: .35; } /* the caption stays readable and says the hand is resting */
 .hand svg { display: block; width: 150px; height: 167px; }
 .hand .f, .hand .palm { fill: var(--skin); stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
 .hand .f.lift { stroke-dasharray: 4 3; fill: none; }
@@ -112,16 +119,16 @@
 .session-list li.done { color: var(--muted); }
 .session-list .sl-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line);
   display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-.session-list li.now .sl-mark { border-color: var(--rh); color: var(--rh); }
+.session-list li.now .sl-mark { border-color: var(--rh); color: var(--rh-ink); }
 .session-list li.done .sl-mark { border-color: var(--ok); background: var(--ok); color: var(--panel); }
 .session-list .sl-text { flex: 1; min-width: 0; display: grid; }
 .session-list .sl-text b { font-weight: 600; font-size: 14px; }
 .session-list .sl-text small { color: var(--muted); font-size: 12px; }
 .session-list .sl-tag { flex: none; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
-.sl-tag.new { color: var(--rh); }
-.sl-tag.review { color: var(--ok); }
-.sl-tag.practice { color: var(--warn); }
-.session-list .sl-score { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ok); }
+.sl-tag.new { color: var(--rh-ink); }
+.sl-tag.review { color: var(--ok-ink); }
+.sl-tag.practice { color: var(--warn-ink); }
+.session-list .sl-score { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ok-ink); }
 
 /* P10 Skill map. Shape and fill carry mastery as well as colour: ring = not started or stale, fill = learning or solid. */
 .skill-map { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -134,7 +141,7 @@
   font-size: 10px; font-weight: 700; line-height: 15px; color: var(--muted); }
 .sm-chip.learning { border-color: var(--warn); background: var(--warn); color: var(--on-accent); }
 .sm-chip.solid { border-color: var(--ok); background: var(--ok); color: var(--on-accent); }
-.sm-chip.stale { border-color: var(--ok); color: var(--ok); border-style: dashed; }
+.sm-chip.stale { border-color: var(--ok); color: var(--ok-ink); border-style: dashed; }
 .sm-chip.locked { opacity: .28; border-style: dotted; cursor: default; }
 .sm-chip.current { outline: 2px solid var(--rh); outline-offset: 1px; }
 .sm-chip:not(:disabled):hover { box-shadow: 0 0 0 2px var(--rh-soft); }
