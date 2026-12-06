@@ -138,7 +138,7 @@ The older entries (key signatures, staff paging, timing correction, part practic
 
 ## Suggested next steps, in order
 
-1. **Try it on the real hardware**: MIDI input, assigning a Launchkey button and pad, the octave buttons with a smaller keyboard size, the sound (piano, synth, listening questions), the latency test with real taps, and the desktop installer. Ask the owner what they observe before debugging any of it.
+1. **Try it on the real hardware**, step by step with `docs/08-hardware-check.md`: MIDI input, assigning a Launchkey button and pad, the octave buttons with a smaller keyboard size, the sound (piano, synth, listening questions), the latency test with real taps, and the desktop installer. Ask the owner what they observe before debugging any of it.
 2. **LED feedback** on the Launchkey's pads (needs its documented SysEx; hardware first).
 3. **Sound**: balance the recorded piano against the synth by ear.
 4. **Desktop polish**: code signing if the app is shared, auto-update only if wanted.
