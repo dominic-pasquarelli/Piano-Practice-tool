@@ -1,4 +1,4 @@
-import { CURRICULUM, KEY_ORDER, STAGES, type SkillRef, drillById, prerequisites, skillOf } from '@ppt/curriculum';
+import { CURRICULUM, KEY_ORDER, STAGES, type SkillRef, drillById, keysOf, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, masteryOf } from '@ppt/progress';
 
 /** A skill's standing on the map: its mastery, or 'locked' while a prerequisite is not yet solid. */
@@ -47,7 +47,7 @@ export function buildSkillMap(progress: ProgressView, now: number, stageOpen: St
       rows: CURRICULUM.filter((d) => d.stage === s.n).map((d) => ({
         drill: d.id,
         title: d.title,
-        cells: KEY_ORDER.map((key) => d.hands.map((hand) => cell({ drill: d.id, key, hand }))),
+        cells: KEY_ORDER.map((key) => (keysOf(d).includes(key) ? d.hands.map((hand) => cell({ drill: d.id, key, hand })) : [])),
       })),
     })).filter((s) => s.rows.length),
   };

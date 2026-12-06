@@ -50,14 +50,17 @@ export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
 /** Most notes in a tune: one page of the staff. */
 export const SIGHT_MAX_NOTES = 16;
 
-/** A tune's rhythm: the meter and each note's length in beats, bar after bar. */
-export function sightRhythm(level: SightLevel, rand: () => number): { meter: number; durs: number[] } {
+/**
+ * A rhythm at a level: the meter and each note's length in beats, bar after bar, the last bar ending on a long
+ * note. Also used for clapping back, with fewer bars. `varied` asks for notes of more than one length.
+ */
+export function sightRhythm(level: SightLevel, rand: () => number, bars = level.bars, varied = false): { meter: number; durs: number[] } {
   const meter = pick(level.meters, rand);
   let durs: number[] = [];
   for (let tries = 0; tries < 30; tries++) {
-    const bars = Array.from({ length: level.bars - 1 }, () => pick(level.rhythms[meter], rand));
-    durs = [...bars, pick(level.endings[meter], rand)].flat();
-    if (durs.length <= SIGHT_MAX_NOTES) break;
+    const body = Array.from({ length: bars - 1 }, () => pick(level.rhythms[meter], rand));
+    durs = [...body, pick(level.endings[meter], rand)].flat();
+    if (durs.length <= SIGHT_MAX_NOTES && (!varied || new Set(durs.slice(0, -1)).size > 1)) break;
   }
   return { meter, durs };
 }

@@ -48,7 +48,12 @@ export type Recipe =
    * Sight-reading: a new tune in the five-finger position every run, read from the staff (sightReading.ts). The
    * tune comes from the `variant` passed to `expand`.
    */
-  | { kind: 'sightRead'; level: SightLevelId };
+  | { kind: 'sightRead'; level: SightLevelId }
+  /**
+   * Listening: the app counts in a bar, then plays a rhythm of two bars on one note; the player taps it back on
+   * any key. Rhythms are those of sight-reading at `level`.
+   */
+  | { kind: 'clapBack'; level: SightLevelId };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -72,10 +77,13 @@ export interface DrillTemplate {
   requires?: string[];
   /** Always played from the name alone: keys, staff and waterfall stay hidden, as in Recall mode. */
   recall?: boolean;
+  /** Keys the drill exists in, in unlock order, when not all twelve: a rhythm is the same in every key. */
+  keys?: string[];
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
-export const isListening = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'playBack' || t.recipe.kind === 'hearChords';
+const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChords', 'clapBack'];
+export const isListening = (t: DrillTemplate): boolean => LISTENING_KINDS.includes(t.recipe.kind);
 /** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
 export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
 /**
@@ -85,7 +93,7 @@ export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === '
 export type DrillLine = 'play' | 'ear' | 'sight';
 export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : 'play');
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
-export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'hearChords';
+export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'hearChords' || t.recipe.kind === 'clapBack';
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
 export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
@@ -212,6 +220,11 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     case 'hearChords': return recipe.chords <= 3
       ? { title: `I – IV – I or I – V – I? In ${k} major`, what: 'name the middle chord, heard twice', kind: 'chords' }
       : { title: `Which chords? ${recipe.chords} chords in ${k} major`, what: 'name them from I, IV and V, heard twice', kind: 'chords' };
+    case 'clapBack': return {
+      title: recipe.level === 1 ? 'Clap back a rhythm' : 'Clap back a rhythm with eighth notes',
+      what: 'tap two bars back on any key',
+      kind: 'sequence',
+    };
     case 'sightRead': return {
       title: `Sight-reading in ${k} major`,
       what: recipe.level === 1 ? 'a new tune each time, read from the staff' : 'a new tune each time, with rhythms',
@@ -382,6 +395,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'hearQuality':
     case 'playBack':
     case 'hearChords':
+    case 'clapBack':
       steps = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
     // A tune in the five-finger position: each note is the position's step for its degree, lasting its length.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAJOR_KEYS } from '@ppt/theory';
 import {
-  type ChordsQuestion, DRILLS, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
+  type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
   soundBeats, tuneDegrees,
 } from './index';
@@ -15,7 +15,7 @@ const get = (id: string) => drillById(id)!;
 
 describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
-    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'echo.4', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4']);
+    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'clap.1', 'echo.4', 'clap.2', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4']);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
     expect(skillTitle('hear.five.G.R')).toBe('Major or minor? Five-finger patterns on G');
@@ -191,5 +191,59 @@ describe('naming chords: I, IV and V', () => {
     expect(earMarks(q, [right[0], 'X', right[2]])).toEqual({ right: 2, total: 3 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 3 });
     expect(earAccuracy([q, q], [right, null])).toBe(0.5);
+  });
+});
+
+describe('clapping back a rhythm', () => {
+  it('is one skill in C: a rhythm is the same in every key', () => {
+    const clap = get('clap.1');
+    expect(handFree(clap)).toBe(true);
+    expect(keysOf(clap)).toEqual(['C']);
+    expect(keysOf(get('hear.five'))).toEqual(KEY_ORDER);
+    expect(keyFor(clap, 'G')).toBe('C');
+    expect(keyFor(get('hear.five'), 'G')).toBe('G');
+    expect(parseSkill('clap.1.C.R')).toEqual({ drill: 'clap.1', key: 'C', hand: 'R' });
+    expect(parseSkill('clap.1.G.R')).toBeNull();
+    expect(SKILL_ORDER.filter((s) => s.drill === 'clap.1')).toEqual([{ drill: 'clap.1', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'clap.2', key: 'C', hand: 'R' })).toEqual([{ drill: 'clap.1', key: 'C', hand: 'R' }, { drill: 'scale.up', key: 'C', hand: 'R' }]);
+    expect(skillTitle('clap.1.C.R')).toBe('Clap back a rhythm');
+  });
+
+  it('a round is four different two-bar rhythms, each with notes of more than one length, counted in by a bar of clicks', () => {
+    for (const [id, eighths] of [['clap.1', false], ['clap.2', true]] as const) {
+      let anyEighths = false;
+      for (let seed = 1; seed < 15; seed++) {
+        const round = earRound(get(id), 'C', 'R', rng(seed)) as RhythmQuestion[];
+        expect(round).toHaveLength(ROUND_SIZE.rhythm);
+        expect(new Set(round.map((q) => `${q.meter}:${q.onsets.join()}`)).size).toBe(ROUND_SIZE.rhythm);
+        for (const q of round) {
+          expect(q.kind).toBe('rhythm');
+          expect(q.onsets[0]).toBe(0);
+          expect(q.onsets[q.onsets.length - 1]).toBeLessThan(2 * q.meter);
+          expect(new Set(q.onsets.slice(1).map((o, i) => o - q.onsets[i])).size).toBeGreaterThan(1);
+          if (q.onsets.some((o) => o % 1)) anyEighths = true;
+          expect(q.notes.every((n) => n.midi === 60)).toBe(true);
+          expect(earClicks(q)).toEqual(Array.from({ length: q.meter }, (_, i) => i));
+          expect(earSound(q)[0].beat).toBe(q.meter);                           // after the count-in
+          expect(notesToAnswer(q)).toBe(q.onsets.length);
+        }
+      }
+      expect(anyEighths).toBe(eighths);
+    }
+  });
+
+  it('marks the rhythm, not the tempo: taps are stretched to the rhythm, first note to last', () => {
+    const q: RhythmQuestion = { kind: 'rhythm', meter: 4, onsets: [0, 1, 1.5, 2, 4], counted: '1 2 & 3 1', notes: [] };
+    const atTempo = (bpm: number, xs: number[]) => xs.map((b) => 1000 + (b * 60_000) / bpm);
+    expect(tapBeats(q, atTempo(60, q.onsets))).toEqual(q.onsets);
+    expect(earMarks(q, atTempo(80, q.onsets))).toEqual({ right: 5, total: 5 });
+    expect(earMarks(q, atTempo(50, q.onsets))).toEqual({ right: 5, total: 5 });
+    expect(earMarks(q, atTempo(60, [0, 1, 2, 3, 4]))).toEqual({ right: 4, total: 5 });   // even taps miss the "&"
+    const late = q.onsets.map((b, i) => (i === 2 ? b + RHYTHM_TOLERANCE * 0.8 : b));
+    expect(earMarks(q, atTempo(60, late)).right).toBe(5);
+    expect(earMarks(q, null)).toEqual({ right: 0, total: 5 });
+    expect(earAccuracy([q], [atTempo(60, q.onsets)])).toBe(1);
+    expect(countBars(q.onsets, 4)).toBe('1 2 & 3 | 1');
+    expect(countBars([0, 2, 3, 3.5, 4.5, 6], 3)).toBe('1 3 | 1 & 2& | 1');
   });
 });

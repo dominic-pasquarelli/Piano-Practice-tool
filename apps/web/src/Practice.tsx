@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DRILLS, type HandChoice, drillById, expand, freshSeed, isListening, isSightReading } from '@ppt/curriculum';
+import { DRILLS, type HandChoice, drillById, expand, freshSeed, isListening, isSightReading, keyFor } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
@@ -69,7 +69,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const [show, setShow] = usePersistent('ppt.show', { fall: !prefersReducedMotion(), names: true, fingers: true });
 
   const template = (item && drillById(item.drill)) || drillById(drillId) || DRILLS[0];
-  const key = item?.key ?? keyName;
+  const key = item?.key ?? keyFor(template, keyName);
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   // Sight-reading: a new tune for every run, so it is always read from the staff.
   const fresh = isSightReading(template);

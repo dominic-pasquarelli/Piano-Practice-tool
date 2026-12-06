@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type ChordsQuestion, type DrillTemplate, type EarAnswer, type EarQuestion, HAND_LABEL, type HandChoice, type Quality, chordsToName, earAccuracy, earMarks,
-  earRound, earSound, expand,
+  type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, type HandChoice, type Quality, chordsToName, earAccuracy,
+  countBars, earClicks, earMarks, earRound, earSound, expand, notesToAnswer, tapBeats,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { noteName, parseNote, spellMidi } from '@ppt/theory';
@@ -94,7 +94,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
 
   const play = useCallback((question: EarQuestion, again: boolean) => {
     hush();
-    const p = playHeard(earSound(question, again));
+    const p = playHeard(earSound(question, again), EAR_BPM, earClicks(question));
     sound.current = p;
     setSounding(true);
     setPhase((ph) => (ph === 'marked' ? ph : 'playing'));
@@ -123,13 +123,14 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     else { hush(); setPhase('marked'); phaseRef.current = 'marked'; }
   };
 
-  // A tune is answered by playing it: notes count once the app has finished playing.
+  // A tune is answered by playing it, a rhythm by tapping it (when each key went down): notes count once the
+  // app has finished playing.
   const down = useNotes((e) => {
-    if (e.kind !== 'on' || q.kind !== 'tune' || phaseRef.current !== 'answer') return;
-    const notes = [...playedRef.current, e.midi];
+    if (e.kind !== 'on' || (q.kind !== 'tune' && q.kind !== 'rhythm') || phaseRef.current !== 'answer') return;
+    const notes = [...playedRef.current, q.kind === 'rhythm' ? e.time : e.midi];
     playedRef.current = notes;
     setPlayed(notes);
-    if (notes.length >= q.tune.length) answer(notes);
+    if (notes.length >= notesToAnswer(q)) answer(notes);
   });
 
   // A progression is answered by naming its chords after the first, in order.
@@ -154,9 +155,12 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const key = noteName(parseNote(keyName));
   const handWord = HAND_LABEL[hand].toLowerCase();
   const recipe = template.recipe;
-  const heading = q.kind === 'quality' ? 'Major or minor?' : q.kind === 'tune' ? 'Play it back' : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
+  const heading = q.kind === 'quality' ? 'Major or minor?' : q.kind === 'tune' ? 'Play it back' : q.kind === 'rhythm' ? 'Clap it back'
+    : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
   const what = recipe.kind === 'hearQuality'
     ? recipe.of === 'five' ? 'A five-finger pattern, then its chord. Is it major or minor?' : 'A triad of the key, one note at a time and then together. Is it major or minor?'
+    : q.kind === 'rhythm'
+      ? `A bar of clicks counts you in, then a rhythm of ${q.onsets.length} notes on one key. Tap it back on any key, at your own speed.`
     : q.kind === 'chords'
       ? chordsToName(q) === 1
         ? `Three chords in ${key} major, played twice: I, then IV or V, then I again. Which is the middle one?`
@@ -210,7 +214,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
           </>
         ) : (
           <div className="ear-notes" aria-hidden="true">
-            {q.tune.map((_, i) => <span key={i} className={i < played.length || phase === 'marked' ? 'on' : ''} />)}
+            {Array.from({ length: notesToAnswer(q) }, (_, i) => <span key={i} className={i < played.length || phase === 'marked' ? 'on' : ''} />)}
           </div>
         )}
         <div className="actions">
@@ -220,7 +224,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
               {test ? (extra ? 'Heard again' : 'Hear it once more') : 'Hear it again'}
             </button>
           ) : null}
-          {!test && phase === 'answer' && (q.kind === 'tune' ? played.length : named.length) ? <button className="btn" onClick={clear}>Start again</button> : null}
+          {!test && phase === 'answer' && (q.kind === 'chords' ? named.length : played.length) ? <button className="btn" onClick={clear}>Start again</button> : null}
           {!test && phase === 'marked' && !over ? <button className="btn primary" onClick={() => next(answers)}>{last ? 'Finish' : 'Next question'}</button> : null}
         </div>
       </section>
@@ -230,6 +234,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
           onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
         <p className="note">
           {q.kind === 'tune' ? 'Play the tune back once it has finished. Notes played while it plays are not counted. ' : ''}
+          {q.kind === 'rhythm' ? 'Tap once it has finished. Your speed is up to you: the rhythm is marked, not the tempo. ' : ''}
           {test ? 'No marks until the end: the first answer counts.' : 'Space plays the first question and goes to the next one.'}
         </p>
       </section>
@@ -241,6 +246,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
 function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
   if (q.kind === 'quality') return 'Major or minor?';
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
+  if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);
   if (n === 1) return 'Was the middle chord IV or V?';
   return chords ? `${chords} of ${n} chords named` : `Name the ${n} chords after the first, in order.`;
@@ -256,6 +262,10 @@ function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: num
     return all ? `✓ Right: ${heard}.` : `✗ It was ${heard}; you said ${said}. ${CHORD_TIP}`;
   }
   const played = (Array.isArray(given) ? given : []).filter((m): m is number => typeof m === 'number');
+  if (q.kind === 'rhythm') {
+    return all ? `✓ Same rhythm: ${q.counted}.`
+      : `✗ ${marks.right} of ${marks.total} notes in rhythm. It went ${q.counted}; you tapped ${played.length ? countBars(tapBeats(q, played), q.meter) : 'nothing'}.`;
+  }
   return all ? `✓ All ${marks.total} notes: ${q.names.join(' ')}.`
     : `✗ ${marks.right} of ${marks.total} notes. The tune was ${q.names.join(' ')}; you played ${played.map(spell).join(' ') || 'nothing'}.`;
 }

@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { DRILLS, type DrillTemplate, type HandChoice, describeSkill, handFree, skillId } from '@ppt/curriculum';
+import { DRILLS, type DrillTemplate, type HandChoice, describeSkill, handFree, keyFor, skillId } from '@ppt/curriculum';
 import { solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { EarRound } from './Listening';
 import { PracticeAside } from './PracticeAside';
@@ -15,7 +15,7 @@ const newSeed = (): number => Math.floor(Math.random() * 2 ** 31);
 export function ListeningPractice(props: PracticeProps & { template: DrillTemplate }): ReactElement {
   const { keyName, onKey, session, onSessionNext, onSessionEnd, onDrill, handPref, onHand, template } = props;
   const active = session.active, item = active ? active.items[active.index] : null;
-  const key = item?.key ?? keyName;
+  const key = item?.key ?? keyFor(template, keyName);
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   const skill = skillId(template.id, key, hand);
   const [seed, setSeed] = useState(newSeed);

@@ -1,17 +1,7 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { fakeMidi, sendMidi } from './midi';
 
-/** A stand-in MIDI keyboard: Web MIDI is replaced before the page loads, so messages go through the app's real MIDI path. */
-async function fakeMidi(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const input = { name: 'Test keys', state: 'connected', onmidimessage: null as null | ((m: { data: Uint8Array; timeStamp: number }) => void) };
-    (window as unknown as { midiIn: typeof input }).midiIn = input;
-    Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
-  });
-  await page.reload();
-}
-const send = (page: Page, ...bytes: number[]): Promise<void> =>
-  page.evaluate((data) => (window as unknown as { midiIn: { onmidimessage: (m: { data: Uint8Array; timeStamp: number }) => void } }).midiIn.onmidimessage({ data: new Uint8Array(data), timeStamp: performance.now() }), bytes);
+const send = (page: import('@playwright/test').Page, ...bytes: number[]): Promise<void> => sendMidi(page, bytes);
 
 test.describe('Keys and buttons for actions', () => {
   test('N goes to the next drill, and − and + change the tempo', async ({ app, page }) => {

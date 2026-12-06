@@ -4,7 +4,7 @@
  * not played for a while) and rotate through ways of playing, so the same drill comes back read from the
  * staff, from memory, or at tempo. Pure: progress, the test record and random numbers are passed in.
  */
-import { DRILLS, GATES, type GateSpec, type HandChoice, KEY_ORDER, STAGES, type SkillRef, drillById, isListening, isSightReading, skillOf } from '@ppt/curriculum';
+import { DRILLS, GATES, type GateSpec, type HandChoice, STAGES, type SkillRef, drillById, isListening, isSightReading, keysOf, skillOf } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView } from '@ppt/progress';
 import { needWeight, shuffle, weightedPick } from './build';
 import { type GateBook, PASS_MARK } from './rules';
@@ -42,7 +42,7 @@ export function mixPool(scope: MixScope, book: GateBook, progress: ProgressView)
   const out: (SkillRef & { skill: string; stage: number })[] = [];
   for (const d of DRILLS) {
     if (!stages.includes(d.stage)) continue;
-    for (const key of KEY_ORDER) for (const hand of d.hands) {
+    for (const key of keysOf(d)) for (const hand of d.hands) {
       const skill = skillOf({ drill: d.id, key, hand });
       if (progress.get(skill)) out.push({ drill: d.id, key, hand, skill, stage: d.stage });
     }

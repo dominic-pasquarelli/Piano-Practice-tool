@@ -20,13 +20,18 @@ export const skillOf = (r: SkillRef): string => skillId(r.drill, r.key, r.hand);
 /** Drills in the order they are learned: by stage, then catalogue order. */
 export const CURRICULUM: DrillTemplate[] = DRILLS.map((d, i) => ({ d, i })).sort((a, b) => a.d.stage - b.d.stage || a.i - b.i).map(({ d }) => d);
 
+/** Keys a drill exists in, in unlock order: all twelve unless the drill names fewer. */
+export const keysOf = (d: DrillTemplate): string[] => d.keys ?? KEY_ORDER;
+/** The key to play a drill in when `key` is chosen: that key if the drill has it, else the drill's first. */
+export const keyFor = (d: DrillTemplate, key: string): string => (keysOf(d).includes(key) ? key : keysOf(d)[0]);
+
 /** Read a skill id back into its parts, or null if it names nothing in the current catalogue. */
 export function parseSkill(skill: string): SkillRef | null {
   const parts = skill.split('.');
   if (parts.length < 3) return null;
   const hand = parts.pop() as HandChoice, key = parts.pop()!, drill = parts.join('.');
   const d = drillById(drill);
-  if (!d || !d.hands.includes(hand) || !(MAJOR_KEYS as readonly string[]).includes(key)) return null;
+  if (!d || !d.hands.includes(hand) || !(MAJOR_KEYS as readonly string[]).includes(key) || !keysOf(d).includes(key)) return null;
   return { drill, key, hand };
 }
 
@@ -49,11 +54,11 @@ export function prerequisites(ref: SkillRef): SkillRef[] {
   if (!d) return [];
   const h = d.hands.indexOf(ref.hand);
   if (h > 0) return d.hands.slice(0, h).map((hand) => ({ drill: d.id, key: ref.key, hand }));
-  const k = KEY_ORDER.indexOf(ref.key);
-  if (k > 0) return [{ drill: d.id, key: KEY_ORDER[k - 1], hand: d.hands[0] }];
+  const keys = keysOf(d), k = keys.indexOf(ref.key);
+  if (k > 0) return [{ drill: d.id, key: keys[k - 1], hand: d.hands[0] }];
   const before = CURRICULUM.slice(0, CURRICULUM.indexOf(d)).filter((x) => lineOf(x) === lineOf(d)).pop();
   const required = d.requires ?? (before ? [before.id] : []);
-  return required.map(drillById).filter((r): r is DrillTemplate => !!r).map((r) => ({ drill: r.id, key: KEY_ORDER[0], hand: r.hands[0] }));
+  return required.map(drillById).filter((r): r is DrillTemplate => !!r).map((r) => ({ drill: r.id, key: keysOf(r)[0], hand: r.hands[0] }));
 }
 
 /**
@@ -62,5 +67,5 @@ export function prerequisites(ref: SkillRef): SkillRef[] {
  * and hands instead of finishing all twelve keys of one drill before the next drill appears.
  */
 export const SKILL_ORDER: SkillRef[] = CURRICULUM.flatMap((d, di) =>
-  KEY_ORDER.flatMap((key, ki) => d.hands.map((hand, hi) => ({ ref: { drill: d.id, key, hand }, rank: [di + ki + hi, di, ki, hi] }))),
+  keysOf(d).flatMap((key) => { const ki = KEY_ORDER.indexOf(key); return d.hands.map((hand, hi) => ({ ref: { drill: d.id, key, hand }, rank: [di + ki + hi, di, ki, hi] })); }),
 ).sort((a, b) => a.rank.reduce((acc, v, i) => acc || v - b.rank[i], 0)).map((x) => x.ref);

@@ -7,7 +7,9 @@
  */
 import { echoScore } from '@ppt/exercise-engine';
 import { chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, mod, noteName, pcOf, scaleMidi, scaleNotes, spellMidi } from '@ppt/theory';
+import { countRhythm, rhythmScore } from '@ppt/exercise-engine';
 import { pick, shuffle } from './random';
+import { SIGHT_LEVELS, sightRhythm } from './sightReading';
 import { type DrillTemplate, type HandChoice, minorTonic } from './recipes';
 
 /** A note the app plays: its start and length in beats, and its pitch. */
@@ -54,15 +56,30 @@ export interface ChordsQuestion {
   choices: string[];
 }
 
-export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion;
+/** Tap back a rhythm: a bar of clicks counts in, then the rhythm plays on the key note. */
+export interface RhythmQuestion {
+  kind: 'rhythm';
+  /** Beats in a bar: the count-in is one bar of clicks. */
+  meter: number;
+  /** Where each note starts, in beats from the first. */
+  onsets: number[];
+  /** The rhythm as it is counted: "1 2 & 3 4 | 1". */
+  counted: string;
+  /** The rhythm on the key note, from beat 0. */
+  notes: HeardNote[];
+}
 
-/** What the player gave: a quality, the notes played, or the numerals named for the chords after the first. */
+export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion | RhythmQuestion;
+
+/** What the player gave: a quality, the notes played (for a rhythm, the times of the taps, in ms), or the numerals named. */
 export type EarAnswer = Quality | number[] | string[];
 
 /** Speed the app plays at. */
 export const EAR_BPM = 80;
 /** Questions in a round, which is one run of the drill. */
-export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4 } as const;
+export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4 } as const;
+/** How near a tapped note must be to the rhythm's, in beats, once both are measured from their first note. */
+export const RHYTHM_TOLERANCE = 0.25;
 /** Chords heard in the chord drills: the primary triads. */
 export const HEARD_CHORDS = ['I', 'IV', 'V'];
 /** Beats each chord of a progression lasts. */
@@ -176,6 +193,27 @@ function chordsQuestion(key: string, numerals: string[]): ChordsQuestion {
   };
 }
 
+/** A rhythm counted aloud bar by bar, with a bar line between: "1 2 & 3 | 1". Onsets are beats from the first bar's start. */
+export function countBars(onsets: number[], meter: number): string {
+  const bars = new Map<number, number[]>();
+  for (const t of onsets) {
+    const bar = Math.floor(Math.round(t * 2) / 2 / meter);
+    bars.set(bar, [...(bars.get(bar) ?? []), t - bar * meter]);
+  }
+  return [...bars.keys()].sort((a, b) => a - b).map((b) => countRhythm(bars.get(b)!, meter)).join(' | ');
+}
+
+function rhythmQuestion(key: string, meter: number, durs: number[]): RhythmQuestion {
+  const tonic = scaleMidi(key, 'major', OCTAVE.R, 1)[0];
+  const onsets: number[] = [];
+  let at = 0;
+  for (const d of durs) { onsets.push(at); at += d; }
+  return {
+    kind: 'rhythm', meter, onsets, counted: countBars(onsets, meter),
+    notes: onsets.map((beat, i) => ({ midi: tonic, beat, beats: Math.min(durs[i], 1) })),
+  };
+}
+
 /** `count` items from `make`, none the same as another if that can be managed in a few tries. */
 function distinct<T>(count: number, make: () => T, key: (t: T) => string): T[] {
   const out: T[] = [];
@@ -212,6 +250,10 @@ export function earRound(t: DrillTemplate, key: string, hand: HandChoice, rand: 
     return distinct(ROUND_SIZE.progression, () => chordNumerals(recipe.chords, rand), (n) => n.join())
       .map((n) => chordsQuestion(key, n));
   }
+  if (recipe.kind === 'clapBack') {
+    return distinct(ROUND_SIZE.rhythm, () => sightRhythm(SIGHT_LEVELS[recipe.level], rand, 2, true), (r) => `${r.meter}:${r.durs.join()}`)
+      .map((r) => rhythmQuestion(key, r.meter, r.durs));
+  }
   return [];
 }
 
@@ -224,16 +266,30 @@ export function earSound(q: EarQuestion, again = false): HeardNote[] {
   const len = (ns: HeardNote[]): number => Math.max(...ns.map((n) => n.beat + n.beats));
   const shift = (ns: HeardNote[], by: number): HeardNote[] => ns.map((n) => ({ ...n, beat: n.beat + by }));
   if (q.kind === 'chords') return again ? q.chords : [...q.chords, ...shift(q.chords, len(q.chords) + GAP)];
+  if (q.kind === 'rhythm') return shift(q.notes, q.meter);                      // after a bar of count-in clicks
   if (again) return q.tune;
   const first = len(q.cue) + GAP, second = first + len(q.tune) + GAP;
   return [...q.cue, ...shift(q.tune, first), ...shift(q.tune, second)];
+}
+
+/** Clicks to play with `earSound`, in beats: a bar counting in a rhythm, every time it is heard. */
+export const earClicks = (q: EarQuestion): number[] => (q.kind === 'rhythm' ? Array.from({ length: q.meter }, (_, i) => i) : []);
+
+/**
+ * Taps in beats, from the first tap. The player keeps their own tempo, so the taps are stretched to the rhythm's
+ * length, first note to last: what is marked is the rhythm, not the speed.
+ */
+export function tapBeats(q: RhythmQuestion, times: number[]): number[] {
+  if (!times.length) return [];
+  const rel = times.map((t) => t - times[0]), span = rel[rel.length - 1], want = q.onsets[q.onsets.length - 1];
+  return rel.map((t) => (span > 0 ? (t * want) / span : 0));
 }
 
 /** Length of what `earSound` plays, in beats. */
 export const soundBeats = (notes: HeardNote[]): number => Math.max(0, ...notes.map((n) => n.beat + n.beats));
 
 /** Notes the player has to give to answer a question by playing: the tune's length; none for a quality question. */
-export const notesToAnswer = (q: EarQuestion): number => (q.kind === 'tune' ? q.tune.length : 0);
+export const notesToAnswer = (q: EarQuestion): number => (q.kind === 'tune' ? q.tune.length : q.kind === 'rhythm' ? q.onsets.length : 0);
 
 /** How many chords the player names. */
 export const chordsToName = (q: ChordsQuestion): number => q.asked.length;
@@ -247,6 +303,11 @@ export function earMarks(q: EarQuestion, a: EarAnswer | null): { right: number; 
   if (q.kind === 'chords') {
     const named = Array.isArray(a) ? a : [];
     return { right: q.asked.filter((at, i) => named[i] === q.numerals[at]).length, total: chordsToName(q) };
+  }
+  if (q.kind === 'rhythm') {
+    const taps = Array.isArray(a) ? a.filter((t): t is number => typeof t === 'number') : [];
+    const r = rhythmScore(q.onsets, tapBeats(q, taps), RHYTHM_TOLERANCE);
+    return { right: taps.length ? r.matched : 0, total: Math.max(q.onsets.length, taps.length) };
   }
   const played = Array.isArray(a) ? a.filter((m): m is number => typeof m === 'number') : [];
   return { right: Array.isArray(a) ? echoScore(q.tune.map((n) => n.midi), played).matched : 0, total: q.tune.length };

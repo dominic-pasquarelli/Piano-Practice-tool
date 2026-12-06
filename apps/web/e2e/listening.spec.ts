@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type ChordsQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
+import { type ChordsQuestion, type RhythmQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
+import { fakeMidi, tapAt } from './midi';
 
 /** Computer keys for the C position from middle C (the keyboard's base for these drills). */
 const LETTER: Record<number, string> = { 60: 'a', 62: 's', 64: 'd', 65: 'f', 67: 'g' };
@@ -114,6 +115,39 @@ test.describe('Listening', () => {
         if (k < 2) await expect(page.locator('.ear-status')).toHaveText(`${k + 1} of 3 chords named`);
       }
       if (i < rounds.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
+  test('clap back a rhythm: one skill in C whatever key is picked, counted in, tapped on any key', async ({ app, page }) => {
+    await page.evaluate(() => localStorage.setItem('ppt.key', JSON.stringify('G')));
+    await fakeMidi(page);
+    await page.clock.install();
+    await app.screen('Practice');
+    await app.drill('Clap back a rhythm (by ear)').click();
+    await expect(page.locator('.ear .eyebrow')).toContainText('Clap back a rhythm · By ear · tap two bars back on any key');
+    await expect(page.locator('.ear-heading')).toHaveText('Clap it back');
+    const n = Number((await page.locator('.ear-what').textContent())!.match(/a rhythm of (\d+) notes/)![1]);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.clock.runFor(20_000);
+    await expect(page.locator('.ear-status')).toHaveText('Your turn: tap it back on any key.');
+    await tapAt(page, Array.from({ length: n }, (_, i) => 100_000 + i * 700), 67);   // evenly, on G
+    await expect(page.locator('.ear-status')).toHaveText(/^(✓ Same rhythm: [\d&| ]+\.|✗ \d+ of \d+ notes in rhythm\. It went [\d&| ]+; you tapped [\d&| ]+\.)$/);
+    await expect(page.locator('.ear-notes span.on')).toHaveCount(n);
+  });
+
+  test('clapping back in a stage test: taps at another speed still match the rhythm', async ({ app: _app, page }) => {
+    const startedAt = 1_765_300_000_000;
+    await fakeMidi(page);
+    await oneItemTest(page, { drill: 'clap.2', key: 'C', hand: 'R', skill: 'clap.2.C.R', see: 'listening', stage: 2, timing: 'wait' }, 2, startedAt);
+    const rhythms = earRound(drillById('clap.2')!, 'C', 'R', seeded(startedAt)) as RhythmQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (const [i, q] of rhythms.entries()) {
+      await page.clock.runFor(20_000);
+      await expect(page.locator('.ear-status')).toHaveText('Your turn: tap it back on any key.');
+      await tapAt(page, q.onsets.map((b) => 200_000 + i * 10_000 + b * 520));          // about 115 bpm, faster than played
+      if (i < rhythms.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
     }
     await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
