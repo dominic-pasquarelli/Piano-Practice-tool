@@ -145,7 +145,7 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   one hand, quarter and half notes in stage 1; 3/4 or 4/4 with eighth pairs, dotted halves and wider moves in stage
   2, in major keys and in A and D minor (the minor five-finger position, in the minor key signature). From stage 3 both
   hands, as the RCM's piano sight-reading tests grow: passed between the hands (stage 3, RCM Level 1), past the
-  five-finger position (stage 4, Level 2), hands together over a held left hand (stage 5, Levels 3 and 4), eight bars
+  five-finger position (stage 4, Level 2), hands together over a held left hand (stage 5, Levels 3 and 4), eight bars with the left hand moving
   (stage 6, Level 5) and the same in minor keys (stage 8). They go only in the reading section. *Inference:* stages 1
   and 2 follow the boards' first-grade unseen tests in spirit (short, five-finger, hands separately); the later forms,
   lengths and keys are RCM's. The syllabus prints its note values as images, so the rhythms are our own order: the

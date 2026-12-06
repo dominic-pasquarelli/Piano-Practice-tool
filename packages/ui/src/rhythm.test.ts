@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Step } from '@ppt/exercise-engine';
 import { spellMidi } from '@ppt/theory';
-import { barStarts, beamPairs, beatStarts, noteValue, restAfter, restValue, silentBars, staffColumns } from './rhythm';
+import { barStarts, beamPairs, beatStarts, noteValue, restValue, silentBars, staffColumns, staffRests } from './rhythm';
 import { type StaffText, describeStaff } from './staffText';
 
 describe('writing note lengths', () => {
@@ -43,12 +43,23 @@ describe('rests', () => {
 
   const note = (midi: number, hand: 'R' | 'L', beats?: number) => ({ midi, hand, finger: 1 as const, spelling: spellMidi(midi), ...(beats ? { beats } : {}) });
 
-  it('finds the rest after a note written shorter than its step, and not after a note held past it', () => {
-    expect(restAfter({ expect: [note(60, 'R', 1)], dur: 2, label: 'C' })).toEqual({ hand: 'R', beats: 1 });
-    expect(restAfter({ expect: [note(60, 'R')], dur: 2, label: 'C' })).toBeNull();
+  it('finds a rest after a note written shorter than its step, and not after a note held past it', () => {
+    const one = (dur: number, ...expect: ReturnType<typeof note>[]): Step => ({ expect, dur, label: '' });
+    expect(staffRests([one(2, note(60, 'R', 1)), one(2, note(62, 'R'))], 4)).toEqual([{ step: 0, hand: 'R', beats: 1, after: true }]);
     // Hands together: the bass is held for the bar (longer than the step), the tune's note is cut short.
-    expect(restAfter({ expect: [note(48, 'L', 4), note(64, 'R', 1)], dur: 2, label: 'E' })).toEqual({ hand: 'R', beats: 1 });
-    expect(restAfter({ expect: [note(48, 'L', 4), note(64, 'R')], dur: 1, label: 'E' })).toBeNull();
+    expect(staffRests([one(2, note(48, 'L', 4), note(64, 'R', 1)), one(2, note(62, 'R'))], 4))
+      .toEqual([{ step: 0, hand: 'R', beats: 1, after: true }]);
+    expect(staffRests([one(1, note(48, 'L', 4), note(64, 'R')), one(3, note(62, 'R'))], 4)).toEqual([]);
+  });
+
+  it('finds a hand resting where only the other hand plays, but not where it holds a note or plays nothing all bar', () => {
+    const one = (dur: number, ...expect: ReturnType<typeof note>[]): Step => ({ expect, dur, label: '' });
+    // Right hand: C quarter, rest, E half. Left hand: a note a beat.
+    const together = [one(1, note(60, 'R'), note(48, 'L')), one(1, note(52, 'L')), one(1, note(64, 'R', 2), note(55, 'L')), one(1, note(52, 'L'))];
+    expect(staffRests(together, 4)).toEqual([{ step: 1, hand: 'R', beats: 1, after: false }]);
+    // A tune between the hands: the left hand's silent bar is a whole-bar rest, not rests at each step.
+    const divided = [one(2, note(60, 'R')), one(2, note(62, 'R')), one(4, note(48, 'L'))];
+    expect(staffRests(divided, 4)).toEqual([]);
   });
 
   it('writes each rest length, and gives a rest a column of its own', () => {
@@ -68,5 +79,13 @@ describe('rests', () => {
     const base: StaffText = { steps, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 2 };
     expect(describeStaff({ ...base, meter: 4 })).toMatch(/2 steps: C 4, rest, D 4\.$/);
     expect(describeStaff(base)).toMatch(/2 steps: C 4, D 4\.$/);
+    const together: Step[] = [
+      { expect: [note(60, 'R'), note(48, 'L')], dur: 1, label: 'C' },
+      { expect: [note(52, 'L')], dur: 1, label: 'E' },
+      { expect: [note(64, 'R', 2), note(55, 'L')], dur: 1, label: 'E' },
+      { expect: [note(52, 'L')], dur: 1, label: 'E' },
+    ];
+    expect(describeStaff({ ...base, steps: together, count: 4, meter: 4 }))
+      .toMatch(/4 steps: chord C 3 C 4, E 3 \(right hand rests\), chord G 3 E 4, E 3\.$/);
   });
 });

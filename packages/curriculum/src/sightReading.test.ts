@@ -201,7 +201,8 @@ describe('sight-reading past stage 2', () => {
         expect(right.map((n) => n.midi)).toEqual([C_RIGHT[tune.degrees[i]]]);
         const barStart = i === 0 || bars[i] !== bars[i - 1];
         expect(left).toHaveLength(barStart ? 1 : 0);
-        if (barStart) expect(left[0]).toMatchObject({ midi: tune.bass![bars[i]] === 0 ? 48 : 55, finger: tune.bass![bars[i]] === 0 ? 5 : 1, beats: tune.meter });
+        if (barStart) expect(left[0]).toMatchObject({ midi: tune.bass![bars[i]] === 0 ? 48 : 55, finger: tune.bass![bars[i]] === 0 ? 5 : 1 });
+        if (barStart) expect(left[0].beats ?? s.dur).toBe(tune.meter);           // held through the bar
       });
     }
   });
@@ -223,7 +224,43 @@ describe('sight-reading past stage 2', () => {
     const ex = expand(get('sight.mtogether'), 'A', 'B', { variant: 2 });
     expect(ex.signature).toEqual(expand(get('minor.up'), 'A', 'R').signature);
     const left = ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi));
-    expect(left.every((m) => m === 57 || m === 64)).toBe(true);               // A3 or E4: the key note or the fifth
-    expect(left[0]).toBe(57);
+    expect(left.every((m) => [57, 59, 60, 62, 64].includes(m))).toBe(true);  // A minor's five-finger position, A3 to E4
+    expect([left[0], left[left.length - 1]]).toEqual([57, 57]);
+  });
+
+  it('moves the left hand at level 6: holding under a busy bar, two halves under three notes, a note a beat under fewer', () => {
+    const shapes = new Set<string>();
+    for (let seed = 1; seed < 80; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[6], seeded(seed)), m = tune.meter, bars = noteBars(tune.durs, m);
+      const left = tune.left!;
+      for (let b = 0; b < 8; b++) {
+        const inBar = left.filter((n) => n.at >= b * m && n.at < (b + 1) * m);
+        // Each bar is filled, from its first beat, starting on the bar's chord.
+        expect(inBar[0]).toMatchObject({ at: b * m, degree: tune.bass![b] });
+        expect(inBar.reduce((a, n) => a + n.beats, 0)).toBe(m);
+        inBar.forEach((n, k) => { if (k) expect(n.at).toBe(inBar[k - 1].at + inBar[k - 1].beats); });
+        expect(inBar.every((n) => (tune.bass![b] === 0 ? [0, 2, 4] : [1, 3, 4]).includes(n.degree))).toBe(true);
+        const right = tune.durs.filter((_, i) => bars[i] === b);
+        const busy = right.length >= 4 || right.some((d) => d < 1);
+        const shape = inBar.map((n) => n.beats).join(' ');
+        if (busy || b === 7) expect(shape).toBe(String(m));
+        else if (right.length === 3) expect(shape).toBe(`2 ${m - 2}`);
+        else expect(shape).toBe(Array(m).fill(1).join(' '));
+        shapes.add(shape);
+      }
+      expect(left[left.length - 1]).toMatchObject({ degree: 0, beats: m });
+    }
+    expect(shapes.size).toBeGreaterThan(4);                                   // held, halves and a note a beat, in several meters
+    // Level 5 still holds a note through each bar.
+    for (let seed = 1; seed < 20; seed++) {
+      const tune = sightTune(SIGHT_LEVELS[5], seeded(seed));
+      expect(tune.left!.map((n) => [n.at, n.beats])).toEqual(tune.bass!.map((_, b) => [b * tune.meter, tune.meter]));
+    }
+    // The steps: one wherever either hand starts a note; the left hand's notes in its five-finger position, C3 to G3.
+    const ex = expand(get('sight.eight'), 'C', 'B', { variant: 3 }), tune = sightTune(SIGHT_LEVELS[6], seeded(3));
+    expect(ex.steps.filter((s) => s.expect.some((n) => n.hand === 'R'))).toHaveLength(tune.degrees.length);
+    expect(ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L'))).toHaveLength(tune.left!.length);
+    expect(ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi)).every((x) => x >= 48 && x <= 55)).toBe(true);
+    expect(ex.steps.reduce((a, s) => a + s.dur, 0)).toBe(tune.meter * 8);
   });
 });

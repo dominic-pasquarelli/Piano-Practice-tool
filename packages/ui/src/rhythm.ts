@@ -45,13 +45,37 @@ export function beamPairs(durs: number[]): number[] {
   return out;
 }
 
+/** A rest in one hand: at a step, how long, and whether it follows a note in the same step (`after`). */
+export interface StaffRest {
+  step: number;
+  hand: Hand;
+  beats: number;
+  /** After a note written shorter than its step: drawn in a column of its own. Otherwise in the step's column. */
+  after: boolean;
+}
+
 /**
- * The rest after a step's note, if there is one: a note written shorter than its step (`beats` less than `dur`)
- * is followed by a rest until the next step. Which hand it is in, and how long.
+ * Rests within bars, hand by hand: after a note that ends inside its step (`after`), and at a step where a hand
+ * neither starts a note nor holds one, until the step ends. Bars a hand plays nothing in are left to `silentBars`.
  */
-export function restAfter(step: Step): { hand: Hand; beats: number } | null {
-  const note = step.expect.find((n) => n.beats != null && n.beats < step.dur);
-  return note ? { hand: note.hand, beats: step.dur - note.beats! } : null;
+export function staffRests(steps: Step[], meter: number): StaffRest[] {
+  const durs = steps.map((s) => s.dur), starts = beatStarts(durs), out: StaffRest[] = [];
+  for (const hand of ['R', 'L'] as Hand[]) {
+    const plays = steps.map((s) => s.expect.some((n) => n.hand === hand));
+    if (!plays.some(Boolean)) continue;
+    const silent = silentBars(plays, durs, meter);
+    let until = 0;                                                        // when the hand's last note ends
+    steps.forEach((s, i) => {
+      const end = starts[i] + s.dur, note = s.expect.find((n) => n.hand === hand);
+      if (note) {
+        until = starts[i] + (note.beats ?? s.dur);
+        if (until < end) out.push({ step: i, hand, beats: end - until, after: true });
+      } else if (until < end && !silent.some(([a, b]) => i >= a && i < b)) {
+        out.push({ step: i, hand, beats: end - Math.max(until, starts[i]), after: false });
+      }
+    });
+  }
+  return out.sort((a, b) => a.step - b.step);
 }
 
 /** A rest, as written: half (2), quarter (1) or eighth (0.5); dotted when 1.5 or 3. */

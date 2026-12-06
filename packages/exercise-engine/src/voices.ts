@@ -1,0 +1,31 @@
+import type { ExpectedNote, Step } from './types';
+
+/**
+ * A note (or chord) in one voice, such as one hand's line of a piece: when it starts and how long it is written, in
+ * beats from the start. `step` gives its notes and the text for the step it starts (label, detail, roman).
+ */
+export interface VoiceNote {
+  at: number;
+  beats: number;
+  step: Step;
+}
+
+/**
+ * Steps from voices that move independently: a step wherever any voice starts a note, holding every note that starts
+ * there and lasting until the next one starts (the last until `total`). A note whose written length differs from its
+ * step's carries it as `beats`: held past the step while another voice moves, or cut short by a rest.
+ * The step's text comes from the first voice with a note there. Pure; times are in beats.
+ */
+export function stepsFromVoices(voices: VoiceNote[][], total: number): Step[] {
+  const onsets = [...new Set(voices.flat().map((n) => n.at))].sort((a, b) => a - b);
+  return onsets.map((at, k): Step => {
+    const dur = (onsets[k + 1] ?? total) - at;
+    const starting = voices.flatMap((v) => v.filter((n) => n.at === at));
+    const expect = starting.flatMap((n) => n.step.expect.map((e): ExpectedNote => {
+      const { beats: _, ...note } = e;
+      return n.beats === dur ? note : { ...note, beats: n.beats };
+    }));
+    const { label, detail, roman } = starting[0].step;
+    return { expect, dur, label, ...(detail ? { detail } : {}), ...(roman ? { roman } : {}) };
+  });
+}

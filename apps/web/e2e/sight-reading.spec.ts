@@ -97,7 +97,7 @@ test.describe('Sight-reading', () => {
     expect(saved['sight.divided.C.B']).toMatchObject({ attempts: 1, recent: [1] });
   });
 
-  test('eight bars hands together: a page at a time, the left hand holding a note through each bar', async ({ app, page }) => {
+  test('eight bars hands together: a page at a time, the left hand moving under the tune', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
     await app.drill('Sight-reading: eight bars, hands together').click();
@@ -107,16 +107,16 @@ test.describe('Sight-reading', () => {
     for (let i = 0; i < 12 && !(await staff.getAttribute('aria-label'))!.includes('Steps 1 to 16 of'); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
-    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [34]\/4 time\. Steps 1 to 16 of \d+: chord C 3 /);
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: chord C 3 /);
     await expect(staff.locator('text.page')).toHaveText('1 / 2');
-    await expect(staff.locator('rect.rest')).toHaveCount(0);
-    await expect(staff.locator('.hp.h-L .head.open').first()).toBeVisible();     // held a bar: a whole or dotted half note
+    await expect(staff.locator('rect.rest')).toHaveCount(0);                     // no hand is silent for a whole bar
+    await expect(staff.locator('.hp.h-L .head').first()).toBeVisible();
     const first = await pageSteps(page);
     await playSteps(page, first);
     await expect(staff.locator('text.page')).toHaveText('2 / 2');
     const rest = await pageSteps(page);
     const left = [...first, ...rest].flat().filter((m) => m < 60);               // the right hand plays from middle C up
-    expect(left.every((m) => m === 48 || m === 55)).toBe(true);                  // the left hand: the key note or the fifth
+    expect(left.every((m) => m >= 48 && m <= 55)).toBe(true);                    // the left hand: its five-finger position
     expect(left[left.length - 1]).toBe(48);                                      // and the last bar is on the key note
     await playSteps(page, rest);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();

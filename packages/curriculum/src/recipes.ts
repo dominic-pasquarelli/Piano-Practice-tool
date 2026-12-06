@@ -1,11 +1,11 @@
-import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Step, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, parseNote, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
-import { SIGHT_LEVELS, type SightLevelId, noteBars, sightTune } from './sightReading';
+import { SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -470,7 +470,8 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
     // A tune: each note is its hand's step for its degree, in the five-finger position or a scale's octave, lasting
-    // its length. Hands together, a bar's first step also holds the left hand's note for the bar.
+    // its length. Hands together, the left hand is a second voice in its five-finger position, and a step starts
+    // wherever either hand starts a note.
     case 'sightRead': {
       const level = SIGHT_LEVELS[recipe.level];
       const fingers = level.span === 5 ? fiveFingerFingering
@@ -478,15 +479,17 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       const position = (h: Hand): Step[] => lineSteps(tonic, scale, level.span, fingers, h, 'up', ctx);
       const lines: Record<Hand, Step[]> = { R: position('R'), L: position('L') };
       const bass = lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx);
-      const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor'), bars = noteBars(tune.durs, tune.meter);
+      const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor');
       const alone: Hand = hand === 'L' ? 'L' : 'R';
-      steps = tune.degrees.map((deg, i): Step => {
-        // A note with a rest after it is written shorter than its step, which lasts until the next note.
-        const line = lines[tune.hands?.[i] ?? alone][deg], rest = tune.rests?.[i] ?? 0;
-        const step = { ...line, dur: tune.durs[i], ...(rest ? { expect: line.expect.map((n) => ({ ...n, beats: tune.durs[i] - rest })) } : {}) };
-        if (!tune.bass || (i > 0 && bars[i] === bars[i - 1])) return step;
-        return { ...step, expect: [{ ...bass[tune.bass[bars[i]]].expect[0], beats: tune.meter }, ...step.expect] };
+      let at = 0;
+      // A note with a rest after it is written shorter than the time until the next note.
+      const melody: VoiceNote[] = tune.degrees.map((deg, i) => {
+        const n = { at, beats: tune.durs[i] - (tune.rests?.[i] ?? 0), step: lines[tune.hands?.[i] ?? alone][deg] };
+        at += tune.durs[i];
+        return n;
       });
+      const left: VoiceNote[] = (tune.left ?? []).map((n) => ({ at: n.at, beats: n.beats, step: bass[n.degree] }));
+      steps = stepsFromVoices([melody, left], at);
       meter = tune.meter;
       break;
     }

@@ -2,7 +2,7 @@ import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Step, StepStatus } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
-import { barStarts, beamPairs, noteValue, restAfter, restValue, silentBars, staffColumns } from './rhythm';
+import { barStarts, beamPairs, noteValue, restValue, silentBars, staffColumns, staffRests } from './rhythm';
 import { describeStaff } from './staffText';
 
 export interface StaffProps {
@@ -102,9 +102,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const hasNotes = (s: Step, h: Hand): boolean => s.expect.some((n) => n.hand === h);
   /** How long a hand's notes in a step are written: their own length if held past or cut short of the step, else the step's. */
   const lengthOf = (s: Step, h: Hand): number => s.expect.find((n) => n.hand === h)?.beats ?? s.dur;
-  // With a meter, a note written shorter than its step is followed by a rest, which takes a column of its own.
-  const restOf = (s: Step): ReturnType<typeof restAfter> => (meter ? restAfter(s) : null);
-  const { cols, total } = staffColumns(steps.map((s) => restOf(s) != null));
+  // With a meter, rests within bars, hand by hand. One after a note cut short of its step takes a column of its own.
+  const rests = meter ? staffRests(all, meter).filter((r) => r.step >= first && r.step < first + steps.length) : [];
+  const { cols, total } = staffColumns(steps.map((_, i) => rests.some((r) => r.step === first + i && r.after)));
   const slots = Math.max(count, total);
   /** Column of the k-th step on the page (k may be one past the last, for a right edge). */
   const colOf = (k: number): number => (k < steps.length ? cols[k] : total);
@@ -177,8 +177,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   steps.forEach((s, i) => {
     const x = x0 + dx * (cols[i] + 0.5);
     const parts: ReactElement[] = [];
-    const rest = restOf(s);
-    if (rest) parts.push(<g key="rest" className={`hp h-${rest.hand}`}>{restMark(rest.beats, x + dx, bottoms[rest.hand]!)}</g>);
+    for (const r of rests.filter((rr) => rr.step === first + i)) {
+      parts.push(<g key={`rest${r.hand}`} className={`hp h-${r.hand}`}>{restMark(r.beats, r.after ? x + dx : x, bottoms[r.hand]!)}</g>);
+    }
     for (const h of hands) {
       const notes = inHand(s, h);
       if (!notes.length) continue;

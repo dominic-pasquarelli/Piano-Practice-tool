@@ -26,9 +26,11 @@ export interface SightLevel {
   span: 5 | 8;
   /**
    * Who plays it: one hand alone; both, the tune passing from one hand to the other a bar or two at a time; or
-   * both together, the tune in the right hand over a left-hand note held through each bar.
+   * both together, the tune in the right hand over the left hand in its five-finger position.
    */
   hands: SightHands;
+  /** Hands together: the left hand holds one note through each bar, or moves under the tune (`sightLeft`). */
+  left?: 'held' | 'moving';
 }
 
 export type SightHands = 'one' | 'divided' | 'together';
@@ -76,7 +78,8 @@ const RESTS = {
  * quarter rests. Levels 5 and 6 keep level 4's rhythms.
  * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
  * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
- * Level 6 (stages 6 and 8): hands together, eight bars, up to the octave (RCM Level 5: eight bars).
+ * Level 6 (stages 6 and 8): hands together, eight bars, up to the octave, the left hand moving (RCM Level 5: eight
+ * bars, "comparable to Level 2 repertoire").
  */
 export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
   1: {
@@ -89,7 +92,7 @@ export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
   3: { ...LEVEL_2, ...DOTTED, hands: 'divided' },
   4: { ...LEVEL_2, ...RESTS, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
   5: { ...LEVEL_2, ...RESTS, hands: 'together' },
-  6: { ...LEVEL_2, ...RESTS, hands: 'together', span: 8, starts: [0, 2, 4, 7], bars: 8 },
+  6: { ...LEVEL_2, ...RESTS, hands: 'together', left: 'moving', span: 8, starts: [0, 2, 4, 7], bars: 8 },
 };
 
 /** Most notes in four bars: one page of the staff. An eight-bar piece takes two. */
@@ -157,8 +160,17 @@ export interface SightTune {
   rests?: number[];
   /** A tune passed between the hands: the hand for each note. */
   hands?: Hand[];
-  /** Hands together: the left hand's note for each bar, as a degree of its five-finger position (0 or 4). */
+  /** Hands together: each bar's chord, as the left hand's degree for it: 0 (the key note, I) or 4 (the fifth, V). */
   bass?: number[];
+  /** Hands together: the left hand's notes, as degrees of its five-finger position. */
+  left?: LeftNote[];
+}
+
+/** A left-hand note under a tune: when it starts and how long it lasts, in beats, and its degree (0 = the key note). */
+export interface LeftNote {
+  at: number;
+  beats: number;
+  degree: number;
 }
 
 /** A rhythm's notes, each lasting until the next note (a rest after it included), and the rest after each. */
@@ -207,6 +219,33 @@ export function sightBass(degrees: number[], bars: number[], count: number): num
   });
 }
 
+/**
+ * Left-hand figures in the five-finger position, a note a beat, for a bar of the key chord (I: do mi sol mi,
+ * do sol mi sol) or of the dominant (V7 without its third, which the position lacks: sol fa re fa, sol re fa re).
+ * Fewer beats take the start of a figure; two half notes take its first two notes.
+ */
+const LEFT_FIGURES: Record<number, number[][]> = { 0: [[0, 2, 4, 2], [0, 4, 2, 4]], 4: [[4, 3, 1, 3], [4, 1, 3, 1]] };
+
+/**
+ * The left hand under a tune, bar by bar, on each bar's chord (`harmony`, from `sightBass`). Held: one note through
+ * the bar. Moving: when one hand moves, the other mostly holds, so the left hand holds under a busy bar (four notes
+ * or more, or any eighth note), plays two half notes under three notes, and a note a beat under one or two; the
+ * last bar holds the key note. `durs` and `bars` are the tune's notes and the bar each starts in.
+ */
+export function sightLeft(harmony: number[], durs: number[], bars: number[], meter: number, moving: boolean, rand: () => number): LeftNote[] {
+  return harmony.flatMap((chord, b): LeftNote[] => {
+    const at = b * meter;
+    const notes = durs.filter((_, i) => bars[i] === b);
+    const busy = notes.length >= 4 || notes.some((d) => d < 1);
+    if (!moving || busy || b === harmony.length - 1) return [{ at, beats: meter, degree: chord }];
+    const figure = pick(LEFT_FIGURES[chord], rand);
+    if (notes.length === 3 && meter > 2) {
+      return [{ at, beats: 2, degree: figure[0] }, { at: at + 2, beats: meter - 2, degree: figure[1] }];
+    }
+    return figure.slice(0, meter).map((degree, k) => ({ at: at + k, beats: 1, degree }));
+  });
+}
+
 /** A whole tune: a rhythm, then a note for each beat of it, and for both hands who plays what. */
 export function sightTune(level: SightLevel, rand: () => number, minor = false): SightTune {
   const { meter, durs: rhythm } = sightRhythm(level, rand);
@@ -214,6 +253,9 @@ export function sightTune(level: SightLevel, rand: () => number, minor = false):
   const degrees = sightDegrees(durs.length, level, rand, minor), bars = noteBars(durs, meter);
   const tune: SightTune = { meter, durs, degrees, ...(rests.some((r) => r > 0) ? { rests } : {}) };
   if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); return { ...tune, hands: bars.map((b) => byBar[b]) }; }
-  if (level.hands === 'together') return { ...tune, bass: sightBass(degrees, bars, level.bars) };
+  if (level.hands === 'together') {
+    const bass = sightBass(degrees, bars, level.bars);
+    return { ...tune, bass, left: sightLeft(bass, durs, bars, meter, level.left === 'moving', rand) };
+  }
   return tune;
 }
