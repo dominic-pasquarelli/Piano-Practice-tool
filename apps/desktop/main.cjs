@@ -22,6 +22,7 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: '#12151a',
     autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),   // the window and taskbar icon on Linux and Windows
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   // Links never navigate the app window; they open in the system browser.

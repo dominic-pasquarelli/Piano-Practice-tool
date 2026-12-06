@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Piano Practice Tool icon: three keys, one lit, as the app lights the key to play. Source for every icon size. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b7ae6"/>
+      <stop offset="1" stop-color="#1d55b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect x="172" y="200" width="680" height="72" rx="28" fill="#1d2433"/>
+  <path d="M172 252h212v516a36 36 0 0 1-36 36H208a36 36 0 0 1-36-36z" fill="#fdfdfb"/>
+  <path d="M406 252h212v516a36 36 0 0 1-36 36H442a36 36 0 0 1-36-36z" fill="#dbe7fb"/>
+  <path d="M640 252h212v516a36 36 0 0 1-36 36H676a36 36 0 0 1-36-36z" fill="#fdfdfb"/>
+  <path d="M334 252h122v288a24 24 0 0 1-24 24h-74a24 24 0 0 1-24-24z" fill="#1d2433"/>
+  <path d="M568 252h122v288a24 24 0 0 1-24 24h-74a24 24 0 0 1-24-24z" fill="#1d2433"/>
+  <circle cx="512" cy="690" r="58" fill="#d9772b"/>
+</svg>

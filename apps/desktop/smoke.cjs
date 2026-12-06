@@ -1,5 +1,5 @@
 // Smoke test for the packaged desktop app: launches the unpacked build, opens Settings, plays a test chord and
-// checks that the page loaded, the recorded piano loaded, storage works and nothing logged an error.
+// checks that the page and its icons loaded, the recorded piano loaded, storage works and nothing logged an error.
 //   pnpm desktop:smoke      (after `pnpm --filter @ppt/desktop package:dir`; on Linux without a display, run under xvfb-run)
 const { _electron: electron } = require('playwright');
 const fs = require('node:fs');
@@ -27,9 +27,11 @@ async function main() {
     await win.getByText(/^Recording loaded\./).waitFor({ timeout: 15_000 });
     const stored = await win.evaluate(() => { localStorage.setItem('ppt.smoke', '1'); return localStorage.getItem('ppt.smoke'); });
     if (stored !== '1') throw new Error('localStorage does not work');
+    const icons = await win.evaluate(() => Promise.all(['icon.svg', 'icon-192.png'].map((f) => fetch(f).then((r) => r.ok, () => false))));
+    if (icons.includes(false)) throw new Error('The page icons did not load');
     const midi = await win.locator('header .pill').last().textContent();
     if (errors.length) throw new Error(`Console errors:\n${errors.join('\n')}`);
-    console.log(`ok: loaded ${win.url()}\n    recorded piano loaded, storage works, MIDI status: ${midi}`);
+    console.log(`ok: loaded ${win.url()}\n    icons and recorded piano loaded, storage works, MIDI status: ${midi}`);
   } finally {
     await app.close();
   }
