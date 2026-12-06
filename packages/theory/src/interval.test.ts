@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTERVALS, intervalAbove, intervalOf, intervalsText, noteName, parseNote } from './index';
+import { CHORD_NAME, CHORD_SUFFIX, INTERVALS, intervalAbove, intervalOf, intervalsText, noteName, parseNote } from './index';
 
 const above = (note: string, semitones: number): string => noteName(intervalAbove(parseNote(note), semitones));
 
@@ -26,5 +26,13 @@ describe('intervals', () => {
     expect(intervalsText([3, 4, 5, 7, 12])).toBe('3rds, 4th, 5th and octave');
     expect(intervalsText([1, 2, 3, 4, 5, 7, 8, 9, 12])).toBe('2nds, 3rds, 4th, 5th, 6ths and octave');
     expect(intervalsText([7])).toBe('5th');
+  });
+});
+
+describe('chord names', () => {
+  it('names every chord quality in words', () => {
+    expect(Object.keys(CHORD_NAME).sort()).toEqual(Object.keys(CHORD_SUFFIX).sort());
+    expect(CHORD_NAME.dom7).toBe('dominant 7th');
+    expect(CHORD_NAME.m7b5).toBe('half-diminished 7th');
   });
 });

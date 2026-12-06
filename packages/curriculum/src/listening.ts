@@ -9,7 +9,8 @@
  */
 import { echoScore } from '@ppt/exercise-engine';
 import {
-  type Spelled, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, intervalAbove, mod, noteName, parseNote, pcOf, scaleMidi, scaleNotes, spellMidi,
+  type ChordQuality, type Spelled, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing, intervalAbove, mod, noteName, parseNote, pcOf,
+  scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { countRhythm, rhythmScore } from '@ppt/exercise-engine';
 import { pick, shuffle } from './random';
@@ -94,18 +95,32 @@ export interface IntervalQuestion {
   choices: number[];
 }
 
-export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion | RhythmQuestion | IntervalQuestion;
+/** Name a chord's quality: its notes played together once, in root position, as the RCM's ear tests play it. */
+export interface ChordQualityQuestion {
+  kind: 'chordQuality';
+  /** The answer. */
+  quality: ChordQuality;
+  /** Its symbol and its notes' names, for feedback: "G7", G B D F. */
+  symbol: string;
+  names: string[];
+  midis: number[];
+  notes: HeardNote[];
+  /** Qualities the player chooses from. */
+  choices: ChordQuality[];
+}
+
+export type EarQuestion = QualityQuestion | TuneQuestion | ChordsQuestion | RhythmQuestion | IntervalQuestion | ChordQualityQuestion;
 
 /**
  * What the player gave: a quality, the notes played (for a rhythm, the times of the taps, in ms), the numerals named,
- * or an interval's size in semitones.
+ * an interval's size in semitones, or a chord's quality.
  */
-export type EarAnswer = Quality | number | number[] | string[];
+export type EarAnswer = ChordQuality | number | number[] | string[];
 
 /** Speed the app plays at. */
 export const EAR_BPM = 80;
 /** Questions in a round, which is one run of the drill. */
-export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4, interval: 8 } as const;
+export const ROUND_SIZE = { quality: 6, tune: 3, cadence: 6, progression: 4, rhythm: 4, interval: 8, chordQuality: 8 } as const;
 /** How near a tapped note must be to the rhythm's, in beats, once both are measured from their first note. */
 export const RHYTHM_TOLERANCE = 0.25;
 /** Beats each chord of a progression lasts. */
@@ -267,10 +282,32 @@ export function intervalQuestion(semitones: number, direction: 'up' | 'down', lo
  * answer scores no better than chance; the lower note is new each time.
  */
 export function intervalRound(intervals: number[], together: boolean, rand: () => number): IntervalQuestion[] {
-  const n = ROUND_SIZE.interval, order = shuffle(intervals, rand), choices = [...intervals].sort((a, b) => a - b);
-  const sizes = shuffle(Array.from({ length: n }, (_, i) => order[i % order.length]), rand);
-  const directions = shuffle(Array.from({ length: n }, (_, i) => (i % 2 ? 'down' : 'up') as 'up' | 'down'), rand);
+  const n = ROUND_SIZE.interval, choices = [...intervals].sort((a, b) => a - b);
+  const sizes = evenly(intervals, n, rand), directions = evenly<'up' | 'down'>(['up', 'down'], n, rand);
   return sizes.map((s, i) => intervalQuestion(s, directions[i], pick(LOWER_NOTES.filter((l) => plain(intervalAbove(l, s))), rand), together, choices));
+}
+
+/** `n` of `items` in a random order, each as often as the others give or take one, so no one answer is a safe guess. */
+export function evenly<T>(items: T[], n: number, rand: () => number): T[] {
+  const order = shuffle(items, rand);
+  return shuffle(Array.from({ length: n }, (_, i) => order[i % order.length]), rand);
+}
+
+/** A chord of `quality` on `root`, in root position with the root from E3 to D♯4, its notes together for 3 beats. */
+export function chordQualityQuestion(root: Spelled, quality: ChordQuality, choices: ChordQuality[]): ChordQualityQuestion {
+  const chord = buildChord(root, quality);
+  const low = TRIAD_FLOOR + mod(pcOf(root) - TRIAD_FLOOR, 12);
+  const midis = chord.tones.map((t) => low + mod(pcOf(t) - pcOf(root), 12));
+  return {
+    kind: 'chordQuality', quality, symbol: chordSymbol(chord), names: chord.tones.map(noteName), midis,
+    notes: midis.map((midi) => ({ midi, beat: 0, beats: 3 })), choices,
+  };
+}
+
+/** A round of chords to name: each quality about as often as the others, on a new root each time, spelled plainly. */
+export function chordQualityRound(qualities: ChordQuality[], rand: () => number): ChordQualityQuestion[] {
+  return evenly(qualities, ROUND_SIZE.chordQuality, rand).map((q) =>
+    chordQualityQuestion(pick(LOWER_NOTES.filter((r) => buildChord(r, q).tones.every(plain)), rand), q, qualities));
 }
 
 /** `count` items from `make`, none the same as another if that can be managed in a few tries. */
@@ -315,6 +352,7 @@ export function earRound(t: DrillTemplate, key: string, hand: HandChoice, rand: 
       .map((r) => rhythmQuestion(key, r.meter, r.durs));
   }
   if (recipe.kind === 'hearInterval') return intervalRound(recipe.intervals, !!recipe.together, rand);
+  if (recipe.kind === 'hearChordQuality') return chordQualityRound(recipe.qualities, rand);
   return [];
 }
 
@@ -323,7 +361,7 @@ export function earRound(t: DrillTemplate, key: string, hand: HandChoice, rand: 
  * chord, then again; a progression twice. Heard again: just the pattern, chord, tune or progression, once.
  */
 export function earSound(q: EarQuestion, again = false): HeardNote[] {
-  if (q.kind === 'quality' || q.kind === 'interval') return q.notes;
+  if (q.kind === 'quality' || q.kind === 'interval' || q.kind === 'chordQuality') return q.notes;
   const len = (ns: HeardNote[]): number => Math.max(...ns.map((n) => n.beat + n.beats));
   const shift = (ns: HeardNote[], by: number): HeardNote[] => ns.map((n) => ({ ...n, beat: n.beat + by }));
   if (q.kind === 'chords') return again ? q.chords : [...q.chords, ...shift(q.chords, len(q.chords) + GAP)];
@@ -365,6 +403,7 @@ export const chordsToName = (q: ChordsQuestion): number => q.asked.length;
  */
 export function earMarks(q: EarQuestion, a: EarAnswer | null): { right: number; total: number } {
   if (q.kind === 'quality') return { right: a === q.answer ? 1 : 0, total: 1 };
+  if (q.kind === 'chordQuality') return { right: a === q.quality ? 1 : 0, total: 1 };
   if (q.kind === 'interval') {
     // Named, or played from any key: then its size and direction must match.
     const played = Array.isArray(a) ? playedInterval(a.filter((m): m is number => typeof m === 'number')) : null;

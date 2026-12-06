@@ -26,6 +26,12 @@ export const CHORD_SUFFIX: Record<ChordQuality, string> = {
   maj7: 'maj7', min7: 'm7', dom7: '7', m7b5: 'm7♭5', dim7: '°7', min6: 'm6',
 };
 
+/** Each quality in words, as an ear test names it: "dominant 7th", "half-diminished 7th". */
+export const CHORD_NAME: Record<ChordQuality, string> = {
+  major: 'major', minor: 'minor', diminished: 'diminished', augmented: 'augmented', sus2: 'suspended 2nd', sus4: 'suspended 4th',
+  maj7: 'major 7th', min7: 'minor 7th', dom7: 'dominant 7th', m7b5: 'half-diminished 7th', dim7: 'diminished 7th', min6: 'minor sixth chord',
+};
+
 export const INVERSION_LABEL = ['root position', 'first inversion', 'second inversion', 'third inversion'];
 
 export interface Chord {

@@ -4,6 +4,7 @@ import {
   type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
   soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound, playedInterval,
+  type ChordQualityQuestion, chordQualityQuestion, chordQualityRound, evenly,
 } from './index';
 import { parseNote } from '@ppt/theory';
 
@@ -18,7 +19,7 @@ describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
     expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual([
       'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.cadence',
-      'hear.int5', 'hear.int6', 'hear.chords4', 'hear.mcadence', 'hear.mchords4',
+      'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.mcadence', 'hear.mchords4',
     ]);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
@@ -312,20 +313,23 @@ describe('clapping back a rhythm', () => {
 
 describe('naming intervals', () => {
   it('adds intervals stage by stage as the RCM levels do, one skill each, named not played', () => {
-    const ints = ['hear.int1', 'hear.int2', 'hear.int3', 'hear.int4', 'hear.int5', 'hear.int6'].map(get);
-    expect(ints.map((d) => d.stage)).toEqual([1, 2, 3, 4, 5, 6]);
+    const ints = ['hear.int1', 'hear.int2', 'hear.int3', 'hear.int4', 'hear.int5', 'hear.int6', 'hear.int7', 'hear.int8'].map(get);
+    expect(ints.map((d) => d.stage)).toEqual([1, 2, 3, 4, 5, 6, 8, 8]);
     expect(ints.map((d) => (d.recipe.kind === 'hearInterval' ? d.recipe.intervals : []))).toEqual([
       [3, 4], [3, 4, 7], [3, 4, 5, 7], [3, 4, 5, 7, 12], [3, 4, 5, 7, 8, 9, 12], [1, 2, 3, 4, 5, 7, 8, 9, 12],
+      [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     ]);
     for (const d of ints) { expect(keysOf(d)).toEqual(['C']); expect(handFree(d)).toBe(true); }
     expect(skillTitle('hear.int1.C.R')).toBe('Minor or major 3rd?');
     expect(skillTitle('hear.int4.C.R')).toBe('Which interval? 3rds, 4th, 5th and octave');
     expect(describeSkill(get('hear.int2'), 'C', 'R').subtitle).toBe('By ear · name it, heard going up or down');
     expect(describeSkill(get('hear.int5'), 'C', 'R').subtitle).toBe('By ear · name it, heard one note after the other, then together');
+    expect(skillTitle('hear.int8.C.R')).toBe('Which interval? 2nds, 3rds, 4th, tritone, 5th, 6ths, 7ths and octave');
     expect(prerequisites({ drill: 'hear.int1', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.five', key: 'C', hand: 'R' }]);
     expect(prerequisites({ drill: 'hear.int2', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.int1', key: 'C', hand: 'R' }, { drill: 'scale.up', key: 'C', hand: 'R' }]);
-    // Each stage's test set has its interval drill.
-    for (const d of ints) expect(GATES.find((g) => g.stage === d.stage)!.set.some((p) => p.drills.includes(d.id)), d.id).toBe(true);
+    // Each stage's test set has its last interval drill.
+    const inTest = (id: string): boolean => GATES.find((g) => g.stage === get(id).stage)!.set.some((p) => p.drills.includes(id));
+    for (const d of ints) expect(inTest(d.id), d.id).toBe(d.id !== 'hear.int7');
   });
 
   it('plays two notes going up or down, spelled by the interval, around middle C', () => {
@@ -337,6 +341,15 @@ describe('naming intervals', () => {
     const together = intervalQuestion(7, 'up', parseNote('F'), true, [7]);
     expect(together.notes.slice(2)).toEqual([{ midi: 53, beat: 4, beats: 2 }, { midi: 60, beat: 4, beats: 2 }]);
     expect(earSound(together)).toEqual(together.notes);
+  });
+
+  it('spreads a round evenly over its answers: each as often as the others, give or take one', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const picks = evenly(['a', 'b', 'c'], 8, rng(seed));
+      const counts = ['a', 'b', 'c'].map((x) => picks.filter((p) => p === x).length);
+      expect(picks).toHaveLength(8);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    }
   });
 
   it('balances a round: sizes about equally, as many up as down, plain note names, from F3 to E4', () => {
@@ -379,5 +392,53 @@ describe('naming intervals', () => {
     const down = intervalQuestion(7, 'down', parseNote('F'), false, [3, 4, 7]); // C down to F
     expect(earMarks(down, [72, 65])).toEqual({ right: 1, total: 1 });
     expect(earMarks(down, [65, 72])).toEqual({ right: 0, total: 1 });
+  });
+});
+
+describe('naming chords by their kind', () => {
+  it('asks the RCM Level 5 chords in stage 5 and its test, and the stage 8 sevenths as practice', () => {
+    const dom7 = get('hear.dom7'), sevenths = get('hear.sevenths');
+    expect([dom7.stage, sevenths.stage]).toEqual([5, 8]);
+    for (const d of [dom7, sevenths]) { expect(keysOf(d)).toEqual(['C']); expect(handFree(d)).toBe(true); }
+    expect(skillTitle('hear.dom7.C.R')).toBe('Major, minor or dominant 7th?');
+    expect(skillTitle('hear.sevenths.C.R')).toBe('Which seventh chord?');
+    expect(describeSkill(dom7, 'C', 'R').subtitle).toBe('By ear · name it, heard once with its notes together');
+    expect(prerequisites({ drill: 'hear.dom7', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.triad', key: 'C', hand: 'R' }, { drill: 'prog.145v7', key: 'C', hand: 'R' }]);
+    const inTest = (id: string): boolean => GATES.some((g) => g.set.some((p) => p.drills.includes(id)));
+    expect(inTest('hear.dom7')).toBe(true);
+    expect(inTest('hear.sevenths')).toBe(false);
+  });
+
+  it('plays the chord once, its notes together in root position, spelled as the chord', () => {
+    const g7 = chordQualityQuestion(parseNote('G'), 'dom7', ['major', 'minor', 'dom7']);
+    expect(g7).toMatchObject({ kind: 'chordQuality', quality: 'dom7', symbol: 'G7', names: ['G', 'B', 'D', 'F'], midis: [55, 59, 62, 65] });
+    expect(earSound(g7)).toEqual([55, 59, 62, 65].map((midi) => ({ midi, beat: 0, beats: 3 })));
+    expect(chordQualityQuestion(parseNote('Eb'), 'minor', ['major', 'minor']).names).toEqual(['E♭', 'G♭', 'B♭']);
+    expect(chordQualityQuestion(parseNote('E'), 'major', ['major']).midis).toEqual([52, 56, 59]);  // the lowest root, E3
+    expect(chordQualityQuestion(parseNote('D#'), 'major', ['major']).midis[0]).toBe(63);           // the highest, D♯4
+    expect(notesToAnswer(g7)).toBe(0);
+  });
+
+  it('balances a round over the kinds, on roots spelled without odd names', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const qs = chordQualityRound(['maj7', 'min7', 'dom7', 'm7b5'], rng(seed));
+      expect(qs).toHaveLength(ROUND_SIZE.chordQuality);
+      for (const k of ['maj7', 'min7', 'dom7', 'm7b5']) expect(qs.filter((q) => q.quality === k)).toHaveLength(2);
+      for (const q of qs) {
+        for (const n of q.names) expect(n).toMatch(/^[A-G][♯♭]?$/);
+        expect(q.names.some((n) => ['E♯', 'B♯', 'C♭', 'F♭'].includes(n))).toBe(false);
+        expect(q.midis[0]).toBeGreaterThanOrEqual(52);
+        expect(q.midis[0]).toBeLessThanOrEqual(63);
+        expect(q.choices).toEqual(['maj7', 'min7', 'dom7', 'm7b5']);
+      }
+      expect(earRound(get('hear.dom7'), 'C', 'R', rng(seed)).every((q) => q.kind === 'chordQuality')).toBe(true);
+    }
+  });
+
+  it('marks the kind named, one mark a question', () => {
+    const q = earRound(get('hear.dom7'), 'C', 'R', rng(5))[0] as ChordQualityQuestion;
+    expect(earMarks(q, q.quality)).toEqual({ right: 1, total: 1 });
+    expect(earMarks(q, q.quality === 'major' ? 'minor' : 'major')).toEqual({ right: 0, total: 1 });
+    expect(earMarks(q, null)).toEqual({ right: 0, total: 1 });
   });
 });

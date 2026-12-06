@@ -88,6 +88,8 @@ export const DRILLS: DrillTemplate[] = [
   // Hearing the primary chords: RCM Level 5 names I – IV – I or I – V – I heard twice; four chords is our next step.
   { id: 'hear.cadence', stage: 5, title: 'I – IV – I or I – V – I? (by ear)', recipe: { kind: 'hearChords', chords: 3 }, hands: ['R'], requires: ['prog.1451', 'hear.triad'] },
   { id: 'hear.int5', stage: 5, title: 'Intervals with 6ths, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int4', 'prog.1451'] },
+  // RCM Level 5's chord test: major, minor or dominant 7th, in root position, played once with its notes together.
+  { id: 'hear.dom7', stage: 5, title: 'Major, minor or dominant 7th? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['major', 'minor', 'dom7'] }, hands: ['R'], keys: ['C'], requires: ['hear.triad', 'prog.145v7'] },
   { id: 'hear.int6', stage: 6, title: 'Intervals with 2nds, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int5', 'bass.1451'] },
   { id: 'hear.chords4', stage: 6, title: 'Which chords? Four chords (by ear)', recipe: { kind: 'hearChords', chords: 4 }, hands: ['R'], requires: ['hear.cadence', 'bass.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
@@ -96,6 +98,11 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'minor.updown', stage: 8, title: 'Harmonic minor scale, up and down', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown' }, hands: LRB },
   { id: 'seventh.diatonic', stage: 8, title: 'Seventh chords of the key', recipe: { kind: 'diatonic', sevenths: true }, hands: LRB, requires: ['diatonic'] },
   { id: 'prog7.251', stage: 8, title: 'ii7 – V7 – Imaj7', recipe: { kind: 'progression', numerals: ['ii7', 'V7', 'Imaj7'] }, hands: ['R', 'L'], requires: ['prog.251'] },
+  // Intervals by ear as RCM Levels 7 and 8 add them: the 7ths, then the tritone, so every interval to the octave.
+  { id: 'hear.int7', stage: 8, title: 'Intervals with 7ths, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int6', 'seventh.diatonic'] },
+  { id: 'hear.int8', stage: 8, title: 'Every interval to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int7', 'prog7.251'] },
+  // The seventh chords stage 8 plays, named by ear. Our own step past the RCM's Level 5 test, so not in the stage 8 test.
+  { id: 'hear.sevenths', stage: 8, title: 'Which seventh chord? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['maj7', 'min7', 'dom7', 'm7b5'] }, hands: ['R'], keys: ['C'], requires: ['hear.dom7', 'seventh.diatonic'] },
   { id: 'scale2.updown', stage: 8, title: 'Major scale, two octaves', recipe: { kind: 'scale', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['scale.updown'] },
   { id: 'lh.shell.251', stage: 8, title: 'Left-hand shells: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shell' }, hands: ['L'], requires: ['prog7.251'] },
   { id: 'prog7.1625', stage: 8, title: 'Imaj7 – vi7 – ii7 – V7', recipe: { kind: 'progression', numerals: ['Imaj7', 'vi7', 'ii7', 'V7'] }, hands: ['R', 'L'], requires: ['prog7.251'] },
@@ -146,7 +153,7 @@ export const GATES: GateSpec[] = [
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
   { stage: 4, set: [{ drills: ['diatonic'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['echo.5'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int4'], keys: ['C'], hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
-  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.cadence'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int5'], keys: ['C'], hands: ['R'] }],
+  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.cadence'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int5', 'hear.dom7'], keys: ['C'], hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
   { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }, { drills: ['hear.chords4'], keys: THREE_KEYS, hands: ['R'] }, { drills: ['hear.int6'], keys: ['C'], hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
@@ -157,6 +164,7 @@ export const GATES: GateSpec[] = [
     { drills: ['seventh.diatonic', 'prog7.251'], keys: THREE_KEYS, hands: ['R', 'L'] },
     { drills: ['lh.shell.251'], keys: THREE_KEYS, hands: ['L'] },
     { drills: ['hear.mchords4'], keys: MINOR_KEYS, hands: ['R'] },
+    { drills: ['hear.int8'], keys: ['C'], hands: ['R'] },
   ], sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
 ];
 

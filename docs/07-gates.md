@@ -57,7 +57,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 
 - "Solid" already needs good runs on two different days (`SOLID_RUN`, see HANDOFF).
 - Each stage's test set is listed with its drills, in `packages/curriculum/src/catalog.ts`. It comes from the exit checks in `04-curriculum.md`. For example, stage 1 uses C, G, D, A and F, with each hand and then both hands.
-- Stage 8's exit check ("skill map mostly solid across keys") is not a test, so its set is *our inference*: harmonic minor up and down and i – iv – V – i in A, E and D minor (the boards' first minor keys); two-octave major scales in D, B♭ and E♭ (black-key flat keys, as the boards add around Grade 3); seventh chords and ii7 – V7 – Imaj7 in C, G and F; left-hand shells; and four minor chords by ear. Stage 7 (freestyle) has no drills and no test.
+- Stage 8's exit check ("skill map mostly solid across keys") is not a test, so its set is *our inference*: harmonic minor up and down and i – iv – V – i in A, E and D minor (the boards' first minor keys); two-octave major scales in D, B♭ and E♭ (black-key flat keys, as the boards add around Grade 3); seventh chords and ii7 – V7 – Imaj7 in C, G and F; left-hand shells; four minor chords by ear; and every interval by ear. Stage 7 (freestyle) has no drills and no test.
 - *Inference:* there is no minimum number of days per stage. No source supports one, and the rules below already spread a stage over several days.
 
 ### 2. What a test is
@@ -68,7 +68,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
   - **Reading:** play from the staff only: known drills, and unseen tunes from the sight-reading drills (stages 1 and 2; stage 2 includes A and D minor).
-  - **Listening:** say major or minor by ear, play back a short tune heard twice, clap back a rhythm, name an interval, or name I, IV and V in a progression.
+  - **Listening:** say major or minor by ear, play back a short tune heard twice, clap back a rhythm, name an interval, name a chord's kind, or name I, IV and V in a progression.
 - **Tempo items** must be played at or above the stage's minimum tempo:
 
   | Stage | Minimum tempo | Based on |
@@ -152,8 +152,10 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style
   (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference; both again
   with i, iv and V in minor keys in stage 8). Stages 1 to 6 also name intervals, adding them as RCM Levels 1 to 6
-  do (3rds; 5th; 4th; octave; 6ths, then heard together; 2nds), named or played back from any key. A round
-  (6 questions, 3 tunes, 6 cadences, 4 progressions or 8 intervals) is one run. Stages 1 to 6 and 8 have a listening section of 2
+  do (3rds; 5th; 4th; octave; 6ths, then heard together; 2nds), named or played back from any key; stage 8 adds
+  the 7ths and the tritone (Levels 7 and 8). Stage 5 names a chord's kind, major, minor or dominant 7th, heard
+  once with its notes together (Level 5); stage 8 practises the four seventh chords it plays. A round
+  (6 questions, 3 tunes, 6 cadences, 4 progressions, 8 intervals or 8 chords) is one run. Stages 1 to 6 and 8 have a listening section of 2
   items; stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line
   beside the playing drills.

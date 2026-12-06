@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type ChordsQuestion, type IntervalQuestion, type RhythmQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
-import { intervalOf } from '@ppt/theory';
+import { type ChordQualityQuestion, type ChordsQuestion, type IntervalQuestion, type RhythmQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
+import { CHORD_NAME, intervalOf } from '@ppt/theory';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
 import { fakeMidi, sendMidi, tapAt } from './midi';
@@ -212,6 +212,51 @@ test.describe('Listening', () => {
       await page.clock.runFor(10_000);
       const from = q.direction === 'up' ? 48 : 84;
       await play(from, q.direction === 'up' ? from + q.semitones : from - q.semitones);
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
+  test('which seventh chord: named with buttons, its notes shown on the keys after, a quarter right by always saying major 7th', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('Which seventh chord? (by ear)').click();
+    await expect(page.locator('.ear-heading')).toHaveText('What kind of chord?');
+    await expect(page.locator('.ear-what')).toHaveText('A chord, its notes played together once, with its root at the bottom. Name it: major 7th, minor 7th, dominant 7th or half-diminished 7th.');
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    await expect(answers.getByRole('button')).toHaveText(['Major 7th', 'Minor 7th', 'Dominant 7th', 'Half-diminished 7th']);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (let i = 0; i < 8; i++) {
+      await answers.getByRole('button', { name: 'Major 7th', exact: true }).click();
+      await expect(page.locator('.ear-status')).toContainText(
+        /^(✓ Right: [A-G][♯♭]?maj7 \(([A-G][♯♭]? ){3}[A-G][♯♭]?\), a major 7th chord\.|✗ It was \S+ \(.*\), an? (minor|dominant|half-diminished) 7th chord; you said major 7th\. An? (minor|dominant|half-diminished) 7th is)/);
+      await expect(page.locator('.kb .key.target')).toHaveCount(4);              // the chord's four notes, named, on the keys
+      await expect(page.locator('.kb .key.target .nm').first()).not.toBeEmpty();
+      if (i === 0) {
+        const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+        expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+      }
+      await page.getByRole('button', { name: i < 7 ? 'Next question' : 'Finish' }).click();
+    }
+    await expect(page.locator('.summary')).toContainText('25% right.');            // each kind twice in a round of 8
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['hear.sevenths.C.R']).toMatchObject({ attempts: 1, recent: [0.25] });
+  });
+
+  test('major, minor or dominant 7th in the stage 5 test: no marks until the end, scored in the listening section', async ({ app: _app, page }) => {
+    const startedAt = 1_765_500_000_000;
+    await oneItemTest(page, { drill: 'hear.dom7', key: 'C', hand: 'R', skill: 'hear.dom7.C.R', see: 'listening', stage: 5, timing: 'wait' }, 5, startedAt);
+    await expect(page.locator('.ear-heading')).toHaveText('What kind of chord?');
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    await expect(answers.getByRole('button')).toHaveText(['Major', 'Minor', 'Dominant 7th']);
+    const round = earRound(drillById('hear.dom7')!, 'C', 'R', seeded(startedAt)) as ChordQualityQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (const [i, q] of round.entries()) {
+      await page.clock.runFor(10_000);
+      await expect(page.locator('.ear-status')).toHaveText('Major, minor or dominant 7th?');
+      const name = CHORD_NAME[q.quality];
+      await answers.getByRole('button', { name: name[0].toUpperCase() + name.slice(1), exact: true }).click();
+      await expect(page.locator('.kb .key.target')).toHaveCount(0);              // nothing shown in a test
+      if (i < round.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
     }
     await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');

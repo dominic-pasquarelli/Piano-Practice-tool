@@ -1,7 +1,7 @@
 import type { Exercise, ExpectedNote, Step } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
-  type DiatonicChord, type ScaleType, type Spelled, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
+  type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
@@ -58,7 +58,9 @@ export type Recipe =
    * Listening: the app plays two notes one after the other, going up or down, and with `together` then both at once;
    * the player names the interval from `intervals` (sizes in semitones). As the RCM's ear tests, level by level.
    */
-  | { kind: 'hearInterval'; intervals: number[]; together?: boolean };
+  | { kind: 'hearInterval'; intervals: number[]; together?: boolean }
+  /** Listening: the app plays a chord once, its notes together in root position; the player names its quality. */
+  | { kind: 'hearChordQuality'; qualities: ChordQuality[] };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -98,7 +100,7 @@ export interface DrillTemplate {
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
-const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChords', 'clapBack', 'hearInterval'];
+const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality'];
 export const isListening = (t: DrillTemplate): boolean => LISTENING_KINDS.includes(t.recipe.kind);
 /** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
 export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
@@ -109,7 +111,7 @@ export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === '
 export type DrillLine = 'play' | 'ear' | 'sight';
 export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : 'play');
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
-export const handFree = (t: DrillTemplate): boolean => (['hearQuality', 'hearChords', 'clapBack', 'hearInterval'] as Recipe['kind'][]).includes(t.recipe.kind);
+export const handFree = (t: DrillTemplate): boolean => (['hearQuality', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality'] as Recipe['kind'][]).includes(t.recipe.kind);
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
 export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
@@ -250,6 +252,15 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       what: recipe.together ? 'name it, heard one note after the other, then together' : 'name it, heard going up or down',
       kind: 'sequence',
     };
+    case 'hearChordQuality': {
+      const names = recipe.qualities.map((q) => CHORD_NAME[q]);
+      const list = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+      return {
+        title: names.every((n) => n.endsWith('7th')) ? 'Which seventh chord?' : `${list[0].toUpperCase()}${list.slice(1)}?`,
+        what: 'name it, heard once with its notes together',
+        kind: 'sequence',
+      };
+    }
     case 'sightRead': return {
       title: `Sight-reading in ${k} ${mode}`,
       what: recipe.level === 1 ? 'a new tune each time, read from the staff' : 'a new tune each time, with rhythms',
@@ -422,6 +433,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'hearChords':
     case 'clapBack':
     case 'hearInterval':
+    case 'hearChordQuality':
       // Harmonic minor's first five notes are the minor five-finger position.
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;

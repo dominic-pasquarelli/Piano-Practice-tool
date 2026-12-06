@@ -4,7 +4,7 @@ import {
   countBars, earAccuracy, earClicks, earMarks, earRound, earSound, expand, minorTonic, notesToAnswer, playedInterval, tapBeats,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
-import { intervalOf, intervalsText, noteName, parseNote, spellMidi } from '@ppt/theory';
+import { CHORD_NAME, type ChordQuality, intervalOf, intervalsText, noteName, parseNote, spellMidi } from '@ppt/theory';
 import { type KeyMark, Keyboard, keyNamer } from '@ppt/ui';
 import { type Playing, playHeard } from './earPlayer';
 import { useNotes } from './hooks';
@@ -33,15 +33,31 @@ const INTERVAL_TIP: Record<number, string> = {
   3: 'A minor 3rd is the darker third: the first and third notes of the minor five-finger pattern.',
   4: 'A major 3rd is the brighter third: do to mi, the first and third notes of the major five-finger pattern.',
   5: 'A perfect 4th is do to fa, or sol up to the do above, like a bass line going from V home to I.',
+  6: 'A tritone is three whole steps, fa up to ti: it splits the octave in half and sounds restless, wanting to resolve.',
   7: 'A perfect 5th is do to sol, the first and last notes of the five-finger pattern: open and hollow.',
   8: 'A minor 6th is mi up to the do above: a major 3rd turned upside down.',
   9: 'A major 6th is do up to la, the sixth note of the major scale: a minor 3rd turned upside down.',
+  10: 'A minor 7th is sol up to the fa above, the top of a dominant 7th chord: a whole step short of the octave.',
+  11: 'A major 7th is do up to ti, a half step short of the octave: it leans hard up to the do above.',
   12: 'An octave is the same note name, eight notes higher or lower: the two almost sound like one.',
 };
-/** An interval's name to start a sentence or a button: "Minor 3rd". */
-const intervalLabel = (semitones: number): string => { const n = intervalOf(semitones).name; return n[0].toUpperCase() + n.slice(1); };
-/** "a minor 3rd", "an octave". */
-const anInterval = (semitones: number): string => { const n = intervalOf(semitones).name; return `${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n}`; };
+/** What to listen for in each kind of chord, from what the player has already played. */
+const CHORD_QUALITY_TIP: Partial<Record<ChordQuality, string>> = {
+  major: 'A major chord is bright and settled: a major 3rd, then a minor 3rd on top.',
+  minor: 'A minor chord is darker: a minor 3rd, then a major 3rd on top.',
+  dom7: 'A dominant 7th is a major chord with a minor 7th on top. It sounds unfinished and pulls onward, like V7 going home to I.',
+  maj7: 'A major 7th is a major chord with a major 7th on top, a half step below the root: soft and dreamy, with no pull.',
+  min7: 'A minor 7th is a minor chord with a minor 7th on top: mellow, darker than the dominant 7th and without its pull.',
+  m7b5: 'A half-diminished 7th is a diminished triad with a minor 7th on top: dark and tense, like iiø7 in a minor key.',
+};
+/** A name to start a sentence or a button: "Minor 3rd", "Dominant 7th". */
+const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
+/** "a minor 3rd", "an octave", "an augmented". */
+const an = (s: string): string => `${/^[aeiou]/.test(s) ? 'an' : 'a'} ${s}`;
+const intervalLabel = (semitones: number): string => capital(intervalOf(semitones).name);
+const anInterval = (semitones: number): string => an(intervalOf(semitones).name);
+/** A list of choices in words: "major, minor or dominant 7th". */
+const orList = (words: string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words.join(''));
 /** Numerals read out by screen readers, which would otherwise say "I V" as letters and "i" as "eye". */
 const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five', i: 'minor one', iv: 'minor four' };
 const progressionText = (ns: string[]): string => ns.join(' – ');
@@ -49,6 +65,30 @@ const progressionText = (ns: string[]): string => ns.join(' – ');
 /** The numerals the player said for each chord, the given ones filled in: I – IV – ? – ?. */
 const saidFor = (q: ChordsQuestion, named: string[]): (string | undefined)[] =>
   q.numerals.map((n, i) => { const k = q.asked.indexOf(i); return k < 0 ? n : named[k]; });
+
+export interface ChoicesProps<T extends string | number> {
+  choices: T[];
+  label: (choice: T) => string;
+  /** The player's answer, if any. */
+  given: unknown;
+  /** Once marked, the right choice is shown as right and a wrong answer struck through. */
+  marked: boolean;
+  right: T;
+  disabled: boolean;
+  onPick: (choice: T) => void;
+}
+
+/** Answers to pick one of, as buttons: an interval's name, a chord's kind. */
+function Choices<T extends string | number>({ choices, label, given, marked, right, disabled, onPick }: ChoicesProps<T>): ReactElement {
+  return (
+    <div className="ear-choices" role="group" aria-label="Your answer">
+      {choices.map((c) => {
+        const shown = !marked ? '' : c === right ? 'right' : given === c ? 'wrong' : '';
+        return <button key={c} className={`btn ${shown}`} aria-pressed={given === c} disabled={disabled} onClick={() => onPick(c)}>{label(c)}</button>;
+      })}
+    </div>
+  );
+}
 
 /** A progression with the chords named so far: I – IV – ? – ?. */
 function ChordSlots({ q, named, reveal }: { q: ChordsQuestion; named: string[]; reveal: boolean }): ReactElement {
@@ -175,12 +215,13 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const handWord = HAND_LABEL[hand].toLowerCase();
   const recipe = template.recipe;
   const heading = q.kind === 'quality' ? 'Major or minor?' : q.kind === 'tune' ? 'Play it back' : q.kind === 'rhythm' ? 'Clap it back'
-    : q.kind === 'interval' ? 'Which interval?' : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
+    : q.kind === 'interval' ? 'Which interval?' : q.kind === 'chordQuality' ? 'What kind of chord?' : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
   const what = recipe.kind === 'hearQuality'
     ? recipe.of === 'five' ? 'A five-finger pattern, then its chord. Is it major or minor?' : 'A triad of the key, one note at a time and then together. Is it major or minor?'
     : q.kind === 'rhythm'
       ? `A bar of clicks counts you in, then a rhythm of ${q.onsets.length} notes on one key. Tap it back on any key, at your own speed.`
     : q.kind === 'interval' ? intervalWhat(q)
+    : q.kind === 'chordQuality' ? `A chord, its notes played together once, with its root at the bottom. Name it: ${orList(q.choices.map((c) => CHORD_NAME[c]))}.`
     : q.kind === 'chords' ? chordsWhat(q, q.mode === 'minor' ? noteName(parseNote(minorTonic(keyName))) : key)
       : `First the key chord of ${key} major, then a tune of ${q.kind === 'tune' ? q.tune.length : 0} notes, twice. Play it back with your ${handWord}: it starts on the key note, ${key}.`;
 
@@ -191,11 +232,12 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     : phase === 'answer' ? answerPrompt(q, played.length, named.length)
     : markedText(q, given, marks, spell);
 
-  // After a tune is marked in practice, light it on the keys with its fingers; after an interval, its two notes.
+  // After a tune is marked in practice, light it on the keys with its fingers; after an interval or a chord, its notes.
   const lit = new Map<number, KeyMark>();
-  if (!test && phase === 'marked' && q.kind === 'interval') for (const m of q.midis) lit.set(m, { state: 'target', hand: 'R' });
-  // An interval's two keys are named as the question spells them (G♭ above E♭, not F♯); the other keys stay blank.
-  const labelOf = q.kind === 'interval' ? (m: number): string => q.names[q.midis.indexOf(m)] ?? '' : nameOf;
+  const heardNotes = q.kind === 'interval' || q.kind === 'chordQuality' ? q : null;
+  if (!test && phase === 'marked' && heardNotes) for (const m of heardNotes.midis) lit.set(m, { state: 'target', hand: 'R' });
+  // Those keys are named as the question spells them (G♭ above E♭, not F♯); the other keys stay blank.
+  const labelOf = heardNotes ? (m: number): string => heardNotes.names[heardNotes.midis.indexOf(m)] ?? '' : nameOf;
   if (!test && phase === 'marked' && q.kind === 'tune') {
     const fingerOf = new Map(position.steps.map((s) => [s.expect[0].midi, s.expect[0]]));
     for (const n of q.tune) { const e = fingerOf.get(n.midi); lit.set(n.midi, { state: 'target', hand: e?.hand ?? 'R', finger: e?.finger ?? 1 }); }
@@ -224,16 +266,8 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
           </div>
         ) : q.kind === 'interval' ? (
           <>
-            <div className="ear-choices" role="group" aria-label="Your answer">
-              {q.choices.map((s) => {
-                const shown = phase === 'marked' ? (s === q.semitones ? 'right' : given === s ? 'wrong' : '') : '';
-                return (
-                  <button key={s} className={`btn ${shown}`} aria-pressed={given === s} disabled={phase !== 'answer' && phase !== 'playing'} onClick={() => answer(s)}>
-                    {intervalLabel(s)}
-                  </button>
-                );
-              })}
-            </div>
+            <Choices choices={q.choices} label={intervalLabel} given={given} marked={phase === 'marked'} right={q.semitones}
+              disabled={phase !== 'answer' && phase !== 'playing'} onPick={answer} />
             <div className="ear-play">
               <span>Or play it back on the keys, from any note</span>
               <span className="ear-notes" aria-hidden="true">
@@ -241,6 +275,9 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
               </span>
             </div>
           </>
+        ) : q.kind === 'chordQuality' ? (
+          <Choices choices={q.choices} label={(c) => capital(CHORD_NAME[c])} given={given} marked={phase === 'marked'} right={q.quality}
+            disabled={phase !== 'answer' && phase !== 'playing'} onPick={answer} />
         ) : q.kind === 'chords' ? (
           <>
             <ChordSlots q={q} named={phase === 'marked' && Array.isArray(given) ? given.map(String) : named} reveal={phase === 'marked'} />
@@ -276,6 +313,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
           {q.kind === 'rhythm' ? 'Tap once it has finished. Your speed is up to you: the rhythm is marked, not the tempo. ' : ''}
           {q.kind === 'interval' ? 'To play it back, wait until it has finished, then play the two notes going the same way, from any key. ' : ''}
           {q.kind === 'interval' && !test ? 'Once you answer, the two notes heard light up on the keys, so you can see the distance. ' : ''}
+          {q.kind === 'chordQuality' && !test ? 'Once you answer, the chord\'s notes light up on the keys: try playing it, and the others, yourself. ' : ''}
           {test ? 'No marks until the end: the first answer counts.' : 'Space plays the first question and goes to the next one.'}
         </p>
       </section>
@@ -312,6 +350,7 @@ function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
     if (notes) return `${notes} of 2 notes played`;
     return q.choices.length === 2 ? `${intervalLabel(q.choices[0])} or ${intervalOf(q.choices[1]).name}?` : 'Which interval?';
   }
+  if (q.kind === 'chordQuality') return `${capital(orList(q.choices.map((c) => CHORD_NAME[c])))}?`;
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
   if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);
@@ -330,6 +369,12 @@ function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: num
       : notes.length >= 2 ? `you played ${spell(notes[0])} to ${spell(notes[1])}, ${shapeText(playedInterval(notes)!)}` : 'no answer';
     if (all) return typeof given === 'number' ? `✓ Right: ${heard}.` : `✓ Right: ${heard}; ${answered}.`;
     return `✗ It was ${heard}; ${answered}. ${INTERVAL_TIP[q.semitones] ?? ''}`.trim();
+  }
+  if (q.kind === 'chordQuality') {
+    const heard = `${q.symbol} (${q.names.join(' ')}), ${an(CHORD_NAME[q.quality])} chord`;
+    if (all) return `✓ Right: ${heard}.`;
+    const said = typeof given === 'string' ? `you said ${CHORD_NAME[given as ChordQuality] ?? given}` : 'no answer';
+    return `✗ It was ${heard}; ${said}. ${CHORD_QUALITY_TIP[q.quality] ?? ''}`.trim();
   }
   if (q.kind === 'chords') {
     const heard = `${progressionText(q.numerals)} (${q.names.join(' ')})`;
