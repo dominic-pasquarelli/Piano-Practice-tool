@@ -156,8 +156,8 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
           ...s.ringing.filter((n) => endOf(n) < span.to).map((n) => ({ beat: endOf(n), on: false, n })),
         ].sort((a, b) => a.beat - b.beat || Number(a.on) - Number(b.on));
         for (const e of events) {
-          if (e.on) audio.noteOn(e.n.midi, CALL_VELOCITY, at(e.beat));
-          else audio.noteOff(e.n.midi, at(e.beat));
+          if (e.on) audio.call.noteOn(e.n.midi, CALL_VELOCITY, at(e.beat));
+          else audio.call.noteOff(e.n.midi, at(e.beat));
         }
         s.ringing = s.ringing.filter((n) => endOf(n) >= span.to);
       },
@@ -189,7 +189,7 @@ export function useCallResponse(jam: Jam, mode: CallMode, onJudged?: (r: CallRes
         if (s.answerFrom != null && playhead >= s.answerFrom) { s.answerFrom = null; s.answer = []; s.answerAt = []; s.answering = true; }
       },
       stop() {
-        st.current.ringing.forEach((n) => audio.noteOff(n.midi));   // started, or about to, and not yet stopped
+        audio.call.allOff();                                          // including notes due to start or stop later
         st.current = fresh();
         litKey = '';
         setPhase(null);

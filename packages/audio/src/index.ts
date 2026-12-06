@@ -73,8 +73,8 @@ export type PianoVoice = 'sampled' | 'synth';
 /** Where the samples are: not asked for yet, loading, ready, or failed (the synth plays instead). */
 export type SampleStatus = 'off' | 'loading' | 'ready' | 'failed';
 
-/** The player's instrument and the quieter one for accompaniment, of one kind. */
-interface Pair { main: Instrument; backing: Instrument }
+/** The player's instrument, the quieter one for accompaniment, and one for the app's own phrases, of one kind. */
+interface Voicing { main: Instrument; backing: Instrument; call: Instrument }
 
 /**
  * Owns the AudioContext (created lazily, on the first user gesture), the instruments and the metronome click.
@@ -86,8 +86,9 @@ export class AudioEngine implements Instrument {
   private backingGain: GainNode | null = null;
   private instrument: Instrument | null = null;
   private accompaniment: Instrument | null = null;
-  private synth: Pair | null = null;
-  private sampled: Pair | null = null;
+  private caller: Instrument | null = null;
+  private synth: Voicing | null = null;
+  private sampled: Voicing | null = null;
   private samples: { set: SampleSet; load: SampleLoader } | null = null;
   private _voice: PianoVoice = 'synth';
   private _sampleStatus: SampleStatus = 'off';
@@ -104,6 +105,16 @@ export class AudioEngine implements Instrument {
     allOff: () => this.accompaniment?.allOff(),
   };
 
+  /**
+   * A voice for phrases the app plays itself (Jam's calls), at the player's level but separate from the
+   * player's voice, so a call note and a key the player holds at the same pitch never cut each other off.
+   */
+  readonly call: Instrument = {
+    noteOn: (midi, velocity, when) => { this.resume(); this.caller?.noteOn(midi, velocity, when); },
+    noteOff: (midi, when) => this.caller?.noteOff(midi, when),
+    allOff: () => this.caller?.allOff(),
+  };
+
   /** Create or resume the context. Must be called from a user gesture at least once. */
   resume(): void {
     if (typeof AudioContext === 'undefined') return;
@@ -114,7 +125,7 @@ export class AudioEngine implements Instrument {
       this.master.connect(limiter).connect(this.ctx.destination);
       this.backingGain = this.ctx.createGain();
       this.backingGain.connect(this.master);
-      this.synth = { main: new SynthPiano(this.ctx, this.master), backing: new SynthPiano(this.ctx, this.backingGain) };
+      this.synth = { main: new SynthPiano(this.ctx, this.master), backing: new SynthPiano(this.ctx, this.backingGain), call: new SynthPiano(this.ctx, this.master) };
       this.pickInstruments();
       this.applyLevels();
       if (this._voice === 'sampled') this.loadSampled();
@@ -154,7 +165,11 @@ export class AudioEngine implements Instrument {
     this.setStatus('loading');
     loadSamples(ctx, samples.set, samples.load).then(
       (buffers) => {
-        this.sampled = { main: new SampledPiano(ctx, master, samples.set, buffers), backing: new SampledPiano(ctx, backingGain, samples.set, buffers) };
+        this.sampled = {
+          main: new SampledPiano(ctx, master, samples.set, buffers),
+          backing: new SampledPiano(ctx, backingGain, samples.set, buffers),
+          call: new SampledPiano(ctx, master, samples.set, buffers),
+        };
         this.setStatus('ready');
         this.pickInstruments();
       },
@@ -162,14 +177,16 @@ export class AudioEngine implements Instrument {
     );
   }
 
-  /** Point the player's and the accompaniment's notes at the chosen voice, silencing the one being left. */
+  /** Point the player's, the accompaniment's and the calls' notes at the chosen voice, silencing the one being left. */
   private pickInstruments(): void {
     const use = this._voice === 'sampled' && this.sampled ? this.sampled : this.synth;
     if (!use || use.main === this.instrument) return;
     this.instrument?.allOff();
     this.accompaniment?.allOff();
+    this.caller?.allOff();
     this.instrument = use.main;
     this.accompaniment = use.backing;
+    this.caller = use.call;
   }
 
   get muted(): boolean { return this._muted; }
