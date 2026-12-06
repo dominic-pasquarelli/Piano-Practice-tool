@@ -67,5 +67,5 @@ export function prerequisites(ref: SkillRef): SkillRef[] {
  * and hands instead of finishing all twelve keys of one drill before the next drill appears.
  */
 export const SKILL_ORDER: SkillRef[] = CURRICULUM.flatMap((d, di) =>
-  keysOf(d).flatMap((key) => { const ki = KEY_ORDER.indexOf(key); return d.hands.map((hand, hi) => ({ ref: { drill: d.id, key, hand }, rank: [di + ki + hi, di, ki, hi] })); }),
+  keysOf(d).flatMap((key, ki) => { return d.hands.map((hand, hi) => ({ ref: { drill: d.id, key, hand }, rank: [di + ki + hi, di, ki, hi] })); }),
 ).sort((a, b) => a.rank.reduce((acc, v, i) => acc || v - b.rank[i], 0)).map((x) => x.ref);

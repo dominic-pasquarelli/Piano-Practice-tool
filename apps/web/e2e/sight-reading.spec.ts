@@ -8,7 +8,7 @@ const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F
 /** The notes on the staff, read from its description for screen readers ("…: C 4, E 4, D 4."). */
 async function staffNotes(page: Page): Promise<string[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
-  return label.split(': ')[1].split('.')[0].split(', ');
+  return label.match(/ steps?: ([^.]+)\./)![1].split(', ');
 }
 
 test.describe('Sight-reading', () => {
@@ -43,6 +43,23 @@ test.describe('Sight-reading', () => {
     }
     expect(changed).toBe(true);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toHaveCount(0);
+  });
+
+  test('minor tunes: read in the minor key signature and played in the minor position', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('Sight-reading: minor tunes').click();
+    await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D', exact: true }).click();
+    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble staff, key signature of 1 flat: B flat, [34]\/4 time\. \d+ steps: /);
+    await expect(page.locator('.kb .key.target')).toHaveCount(0);
+
+    // D minor's five notes, D E F G A, from middle C's octave.
+    const keyFor: Record<string, string> = { 'D 4': 's', 'E 4': 'd', 'F 4': 'f', 'G 4': 'g', 'A 4': 'h' };
+    const notes = await staffNotes(page);
+    expect(notes.every((n) => n in keyFor)).toBe(true);
+    await app.tap(notes.map((n) => keyFor[n]).join(''));
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['sight.minor.D.R']).toMatchObject({ attempts: 1, recent: [1] });
   });
 
   test('in a stage test, a sight-reading item is an unseen tune, the same one if the test is resumed', async ({ app, page }) => {

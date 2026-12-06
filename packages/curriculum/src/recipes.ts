@@ -46,9 +46,9 @@ export type Recipe =
   | { kind: 'hearChords'; chords: number; mode?: Mode }
   /**
    * Sight-reading: a new tune in the five-finger position every run, read from the staff (sightReading.ts). The
-   * tune comes from the `variant` passed to `expand`.
+   * tune comes from the `variant` passed to `expand`. In minor it is in the key's parallel minor.
    */
-  | { kind: 'sightRead'; level: SightLevelId }
+  | { kind: 'sightRead'; level: SightLevelId; mode?: Mode }
   /**
    * Listening: the app counts in a bar, then plays a rhythm of two bars on one note; the player taps it back on
    * any key. Rhythms are those of sight-reading at `level`.
@@ -234,7 +234,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       kind: 'sequence',
     };
     case 'sightRead': return {
-      title: `Sight-reading in ${k} major`,
+      title: `Sight-reading in ${k} ${mode}`,
       what: recipe.level === 1 ? 'a new tune each time, read from the staff' : 'a new tune each time, with rhythms',
       kind: 'sequence',
     };
@@ -409,7 +409,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       break;
     // A tune in the five-finger position: each note is the position's step for its degree, lasting its length.
     case 'sightRead': {
-      const position = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
+      const position = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       const tune = sightTune(SIGHT_LEVELS[recipe.level], seeded(opts.variant ?? 0));
       steps = tune.degrees.map((deg, i) => ({ ...position[deg], dur: tune.durs[i] }));
       meter = tune.meter;

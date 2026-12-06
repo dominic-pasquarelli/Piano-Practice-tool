@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, drillById, expand, isSightReading, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
+  DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
 } from './index';
 
 const get = (id: string) => drillById(id)!;
@@ -59,7 +59,7 @@ describe('sight-reading tunes', () => {
 
 describe('sight-reading drills', () => {
   it('run on their own unlock line, and their names say so', () => {
-    expect(DRILLS.filter(isSightReading).map((d) => d.id)).toEqual(['sight.five', 'sight.rhythm']);
+    expect(DRILLS.filter(isSightReading).map((d) => d.id)).toEqual(['sight.five', 'sight.rhythm', 'sight.minor']);
     expect(lineOf(get('sight.five'))).toBe('sight');
     expect(lineOf(get('scale.up'))).toBe('play');
     expect(skillTitle('sight.five.G.L')).toBe('Sight-reading in G major, left hand');
@@ -79,5 +79,22 @@ describe('sight-reading drills', () => {
     expect(left.steps.map((s) => s.expect[0].finger)).toEqual(left.steps.map((s) => 5 - (s.expect[0].midi === 48 ? 0 : [48, 50, 52, 53, 55].indexOf(s.expect[0].midi))));
     expect(expand(get('sight.five'), 'C', 'R', { variant: 4 }).steps).not.toEqual(expand(get('sight.five'), 'C', 'R', { variant: 5 }).steps);
     expect(expand(get('scale.up'), 'C', 'R').meter).toBeUndefined();
+  });
+
+  it('minor tunes are in the minor five-finger position of the key’s parallel minor, with its key signature', () => {
+    const ex = expand(get('sight.minor'), 'A', 'R', { variant: 7 });
+    const tune = sightTune(SIGHT_LEVELS[2], seeded(7));
+    expect(ex.steps.map((s) => s.expect[0].midi)).toEqual(tune.degrees.map((d) => [69, 71, 72, 74, 76][d]));
+    expect(skillTitle('sight.minor.D.L')).toBe('Sight-reading in D minor, left hand');
+    expect(skillTitle('sight.minor.Db.R')).toBe('Sight-reading in C♯ minor, right hand');
+    // D minor: one flat, the same signature as the minor scale drills.
+    expect(expand(get('sight.minor'), 'D', 'R', { variant: 1 }).signature).toEqual(expand(get('minor.up'), 'D', 'R').signature);
+    // Its first skill follows major tunes with rhythm and the minor five-finger pattern; the next key follows the one before.
+    // Reading starts in A minor (no sharps or flats), then D minor, as the exam boards do; not in C minor's three flats.
+    expect(prerequisites({ drill: 'sight.minor', key: 'A', hand: 'R' })).toEqual([{ drill: 'sight.rhythm', key: 'C', hand: 'R' }, { drill: 'five.minor', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'sight.minor', key: 'D', hand: 'R' })).toEqual([{ drill: 'sight.minor', key: 'A', hand: 'R' }]);
+    expect(keysOf(get('sight.minor'))).toHaveLength(12);
+    const offered = SKILL_ORDER.filter((r) => r.drill === 'sight.minor').map((r) => r.key);
+    expect(offered.slice(0, 6)).toEqual(['A', 'A', 'D', 'D', 'E', 'E']);
   });
 });
