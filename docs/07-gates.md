@@ -2,7 +2,17 @@
 
 **Goal:** you can only move on once a skill has stuck, not after copying lit keys for an afternoon. Things already learned keep getting checked, so they are not quietly forgotten.
 
-**Status:** a draft for review. The decisions marked **Owner** are open questions for the owner. A rule marked *Inference* is our own reasoning from the research, not something a source states.
+**Status:** the owner decided on the following, in December 2026.
+
+- **Pass rule:** pass twice, on two different days.
+- **Pass mark:** 90% in every section.
+- **Send-back:** two strikes.
+- **Sections:** memory, reading and listening.
+- **Each section can be practised on its own.**
+- **Individual practice and global practice** (see section 8).
+- **Plenty of ways to practise at every stage,** so a long stay on one stage stays interesting.
+
+A rule marked *Inference* is our own reasoning from the research, not something a source states.
 
 ## What the research says
 
@@ -54,7 +64,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **Mixed order.** About ten items, in random order, with keys and hands drawn at random from the test set.
 - **No help while playing.** No lit keys, no waterfall and no note names. The metronome stays on.
 - **First attempt counts.** You see the score at the end, not after each note.
-- **Sections by condition** (**Owner**):
+- **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
   - **Reading:** play from the staff only.
   - **Listening:** say major or minor by ear, or play back a short tune heard twice.
@@ -70,13 +80,13 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 
 ### 3. Passing
 
-- **The pass mark is per section** (**Owner**, proposed 90% of notes right with no restarts). Each section must pass on its own. This is stricter than the exam boards on purpose.
-- **When passes count** (**Owner**, proposed: pass twice, on two different days). Each attempt must come at least 20 hours after you last practised those items with help.
+- **The pass mark is per section:** 90% of notes right, with no restarts. Each section must pass on its own. This is stricter than the exam boards on purpose.
+- **A stage counts as passed after two passes on two different days.** Each attempt must come at least 20 hours after you last practised those items with lit keys.
 - **A failed test is never a penalty.** You are shown the items that missed. Each becomes a short "refresh" drill, and you can retake the test from the next day.
 
 ### 4. Earlier material and being sent back
 
-**Owner:** what happens when earlier items fail. The proposal is two strikes:
+When earlier items fail, they get two strikes:
 
 1. **First miss.** The missed items join your sessions as refresh drills.
 2. **Second miss, on another day.** That earlier stage's test reopens. The current stage's test waits until it is passed again.
@@ -98,7 +108,24 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **Test screen:** shows one item at a time with no hints. At the end you get a score for each section, the items that missed, and when you can try again.
 - **Stats:** shows tests passed and the date of each.
 
-### 7. Build plan (modules)
+### 7. Ways to practise: individual and global
+
+- **What you see and how you are timed are two separate choices.** Every drill can be practised in any combination:
+  - **What you see:**
+    - *Keys:* lit keys, waterfall, names and staff. This is guided practice.
+    - *Staff only:* reading.
+    - *Nothing:* from memory.
+  - **Timing:** *Wait* or *Tempo*.
+  - **Listening** drills train the listening section.
+- **What counts as guided.** Only practice with lit keys counts as guided for the 20-hour rule. Reading, memory and listening practice never delay a test.
+- **Individual practice** works on one stage or one skill.
+  - It cycles through formats: lit keys, then staff only, then memory, then a tempo ladder, then mixed keys and hands. The point is that time spent on a stage feels varied, not repetitive.
+- **Global practice** covers every stage whose test you have taken.
+  - It picks the next item adaptively. Weak items come up more often: low recent accuracy, misses in tests or spot checks, and items not played for the longest time.
+  - It keeps cycling through stages, drills, keys, hands and sections, so practice stays mixed. Research shows that mixing beats repeating one thing.
+  - Areas that need work are named, for example "stage 2 scales, left hand, from memory".
+
+### 8. Build plan (modules)
 
 - **`packages/curriculum`:** each stage's test set, tempos and sections, as data.
 - **A new `packages/gates`, pure functions:**
@@ -111,7 +138,13 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **`packages/progress`:** a store for test results, kept separate from skill records.
 - **`packages/session`:** offers tests, spot checks and refresh drills. The next stage unlocks only once the stage's test has passed.
 - **`apps/web`:** the test screen, plus the gate shown on the skill map and on Home.
-- **Listening items** need new drill kinds: say major or minor, and play back a tune. They can come after the first version if the owner prefers.
+- **Listening items** need new drill kinds: say major or minor, and play back a tune.
+- **Build order:**
+  1. Split what you see from timing in Practice, and record guided practice.
+  2. The gates logic and its data.
+  3. The test screen, with the gate shown on the skill map and Home.
+  4. Individual and global practice.
+  5. Listening drills and the listening section.
 
 ## Sources
 
