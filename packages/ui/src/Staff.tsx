@@ -8,8 +8,8 @@ export interface StaffProps {
   steps: Step[];
   status: (StepStatus | undefined)[];
   current: number | null;
-  /** Text above each step: finger numbers (as printed music does for lines) or the step label (chord symbols). */
-  labels: 'fingers' | 'names';
+  /** Text above each step: finger numbers (as printed music does for lines), the step label (chord symbols), or none (reading practice). */
+  labels: 'fingers' | 'names' | 'none';
   /** Key signature after the clef. Without one, every accidental is written on its note. */
   signature?: KeySignature;
   /** Most steps on one line. Longer drills are shown a page at a time, turning as the current step moves on. */

@@ -7,7 +7,7 @@ test.describe('Curriculum drills', () => {
 
   test('finding notes hides the keys and the staff, whatever the mode', async ({ app, page }) => {
     await app.drill('Find the notes').click();
-    await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Wait' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Wait' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.kb .key.target')).toHaveCount(0);
     await expect(page.locator('.staff')).toHaveCount(0);
     await expect(app.prompt).toHaveText('C');

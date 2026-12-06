@@ -32,6 +32,14 @@ describe('progress', () => {
     expect(s.mastery('x', day(1, 9))).toBe('solid');
     expect(solidAfterAnotherDay(s.get('x'))).toBe(false);
   });
+  it('remembers when a skill was last practised with help on the keys, from whole runs and parts', () => {
+    let r = applyAttempt(undefined, 'x', { accuracy: 1, mode: 'wait', at: 100, guided: true });
+    r = applyAttempt(r, 'x', { accuracy: 1, mode: 'recall', at: 200 });
+    expect(r.lastGuided).toBe(100);
+    r = applyAttempt(r, 'x', { accuracy: 1, mode: 'wait', at: 300, weight: 0.3, guided: true });
+    expect(r.lastGuided).toBe(300);
+    expect(applyAttempt(undefined, 'y', { accuracy: 1, mode: 'wait', at: 1 }).lastGuided).toBeUndefined();
+  });
   it('keeps records saved before attempt times were kept as they were', () => {
     const old: SkillRecord = { skill: 'x', attempts: 3, recent: [1, 1, 1], best: 1, bestBpm: null, lastPlayed: 10 };
     expect(masteryOf(old, 11)).toBe('solid');

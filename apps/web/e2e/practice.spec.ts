@@ -65,14 +65,14 @@ test.describe('Practice screen', () => {
   });
 
   test('Tempo mode waits for Start, then counts in', async ({ app, page }) => {
-    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Tempo' }).click();
+    await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
     await expect(app.overlay).toHaveText('Press Start or Space');
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(app.overlay).toHaveText(/^[1-4]$/);
   });
 
-  test('Recall hides the lit keys, staff and waterfall until the drill is done', async ({ app, page }) => {
-    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Recall' }).click();
+  test('Memory hides the lit keys, staff and waterfall until the drill is done', async ({ app, page }) => {
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Memory' }).click();
     await expect(page.locator('.kb .key.target')).toHaveCount(0);
     await expect(page.locator('.staff')).toHaveCount(0);
     await expect(page.locator('.lane')).toHaveCount(0);
@@ -84,6 +84,28 @@ test.describe('Practice screen', () => {
     await app.click(60, 65, 69);
     await expect(app.summary).toContainText('4 of 4 steps clean');
     await expect(page.locator('.staff')).toBeVisible();
+  });
+
+  test('Staff only shows the notes on the staff and nothing else', async ({ app, page }) => {
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Staff only' }).click();
+    await expect(page.locator('.kb .key.target')).toHaveCount(0);
+    await expect(page.locator('.lane')).toHaveCount(0);
+    await expect(app.key(60).locator('.nm')).toHaveCount(0);
+    await expect(page.locator('.staff')).toBeVisible();
+    await expect(page.locator('.staff .lab')).toHaveCount(0);                 // no chord names over the notes
+    await expect(app.prompt).toHaveText('Step 1');
+    await app.chord('adg');                                                   // C, read from the staff
+    await expect(app.prompt).toHaveText('Step 2');
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Staff only' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a practice mode saved as Recall opens as Memory with Wait timing', async ({ app, page }) => {
+    await page.evaluate(() => { localStorage.setItem('ppt.mode', JSON.stringify('recall')); localStorage.removeItem('ppt.see'); });
+    await page.reload();
+    await app.screen('Practice');
+    await expect(page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Wait' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('three good runs in one sitting ask for another day before the drill is solid', async ({ app, page }) => {
@@ -116,7 +138,7 @@ test.describe('Practice screen', () => {
   });
 
   test('changing the tempo does not restart a running drill', async ({ app, page }) => {
-    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Tempo' }).click();
+    await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
     await expect(page.getByRole('button', { name: 'Speed up' })).toBeVisible();
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(app.overlay).toHaveText(/^[1-4]$/);

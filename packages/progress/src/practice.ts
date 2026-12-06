@@ -34,15 +34,21 @@ export interface SkillDay {
   best: number;
   /** Fastest tempo-mode run at SOLID_ACCURACY or better. */
   bestBpm?: number;
-  /** Runs from memory (recall mode). */
+  /** Runs from memory (nothing shown). */
   recall?: number;
+  /** Runs read from the staff alone. */
+  reading?: number;
 }
+
+/** What a run showed: lit keys (guided), the staff alone (reading), or nothing (from memory). */
+export type Sight = 'keys' | 'staff' | 'memory';
 
 /** A whole run of a drill, as the log keeps it. */
 export interface RunInfo {
   skill: string;
   accuracy: number;
-  mode: 'wait' | 'tempo' | 'recall';
+  timing: 'wait' | 'tempo';
+  see: Sight;
   bpm?: number;
   /** Skills solid after this run, if known. */
   solid?: number;
@@ -81,11 +87,14 @@ export function addNote(days: PracticeDays, last: number | null, at: number, are
 export function addRun(days: PracticeDays, at: number, run: RunInfo, dayOf = localDay): PracticeDays {
   const day = dayOf(at), prev = days[day] ?? emptyDay(), good = run.accuracy >= GOOD_RUN;
   const was = prev.skills?.[run.skill] ?? { runs: 0, total: 0, best: 0 };
-  const fast = run.mode === 'tempo' && good && run.bpm != null ? Math.max(run.bpm, was.bestBpm ?? 0) : was.bestBpm;
+  const fast = run.timing === 'tempo' && good && run.bpm != null ? Math.max(run.bpm, was.bestBpm ?? 0) : was.bestBpm;
+  const count = (had: number | undefined, now: boolean): number | undefined => (now || had ? (had ?? 0) + (now ? 1 : 0) : undefined);
+  const recall = count(was.recall, run.see === 'memory'), reading = count(was.reading, run.see === 'staff');
   const skill: SkillDay = {
     runs: was.runs + 1, total: was.total + run.accuracy, best: Math.max(was.best, run.accuracy),
     ...(fast != null ? { bestBpm: fast } : {}),
-    ...(run.mode === 'recall' || was.recall ? { recall: (was.recall ?? 0) + (run.mode === 'recall' ? 1 : 0) } : {}),
+    ...(recall != null ? { recall } : {}),
+    ...(reading != null ? { reading } : {}),
   };
   return {
     ...days,

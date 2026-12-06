@@ -2,7 +2,7 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { DRILLS, type HandChoice, STAGES, drillById, expand } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
-import { partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
+import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
@@ -13,12 +13,17 @@ import { type AttemptInfo, useDrill } from './useDrill';
 import { type SessionControls, listItems } from './useSession';
 
 const HAND_BUTTONS: [HandChoice, string][] = [['L', 'L'], ['R', 'R'], ['B', 'Both']];
-/** Wait: advance when right. Tempo: on the beat. Recall: judged like Wait, but nothing is shown on the keys. */
-type PracticeMode = 'wait' | 'tempo' | 'recall';
-const MODES: [PracticeMode, string, string][] = [
+/** Wait: advance when right. Tempo: on the beat. ('recall' is how "from memory" was saved before Show existed.) */
+type Timing = 'wait' | 'tempo';
+const TIMINGS: [Timing, string, string][] = [
   ['wait', 'Wait', 'Advance when the right notes are down'],
   ['tempo', 'Tempo', 'Play on the beat with the metronome'],
-  ['recall', 'Recall', 'Play from the name alone: no lit keys, staff or waterfall'],
+];
+/** What is shown: lit keys (guided), the staff alone (reading), or nothing (from memory). */
+const SIGHTS: [Sight, string, string][] = [
+  ['keys', 'Keys', 'Lit keys, note names and the waterfall: guided practice'],
+  ['staff', 'Staff only', 'Read it from the staff: no lit keys, names or waterfall'],
+  ['memory', 'Memory', 'Play from the name alone: nothing on the keys or the staff'],
 ];
 type Range = { from: number; to: number };
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -41,7 +46,10 @@ export interface PracticeProps {
 
 export function Practice(props: PracticeProps): ReactElement {
   const { keyName, onKey, session, onSessionNext, onSessionEnd, drillId, onDrill: setDrillId, handPref, onHand: setHand, offsetMs = 0 } = props;
-  const [mode, setMode] = usePersistent<PracticeMode>('ppt.mode', 'wait');
+  const [savedMode, setMode] = usePersistent<Timing | 'recall'>('ppt.mode', 'wait');
+  const [sight, setSight] = usePersistent<Sight>('ppt.see', savedMode === 'recall' ? 'memory' : 'keys');
+  const mode: Timing = savedMode === 'tempo' ? 'tempo' : 'wait';
+  useEffect(() => { if (savedMode === 'recall') setMode('wait'); }, [savedMode, setMode]);
   const [bpm, setBpm] = usePersistent('ppt.bpm', 60);
   const [loop, setLoop] = usePersistent('ppt.loop', false);
   const [speedUp, setSpeedUp] = usePersistent('ppt.speedUp', false);
@@ -54,8 +62,11 @@ export function Practice(props: PracticeProps): ReactElement {
   const key = item?.key ?? keyName;
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
-  /** Recall mode, or a drill that is always played from the name alone (finding notes). */
-  const recall = mode === 'recall' || !!template.recall;
+  /** From memory, or a drill that is always played from the name alone (finding notes). */
+  const recall = sight === 'memory' || !!template.recall;
+  /** Reading: the staff, and nothing on the keys. */
+  const reading = sight === 'staff' && !recall;
+  const guided = !recall && !reading;
   const waterfall = useRef<WaterfallHandle>(null);
 
   // Loop part of a drill: click a chip to start the part, another to end it. Cleared when the drill changes.
@@ -80,12 +91,13 @@ export function Practice(props: PracticeProps): ReactElement {
     }
     // A looped part is saved as practice at a lower weight; it cannot make the skill solid or count for the session.
     const weight = partial ? partWeight(played, exercise.steps.length) : 1;
-    progress.record(exercise.skill, { accuracy, mode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight });
+    const attemptMode = mode === 'tempo' ? 'tempo' : recall ? 'recall' : 'wait';
+    progress.record(exercise.skill, { accuracy, mode: attemptMode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight, guided });
     if (partial) return;
-    const runMode = mode === 'tempo' ? 'tempo' : recall ? 'recall' : 'wait';
-    practiceLog.run(Date.now(), { skill: exercise.skill, accuracy, mode: runMode, bpm: mode === 'tempo' ? bpm : undefined, solid: solidCount(progress, Date.now()) });
+    const see: Sight = recall ? 'memory' : reading ? 'staff' : 'keys';
+    practiceLog.run(Date.now(), { skill: exercise.skill, accuracy, timing: mode, see, bpm: mode === 'tempo' ? bpm : undefined, solid: solidCount(progress, Date.now()) });
     if (item?.skill === exercise.skill) record(accuracy);
-  }, [exercise, mode, recall, bpm, item, record, speedUp, setBpm]);
+  }, [exercise, mode, recall, reading, guided, bpm, item, record, speedUp, setBpm]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
 
   const steps = exercise.steps, total = steps.length, fin = run.finished;
@@ -114,7 +126,7 @@ export function Practice(props: PracticeProps): ReactElement {
   const lead: Hand = steps.every((s) => s.expect.every((n) => n.hand === 'L')) ? 'L' : 'R';
 
   const marks = new Map<number, KeyMark>();
-  if (!fin && !recall) {
+  if (!fin && guided) {
     if (exercise.kind === 'sequence') {
       for (const s of steps.slice(run.step + 1, run.step + 4)) for (const n of s.expect) {
         if (!marks.has(n.midi)) marks.set(n.midi, { state: 'upcoming', hand: n.hand, finger: n.finger });
@@ -132,7 +144,7 @@ export function Practice(props: PracticeProps): ReactElement {
   const summary = mode === 'tempo'
     ? `${run.hits} of ${run.judged} steps in time${passes} · average ${Math.round(run.averageOffsetMs)} ms off the beat · ${wrong}`
     : `${run.clean} of ${run.judged} steps clean${passes} · ${wrong}`;
-  const usedBy = (h: Hand): Finger[] => (fin ? [] : step.expect.filter((n) => n.hand === h).map((n) => n.finger));
+  const usedBy = (h: Hand): Finger[] => (fin || reading ? [] : step.expect.filter((n) => n.hand === h).map((n) => n.finger));
   const nextDrill = DRILLS[(DRILLS.indexOf(template) + 1) % DRILLS.length];
   const upNext = active && active.index + 1 < active.items.length ? listItems([active.items[active.index + 1]])[0] : null;
   const sessionNext = upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null;
@@ -180,13 +192,13 @@ export function Practice(props: PracticeProps): ReactElement {
           <section className="card prompt">
             <div className="eyebrow">Play now</div>
             <div className="row" aria-live="polite">
-              <span className="name">{fin ? '✓' : step.label}</span>
-              <span className="fn">{fin ? 'All steps played' : step.detail}</span>
-              {cueMotion?.gesture && !fin ? <span className={`cue h-${cueMotion.hand}`}>{GESTURE_LABEL[cueMotion.gesture]}</span> : null}
+              <span className="name">{fin ? '✓' : reading ? `Step ${run.step + 1}` : step.label}</span>
+              <span className="fn">{fin ? 'All steps played' : reading ? 'Read it from the staff' : step.detail}</span>
+              {cueMotion?.gesture && !fin && guided ? <span className={`cue h-${cueMotion.hand}`}>{GESTURE_LABEL[cueMotion.gesture]}</span> : null}
             </div>
             {recall && !fin
-              ? <p className="recall-note">Recall: find the notes from the name alone. The staff comes back when you finish.</p>
-              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} />}
+              ? <p className="recall-note">From memory: find the notes from the name alone. The staff comes back when you finish.</p>
+              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} />}
           </section>
           <section className="card">
             <div className="eyebrow"><span className="as-written">{exercise.title}</span> · {exercise.subtitle}</div>
@@ -196,7 +208,7 @@ export function Practice(props: PracticeProps): ReactElement {
                 return (
                   <button key={i} className={`chip ${run.status[i] ?? (i === run.step && !fin ? 'now' : '')}${inPart ? ' part' : ''}${range && !inPart ? ' outside' : ''}`}
                     aria-pressed={inPart} onClick={() => pickChip(i)} title={part?.open ? 'Click the last step of the part' : 'Click to loop from this step'}>
-                    <small>{s.roman}</small><b>{s.label}</b>
+                    {reading && !fin ? <b>{i + 1}</b> : <><small>{s.roman}</small><b>{s.label}</b></>}
                   </button>
                 );
               })}
@@ -211,29 +223,35 @@ export function Practice(props: PracticeProps): ReactElement {
                 <HandDiagram key={h} hand={h} used={usedBy(h)} motion={motions.find((m) => m.hand === h)} idle={!steps.some((s) => s.expect.some((n) => n.hand === h))} />
               ))}
             </div>
-            <div className="motion">{recall ? null : motions.map((m) => <div key={m.hand}>{motions.length > 1 ? `${m.hand}: ` : ''}{m.caption}</div>)}</div>
+            <div className="motion">{guided ? motions.map((m) => <div key={m.hand}>{motions.length > 1 ? `${m.hand}: ` : ''}{m.caption}</div>) : null}</div>
             <div className="legend">Ring = keep holding · Arrow = move that way · Dashed finger = lift</div>
           </section>
         </div>
 
         <section className="card">
           <div className="kb-tools">
-            {recall ? <span className="muted">Recall mode: labels and waterfall are hidden.</span>
+            {recall ? <span className="muted">From memory: lit keys, names and the waterfall are hidden.</span>
+              : reading ? <span className="muted">Staff only: play what the staff shows. Lit keys, names and the waterfall are hidden.</span>
               : ([['fall', 'Waterfall'], ['names', 'Note names'], ['fingers', 'Finger numbers']] as const).map(([k, label]) => (
                 <button key={k} className="toggle" aria-pressed={show[k]} onClick={() => setShow({ ...show, [k]: !show[k] })}>{label}</button>
               ))}
             <span className="spacer" />
             <span className="stats">{passText}{partText}Step {Math.min(run.step + 1, total)} of {total} · {wrong}{off}{rampText}</span>
           </div>
-          {show.fall && !recall ? (
+          {show.fall && guided ? (
             <Waterfall ref={waterfall} steps={steps} starts={run.starts} total={run.passBeats} first={run.first} last={run.last} base={run.base} loop={loop} countIn={run.countIn}
               status={run.status} current={fin ? null : run.step} overlay={overlay} />
           ) : null}
-          <Keyboard marks={marks} pressed={down} flash={flash} showNames={show.names && !recall} showFingers={show.fingers} nameOf={keyLabel}
+          <Keyboard marks={marks} pressed={down} flash={flash} showNames={show.names && guided} showFingers={show.fingers} nameOf={keyLabel}
             onPress={(m) => pointer.press(m)} onRelease={(m) => pointer.release(m)} />
           <div className="transport">
-            <div className="seg" role="group" aria-label="Mode">
-              {MODES.map(([m, label, title]) => <button key={m} aria-pressed={mode === m} title={title} onClick={() => setMode(m)}>{label}</button>)}
+            <div className="seg" role="group" aria-label="Show">
+              {SIGHTS.map(([v, label, title]) => (
+                <button key={v} aria-pressed={(template.recall ? 'memory' : sight) === v} disabled={!!template.recall && v !== 'memory'} title={title} onClick={() => setSight(v)}>{label}</button>
+              ))}
+            </div>
+            <div className="seg" role="group" aria-label="Timing">
+              {TIMINGS.map(([m, label, title]) => <button key={m} aria-pressed={mode === m} title={title} onClick={() => setMode(m)}>{label}</button>)}
             </div>
             <div className="seg" role="group" aria-label="Hand">
               {HAND_BUTTONS.map(([h, label]) => (

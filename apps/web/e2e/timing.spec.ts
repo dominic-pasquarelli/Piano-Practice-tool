@@ -31,7 +31,7 @@ test.describe('Sound is scheduled ahead on the audio clock', () => {
   test('tempo mode clicks are exactly a beat apart, and none starts late', async ({ app, page }) => {
     await recordSound(page);
     await app.screen('Practice');
-    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Tempo' }).click();
+    await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
     const bpm = Number((await page.locator('.tempo output').textContent())!.replace(' bpm', ''));
     await page.getByRole('button', { name: 'Start' }).click();
     await expect.poll(async () => (await started(page)).filter((s) => s.kind === 'click').length, { timeout: 8000 }).toBeGreaterThanOrEqual(5);

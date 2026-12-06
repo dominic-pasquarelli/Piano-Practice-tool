@@ -32,12 +32,12 @@ describe('time spent playing', () => {
   });
   it('counts whole runs and good runs, by skill, with the fastest good tempo and the solid count', () => {
     const day = (): number => 5;
-    let days = addRun({}, 0, { skill: 'a', accuracy: 0.95, mode: 'tempo', bpm: 80, solid: 3 }, day);
-    days = addRun(days, 0, { skill: 'a', accuracy: 0.6, mode: 'tempo', bpm: 100 }, day);    // too sloppy to count its tempo
-    days = addRun(days, 0, { skill: 'a', accuracy: 1, mode: 'recall' }, day);
-    days = addRun(days, 0, { skill: 'b', accuracy: 0.9, mode: 'wait', solid: 4 }, day);
+    let days = addRun({}, 0, { skill: 'a', accuracy: 0.95, timing: 'tempo', see: 'keys', bpm: 80, solid: 3 }, day);
+    days = addRun(days, 0, { skill: 'a', accuracy: 0.6, timing: 'tempo', see: 'keys', bpm: 100 }, day);    // too sloppy to count its tempo
+    days = addRun(days, 0, { skill: 'a', accuracy: 1, timing: 'wait', see: 'memory' }, day);
+    days = addRun(days, 0, { skill: 'b', accuracy: 0.9, timing: 'wait', see: 'staff', solid: 4 }, day);
     expect(days[5]).toMatchObject({ runs: 4, good: 3, solid: 4 });
-    expect(days[5].skills).toEqual({ a: { runs: 3, total: 2.55, best: 1, bestBpm: 80, recall: 1 }, b: { runs: 1, total: 0.9, best: 0.9 } });
+    expect(days[5].skills).toEqual({ a: { runs: 3, total: 2.55, best: 1, bestBpm: 80, recall: 1 }, b: { runs: 1, total: 0.9, best: 0.9, reading: 1 } });
   });
 });
 
@@ -122,7 +122,7 @@ describe('PracticeLogStore', () => {
     const kv = memory();
     kv.data.set('k', '{not json');
     const store = new PracticeLogStore(kv, 'k');
-    store.run(Date.UTC(2026, 0, 10, 12), { skill: 's', accuracy: 1, mode: 'wait' });
+    store.run(Date.UTC(2026, 0, 10, 12), { skill: 's', accuracy: 1, timing: 'wait', see: 'keys' });
     expect(practiceTotals(new PracticeLogStore(kv, 'k').days)).toMatchObject({ runs: 1, good: 1 });
   });
 });

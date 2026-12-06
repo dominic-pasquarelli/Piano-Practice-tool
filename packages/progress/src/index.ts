@@ -24,6 +24,8 @@ export interface SkillRecord {
   partPractice?: number;
   /** When a part of the drill was last looped. */
   lastPart?: number;
+  /** When it was last practised with help on the keys (lit keys, waterfall): stage tests wait a while after it. */
+  lastGuided?: number;
 }
 
 export interface Attempt {
@@ -38,6 +40,8 @@ export interface Attempt {
    * at most PART_WEIGHT_MAX. A part counts as practice but cannot make a skill solid or move its review.
    */
   weight?: number;
+  /** Played with help on the keys (lit keys, waterfall), not from the staff or from memory. */
+  guided?: boolean;
 }
 
 export const PART_WEIGHT_MAX = 0.5;
@@ -116,8 +120,13 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
     step,
     due: a.at + REVIEW_DAYS[step] * DAY_MS,
     ...(r.partPractice ? { partPractice: r.partPractice, lastPart: r.lastPart } : {}),
+    ...guidedAt(r, a),
   };
 }
+
+/** The time of the last guided practice, after this attempt. */
+const guidedAt = (r: Partial<SkillRecord>, a: Attempt): { lastGuided?: number } =>
+  a.guided ? { lastGuided: a.at } : r.lastGuided != null ? { lastGuided: r.lastGuided } : {};
 
 /**
  * A looped part: adds to `partPractice` only. Accuracy, mastery, staleness and the review schedule follow
@@ -126,7 +135,7 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
  */
 function applyPart(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
   const r = prev ?? { skill, attempts: 0, recent: [], best: 0, bestBpm: null, lastPlayed: 0, due: a.at + REVIEW_DAYS[0] * DAY_MS };
-  return { ...r, partPractice: (r.partPractice ?? 0) + Math.max(0, a.weight ?? 0), lastPart: a.at };
+  return { ...r, partPractice: (r.partPractice ?? 0) + Math.max(0, a.weight ?? 0), lastPart: a.at, ...guidedAt(r, a) };
 }
 
 /** Skills that are solid now, counting those solid but due a refresh. */
