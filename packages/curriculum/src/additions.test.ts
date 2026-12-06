@@ -194,3 +194,13 @@ describe('the left hand in minor keys', () => {
     expect(ex('minor2.updown', 'A', 'R').steps.map((s) => s.label).slice(0, 15).join(' ')).toBe('A B C D E F G♯ A B C D E F G♯ A');
   });
 });
+
+describe('V7 between triads (stage 5)', () => {
+  it('plays I – IV – V7 – I with a four-note dominant in close position', () => {
+    expect(labels('prog.145v7', 'C', 'R')).toBe('C F/C G7/B C');
+    expect(midis('prog.145v7', 'C', 'R')[2]).toEqual([59, 62, 65, 67]);            // B D F G
+    expect(fingers('prog.145v7', 'C', 'R')).toBe('135 135 1245 135');                     // F/C is a second inversion
+    expect(ex('prog.145v7', 'C', 'L').steps[2].expect).toHaveLength(4);
+    expect(drillById('prog.145v7')!.stage).toBe(5);
+  });
+});

@@ -45,6 +45,8 @@ export const DRILLS: DrillTemplate[] = [
   ...prog('1564', ['I', 'V', 'vi', 'IV']),
   ...prog('6415', ['vi', 'IV', 'I', 'V']),
   ...prog('251', ['ii', 'V', 'I']),
+  // Method books bring in V7 early, between triads; the full four-note chords come in stage 8.
+  { id: 'prog.145v7', stage: 5, title: 'I – IV – V7 – I', recipe: { kind: 'progression', numerals: ['I', 'IV', 'V7', 'I'] }, hands: ['R', 'L'], requires: ['prog.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
   { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
   { id: 'minor.up', stage: 8, title: 'Harmonic minor scale, up', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'up' }, hands: LRB, requires: ['scale.updown'] },
