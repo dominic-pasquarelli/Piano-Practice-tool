@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAJOR_KEYS } from '@ppt/theory';
 import {
-  DRILLS, EAR_BPM, ROUND_SIZE, type QualityQuestion, type TuneQuestion, describeSkill, drillById, earAccuracy, earMarks, earRound, earSound,
-  expand, handFree, isListening, notesToAnswer, parseSkill, prerequisites, skillTitle, soundBeats, tuneDegrees,
+  type ChordsQuestion, DRILLS, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
+  earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
+  soundBeats, tuneDegrees,
 } from './index';
 
 /** A small seeded generator, so rounds can be compared. */
@@ -14,7 +15,7 @@ const get = (id: string) => drillById(id)!;
 
 describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
-    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'echo.4', 'hear.triad', 'echo.5']);
+    expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual(['hear.five', 'echo.3', 'echo.4', 'hear.triad', 'echo.5', 'hear.cadence', 'hear.chords4']);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
     expect(skillTitle('hear.five.G.R')).toBe('Major or minor? Five-finger patterns on G');
@@ -117,5 +118,78 @@ describe('play it back', () => {
     expect(earMarks(q, tune.map((m) => m - 12))).toEqual({ right: 3, total: 3 });
     expect(earMarks(q, [tune[0], tune[1] + 1, tune[2]])).toEqual({ right: 2, total: 3 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 3 });
+  });
+});
+
+describe('naming chords: I, IV and V', () => {
+  it('are hand-free listening drills in stages 5 and 6, each in its stage test', () => {
+    expect(handFree(get('hear.cadence'))).toBe(true);
+    expect(skillTitle('hear.cadence.G.R')).toBe('I – IV – I or I – V – I? In G major');
+    expect(describeSkill(get('hear.chords4'), 'F', 'R').subtitle).toBe('By ear · name them from I, IV and V, heard twice');
+    expect(prerequisites({ drill: 'hear.cadence', key: 'C', hand: 'R' })).toEqual([{ drill: 'prog.1451', key: 'C', hand: 'R' }, { drill: 'hear.triad', key: 'C', hand: 'R' }]);
+    for (const [stage, drill] of [[5, 'hear.cadence'], [6, 'hear.chords4']] as const) {
+      const gate = GATES.find((g) => g.stage === stage)!;
+      expect(gate.set.some((s) => s.drills.includes(drill))).toBe(true);
+      expect(gate.sections.find((s) => s.see === 'listening')?.items).toBe(2);
+    }
+  });
+
+  it('three chords are I – IV – I or I – V – I, as many of each in a round', () => {
+    const round = earRound(get('hear.cadence'), 'D', 'R', rng(3)) as ChordsQuestion[];
+    expect(round).toHaveLength(ROUND_SIZE.cadence);
+    expect(round.every((q) => q.kind === 'chords' && q.numerals[0] === 'I' && q.numerals[2] === 'I')).toBe(true);
+    expect(round.filter((q) => q.numerals[1] === 'IV')).toHaveLength(ROUND_SIZE.cadence / 2);
+    expect(round[0].choices).toEqual(['IV', 'V']);
+    expect(chordsToName(round[0])).toBe(1);
+    expect(round[0].asked).toEqual([1]);
+    expect(earMarks(round[0], [round[0].numerals[1]])).toEqual({ right: 1, total: 1 });
+    const iv = round.find((q) => q.numerals[1] === 'IV')!;
+    expect(iv.names).toEqual(['D', 'G', 'D']);
+  });
+
+  it('longer progressions start on I, never repeat a chord straight away, and end on I or V', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const ns = chordNumerals(4, rng(seed));
+      expect(ns).toHaveLength(4);
+      expect(ns[0]).toBe('I');
+      expect(['I', 'V']).toContain(ns[3]);
+      ns.forEach((n, i) => { expect(['I', 'IV', 'V']).toContain(n); if (i) expect(n).not.toBe(ns[i - 1]); });
+    }
+    const round = earRound(get('hear.chords4'), 'C', 'R', rng(8)) as ChordsQuestion[];
+    expect(round).toHaveLength(ROUND_SIZE.progression);
+    expect(new Set(round.map((q) => q.numerals.join())).size).toBe(ROUND_SIZE.progression);
+    expect(round[0].choices).toEqual(['I', 'IV', 'V']);
+  });
+
+  it('keyboard style: the bass rises from the tonic to IV and V, under three upper notes that move little', () => {
+    expect(keyboardStyle('C', ['I', 'IV', 'I', 'V'])).toEqual([[48, 60, 64, 67], [53, 60, 65, 69], [48, 60, 64, 67], [55, 59, 62, 67]]);
+    for (const key of MAJOR_KEYS) {
+      const [i, iv, , v] = keyboardStyle(key, ['I', 'IV', 'I', 'V']);
+      expect(iv[0] - i[0]).toBe(5);
+      expect(v[0] - i[0]).toBe(7);
+      for (const c of [i, iv, v]) {
+        expect(Math.min(...c.slice(1))).toBeGreaterThan(c[0]);                   // the bass stays under the hands
+        expect(Math.min(...c)).toBeGreaterThanOrEqual(36);                        // inside the drills' 49 keys
+        expect(Math.max(...c)).toBeLessThanOrEqual(84);
+        expect(c.slice(1).every((m, k) => k === 0 || m > c[k])).toBe(true);
+      }
+    }
+  });
+
+  it('plays the progression twice, then once when heard again, and marks each chord named in its place', () => {
+    const q = (earRound(get('hear.chords4'), 'G', 'R', rng(2)) as ChordsQuestion[])[0];
+    const once = q.chords;
+    expect(soundBeats(once)).toBe(8);                                             // 4 chords of 2 beats
+    const twice = earSound(q);
+    expect(twice).toHaveLength(once.length * 2);
+    expect(soundBeats(twice)).toBe(8 + 1 + 8);
+    expect(earSound(q, true)).toEqual(once);
+    expect(notesToAnswer(q)).toBe(0);
+    expect(q.asked).toEqual([1, 2, 3]);
+    const right = q.numerals.slice(1);
+    expect(earMarks(q, right)).toEqual({ right: 3, total: 3 });
+    expect(earMarks(q, [right[0], 'X', right[2]])).toEqual({ right: 2, total: 3 });
+    expect(earMarks(q, null)).toEqual({ right: 0, total: 3 });
+    expect(earAccuracy([q, q], [right, null])).toBe(0.5);
   });
 });

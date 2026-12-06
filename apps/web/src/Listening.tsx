@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type DrillTemplate, type EarAnswer, type EarQuestion, HAND_LABEL, type HandChoice, type Quality, earAccuracy, earMarks, earRound, earSound, expand,
+  type ChordsQuestion, type DrillTemplate, type EarAnswer, type EarQuestion, HAND_LABEL, type HandChoice, type Quality, chordsToName, earAccuracy, earMarks,
+  earRound, earSound, expand,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { noteName, parseNote, spellMidi } from '@ppt/theory';
@@ -21,6 +22,28 @@ const TIP: Record<Quality, string> = {
   major: 'Major has the brighter third, two whole steps above the key note.',
   minor: 'Minor has the darker third, a key lower than in major.',
 };
+const CHORD_TIP = 'V pulls strongly back to I; IV is gentler, like the "A-men" at the end of a hymn.';
+/** Numerals read out by screen readers, which would otherwise say "I V" as letters. */
+const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five' };
+const progressionText = (ns: string[]): string => ns.join(' – ');
+
+/** The numerals the player said for each chord, the given ones filled in: I – IV – ? – ?. */
+const saidFor = (q: ChordsQuestion, named: string[]): (string | undefined)[] =>
+  q.numerals.map((n, i) => { const k = q.asked.indexOf(i); return k < 0 ? n : named[k]; });
+
+/** A progression with the chords named so far: I – IV – ? – ?. */
+function ChordSlots({ q, named, reveal }: { q: ChordsQuestion; named: string[]; reveal: boolean }): ReactElement {
+  const said = saidFor(q, named);
+  return (
+    <ol className="ear-chords" aria-label="The chords">
+      {q.numerals.map((n, i) => {
+        const asked = q.asked.includes(i), given = said[i];
+        const cls = !asked ? 'given' : reveal ? (given === n ? 'ok' : 'miss') : given ? 'on' : '';
+        return <li key={i} className={cls}>{given ?? (reveal ? n : '?')}{reveal && asked && given !== n ? <span className="ear-was"> {n}</span> : null}</li>;
+      })}
+    </ol>
+  );
+}
 
 export interface EarRoundProps {
   template: DrillTemplate;
@@ -53,10 +76,11 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const [phase, setPhase] = useState<Phase>('start');
   const [sounding, setSounding] = useState(false);
   const [played, setPlayed] = useState<number[]>([]);
+  const [named, setNamed] = useState<string[]>([]);
   const [extra, setExtra] = useState(0);
   /** The last question is answered and the round reported: nothing more happens. */
   const [over, setOver] = useState(false);
-  const phaseRef = useRef(phase), playedRef = useRef(played);
+  const phaseRef = useRef(phase), playedRef = useRef(played), namedRef = useRef(named);
   phaseRef.current = phase;
   const sound = useRef<Playing | null>(null), timers = useRef<number[]>([]);
   const q = questions[index];
@@ -86,7 +110,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     if (over) return;
     if (index + 1 >= questions.length) { setOver(true); onDone(earAccuracy(questions, given)); return; }
     const n = index + 1;
-    setIndex(n); setPlayed([]); playedRef.current = []; setExtra(0); setPhase('playing'); phaseRef.current = 'playing';
+    setIndex(n); setPlayed([]); playedRef.current = []; setNamed([]); namedRef.current = []; setExtra(0); setPhase('playing'); phaseRef.current = 'playing';
     timers.current.push(window.setTimeout(() => play(questions[n], false), NEXT_PAUSE_MS));
   };
 
@@ -108,9 +132,18 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     if (notes.length >= q.tune.length) answer(notes);
   });
 
+  // A progression is answered by naming its chords after the first, in order.
+  const name = (numeral: string): void => {
+    if (q.kind !== 'chords' || (phaseRef.current !== 'answer' && phaseRef.current !== 'playing')) return;
+    const all = [...namedRef.current, numeral];
+    namedRef.current = all;
+    setNamed(all);
+    if (all.length >= chordsToName(q)) answer(all);
+  };
+
   const canHearAgain = !sounding && !over && (test ? phase === 'answer' && extra < 1 : phase === 'answer' || phase === 'marked');
   const hearAgain = (): void => { setExtra((n) => n + 1); play(q, true); };
-  const clear = (): void => { playedRef.current = []; setPlayed([]); };
+  const clear = (): void => { playedRef.current = []; setPlayed([]); namedRef.current = []; setNamed([]); };
   useActions({
     start: () => {
       if (phase === 'start') play(q, false);
@@ -121,20 +154,21 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const key = noteName(parseNote(keyName));
   const handWord = HAND_LABEL[hand].toLowerCase();
   const recipe = template.recipe;
-  const heading = q.kind === 'quality' ? 'Major or minor?' : 'Play it back';
+  const heading = q.kind === 'quality' ? 'Major or minor?' : q.kind === 'tune' ? 'Play it back' : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
   const what = recipe.kind === 'hearQuality'
     ? recipe.of === 'five' ? 'A five-finger pattern, then its chord. Is it major or minor?' : 'A triad of the key, one note at a time and then together. Is it major or minor?'
-    : `First the key chord of ${key} major, then a tune of ${q.kind === 'tune' ? q.tune.length : 0} notes, twice. Play it back with your ${handWord}: it starts on the key note, ${key}.`;
+    : q.kind === 'chords'
+      ? chordsToName(q) === 1
+        ? `Three chords in ${key} major, played twice: I, then IV or V, then I again. Which is the middle one?`
+        : `${q.numerals.length} chords in ${key} major, played twice. The first is I, the key chord. Name the others in order: I, IV or V.`
+      : `First the key chord of ${key} major, then a tune of ${q.kind === 'tune' ? q.tune.length : 0} notes, twice. Play it back with your ${handWord}: it starts on the key note, ${key}.`;
 
   const given = answers[index] ?? null;
   const marks = earMarks(q, given);
   const status = phase === 'start' ? 'Press Play (or Space) to hear the first question.'
     : sounding ? 'Listen…'
-    : phase === 'answer' ? (q.kind === 'quality' ? 'Major or minor?' : played.length ? `${played.length} of ${q.tune.length} notes` : 'Your turn: play it back.')
-    : q.kind === 'quality'
-      ? (marks.right ? `✓ Right: ${q.name}.` : `✗ It was ${q.answer}: ${q.name}. ${TIP[q.answer]}`)
-      : (marks.right === marks.total ? `✓ All ${marks.total} notes: ${q.names.join(' ')}.`
-        : `✗ ${marks.right} of ${marks.total} notes. The tune was ${q.names.join(' ')}; you played ${(Array.isArray(given) ? given : []).map(spell).join(' ') || 'nothing'}.`);
+    : phase === 'answer' ? answerPrompt(q, played.length, named.length)
+    : markedText(q, given, marks, spell);
 
   // After a tune is marked in practice, light it on the keys with its fingers.
   const lit = new Map<number, KeyMark>();
@@ -164,6 +198,16 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
               <button key={v} aria-pressed={given === v} disabled={phase !== 'answer' && phase !== 'playing'} onClick={() => answer(v)}>{v === 'major' ? 'Major' : 'Minor'}</button>
             ))}
           </div>
+        ) : q.kind === 'chords' ? (
+          <>
+            <ChordSlots q={q} named={phase === 'marked' && Array.isArray(given) ? given.map(String) : named} reveal={phase === 'marked'} />
+            <div className="seg ear-answers" role="group" aria-label="Your answer">
+              {q.choices.map((c) => (
+                <button key={c} disabled={phase !== 'answer' && phase !== 'playing'} onClick={() => name(c)}
+                  aria-label={`${c} (${SPOKEN[c] ?? c})`}>{c}</button>
+              ))}
+            </div>
+          </>
         ) : (
           <div className="ear-notes" aria-hidden="true">
             {q.tune.map((_, i) => <span key={i} className={i < played.length || phase === 'marked' ? 'on' : ''} />)}
@@ -176,7 +220,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
               {test ? (extra ? 'Heard again' : 'Hear it once more') : 'Hear it again'}
             </button>
           ) : null}
-          {!test && q.kind === 'tune' && phase === 'answer' && played.length ? <button className="btn" onClick={clear}>Start again</button> : null}
+          {!test && phase === 'answer' && (q.kind === 'tune' ? played.length : named.length) ? <button className="btn" onClick={clear}>Start again</button> : null}
           {!test && phase === 'marked' && !over ? <button className="btn primary" onClick={() => next(answers)}>{last ? 'Finish' : 'Next question'}</button> : null}
         </div>
       </section>
@@ -191,4 +235,27 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
       </section>
     </>
   );
+}
+
+/** What to do now, while the answer is awaited. */
+function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
+  if (q.kind === 'quality') return 'Major or minor?';
+  if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
+  const n = chordsToName(q);
+  if (n === 1) return 'Was the middle chord IV or V?';
+  return chords ? `${chords} of ${n} chords named` : `Name the ${n} chords after the first, in order.`;
+}
+
+/** The mark for an answered question, with the right answer when it was missed. */
+function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: number; total: number }, spell: (m: number) => string): string {
+  const all = marks.right === marks.total;
+  if (q.kind === 'quality') return all ? `✓ Right: ${q.name}.` : `✗ It was ${q.answer}: ${q.name}. ${TIP[q.answer]}`;
+  if (q.kind === 'chords') {
+    const heard = `${progressionText(q.numerals)} (${q.names.join(' ')})`;
+    const said = Array.isArray(given) ? progressionText(saidFor(q, given.map(String)).map((n) => n ?? '?')) : 'nothing';
+    return all ? `✓ Right: ${heard}.` : `✗ It was ${heard}; you said ${said}. ${CHORD_TIP}`;
+  }
+  const played = (Array.isArray(given) ? given : []).filter((m): m is number => typeof m === 'number');
+  return all ? `✓ All ${marks.total} notes: ${q.names.join(' ')}.`
+    : `✗ ${marks.right} of ${marks.total} notes. The tune was ${q.names.join(' ')}; you played ${played.map(spell).join(' ') || 'nothing'}.`;
 }

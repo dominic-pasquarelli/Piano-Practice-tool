@@ -36,7 +36,12 @@ export type Recipe =
    */
   | { kind: 'hearQuality'; of: 'five' | 'triad' }
   /** Listening: the app plays the key chord, then a tune of `notes` notes in the five-finger position twice; the player plays it back. */
-  | { kind: 'playBack'; notes: number };
+  | { kind: 'playBack'; notes: number }
+  /**
+   * Listening: the app plays `chords` chords from I, IV and V in keyboard style, twice, starting on I; the player
+   * names the others. Three chords: I – IV – I or I – V – I.
+   */
+  | { kind: 'hearChords'; chords: number };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -63,9 +68,9 @@ export interface DrillTemplate {
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
-export const isListening = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'playBack';
+export const isListening = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'playBack' || t.recipe.kind === 'hearChords';
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
-export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality';
+export const handFree = (t: DrillTemplate): boolean => t.recipe.kind === 'hearQuality' || t.recipe.kind === 'hearChords';
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
 export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
@@ -189,6 +194,9 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
       ? { title: `Major or minor? Five-finger patterns on ${k}`, what: 'say major or minor', kind: 'sequence' }
       : { title: `Major or minor? Triads in ${k} major`, what: 'say major or minor', kind: 'sequence' };
     case 'playBack': return { title: `Play it back in ${k} major`, what: `${recipe.notes} notes by ear, heard twice`, kind: 'sequence' };
+    case 'hearChords': return recipe.chords <= 3
+      ? { title: `I – IV – I or I – V – I? In ${k} major`, what: 'name the middle chord, heard twice', kind: 'chords' }
+      : { title: `Which chords? ${recipe.chords} chords in ${k} major`, what: 'name them from I, IV and V, heard twice', kind: 'chords' };
   }
 }
 
@@ -347,6 +355,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice): 
     // played back (and where the computer keyboard is parked). What is heard comes from `earRound`.
     case 'hearQuality':
     case 'playBack':
+    case 'hearChords':
       steps = lineSteps(tonic, 'major', 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
   }

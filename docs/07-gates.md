@@ -67,7 +67,7 @@ A stage's test opens once every skill in the stage's **test set** is solid.
 - **Sections by condition:**
   - **From memory:** the app names a drill, a key and a hand.
   - **Reading:** play from the staff only.
-  - **Listening:** say major or minor by ear, or play back a short tune heard twice.
+  - **Listening:** say major or minor by ear, play back a short tune heard twice, or name I, IV and V in a progression.
 - **Tempo items** must be played at or above the stage's minimum tempo:
 
   | Stage | Minimum tempo | Based on |
@@ -138,10 +138,12 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
 - **`packages/progress`:** a store for test results, kept separate from skill records.
 - **`packages/session`:** offers tests, spot checks and refresh drills. The next stage unlocks only once the stage's test has passed.
 - **`apps/web`:** the test screen, plus the gate shown on the skill map and on Home.
-- **Listening items** use two drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a
-  five-finger pattern and its chord, or a major or minor triad of the key), and play back a tune of 3 to 5 notes
-  in the five-finger position, heard twice after the key chord. A round (6 questions, or 3 tunes) is one run.
-  Stages 1 to 4 have a listening section of 2 items; stages 0, 5 and 6 have none of their own. In a test there
+- **Listening items** use three drill kinds in `packages/curriculum` (`listening.ts`): say major or minor (a
+  five-finger pattern and its chord, or a major or minor triad of the key); play back a tune of 3 to 5 notes
+  in the five-finger position, heard twice after the key chord; and name chords heard twice in keyboard style
+  (stage 5: I – IV – I or I – V – I, as RCM Level 5; stage 6: four chords from I, IV and V, our inference). A round
+  (6 questions, 3 tunes, 6 cadences or 4 progressions) is one run. Stages 1 to 6 have a listening section of 2 items;
+  stage 0 has none. In a test there
   are no marks until the end and one extra listen per question. Listening drills run on their own unlock line
   beside the playing drills.
 - **Build order:**

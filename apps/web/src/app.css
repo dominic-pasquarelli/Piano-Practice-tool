@@ -242,6 +242,13 @@ main:focus-visible { outline: none; }
 .ear-notes { display: flex; gap: 8px; margin: 0 0 4px; min-height: 18px; }
 .ear-notes span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); }
 .ear-notes span.on { background: var(--ink); border-color: var(--ink); }
+.ear-chords { display: flex; gap: 10px; list-style: none; margin: 0 0 12px; padding: 0; flex-wrap: wrap; }
+.ear-chords li { min-width: 56px; padding: 8px 10px; text-align: center; font-size: 20px; font-weight: 600; border-radius: 8px; border: 2px dashed var(--line); color: var(--muted); }
+.ear-chords li.given { border-style: solid; color: var(--ink); background: var(--lane); }
+.ear-chords li.on { border-style: solid; border-color: var(--ink); color: var(--ink); }
+.ear-chords li.ok { border-style: solid; border-color: var(--ok); color: var(--ok-ink); }
+.ear-chords li.miss { border-style: solid; border-color: var(--bad); color: var(--bad-ink); text-decoration: line-through; }
+.ear-was { text-decoration: none; display: inline-block; margin-left: 4px; color: var(--ok-ink); }
 .ear .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .ear-practice > .transport, .test-screen > .transport { margin-top: 0; }
 

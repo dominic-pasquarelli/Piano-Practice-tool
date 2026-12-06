@@ -148,6 +148,7 @@ Could not open: Baylor *Piano Basics*, MuseScore "All About Piano", Super Simple
 
 | Choice | Verdict | Notes |
 |---|---|---|
+| Hearing I, IV and V (listening drills, stages 5 and 6) | Stage 5 confirmed; stage 6 is our inference | An RCM examiner's answer for the Level 5 practical exam: "The candidate will identify the chord progression as I-IV-I ("one-four-one") or I-V-I ("one-five-one")", played twice in keyboard style with the bass rising from the tonic [RCM Ask an Examiner, 2020]. RCM's 2024 musicianship addendum replaces cadences with chord progressions at Levels 5–10, but its text could not be read (scanned images), so the longer stage 6 version (four chords from I, IV and V, ending on I or V) is our own next step |
 | Stage order: orientation, five-finger, scales, triads, chords in a key, progressions, left hand, sevenths and minor | Common | Matches *Alfred's Group Piano for Adults* closely; RCM and Faber also put five-finger patterns before scales. Methods bring in V7 earlier than stage 8, and mix in pieces and reading, which this app does not try to do. **Changed**: I – IV – V7 – I now comes in stage 5, after I – IV – V – I |
 | Key order C G D A F E B B♭ E♭ A♭ D♭ F♯ | Reasonable | Close to the circle of fifths and to fingering groups (C G D A E share one fingering). ABRSM and RCM bring in F, B♭ and E♭ a little earlier. No order is wrong |
 | Right hand, then left, then both | Common | Exam boards set a key hands separately one grade and hands together the next. Both hands is offered from stage 1 here; the unlock rules ask for one hand first |
@@ -177,6 +178,7 @@ Both were decided by the owner:
 - Dummies: left-hand patterns, inversions, finding C. MusicRadar: white keys. flowkey and *Fundamentals of Piano Practice*: hands separately. ArtistWorks and a teacher's blog: parallel minor five-finger patterns. Telesco, "Rethinking the Teaching of Minor Scales and Keys", *Journal of Music Theory Pedagogy* 15 (2001).
 - Open Music Theory 2e: four-chord schemas. Hooktheory: minor chord progressions. Pianote and PianoGroove: pentatonic and blues over minor. Dummies: the raised 7th over V7.
 - Alfred blog (Matt Turner), MakeMusic (Sara Marino), *Berklee Today* (chord-tone soloing), Piano With Jonny: teaching improvisation.
+- RCM teacher portal, Ask an Examiner: "Naming chord progressions" (2020). RCM musicianship addendum 2024 (PDF, not readable as text).
 - Learning research: Wiseheart et al. 2017 (PMC5553926); Soderstrom and Bjork 2015; Dunlosky et al. on successive relearning (University of New Hampshire PDF); Karpicke and Roediger 2007; UT Austin Center for Music Learning, practice tips; the Learning Scientists blog.
 
 Could not open: Baylor *Piano Basics*, Robert Estrin's pages, the Kang et al. 2014 abstract, Rawson 2018.
@@ -187,4 +189,5 @@ Could not open: Baylor *Piano Basics*, Robert Estrin's pages, the Kang et al. 20
 - The left-hand rule for four-note chords with a second at the bottom (two sources disagree).
 - Whether the review intervals and the mastery numbers (three runs at 90%, on two days) are the best ones (no study fixes them).
 - How close an answer's rhythm has to be to count as the call's (a quarter of a beat is a choice, not from a source).
+- The stage 6 listening drill (four chords from I, IV and V) and the RCM Level 5–10 progression lists in the 2024 addendum.
 - Everything about sound and feel on a real keyboard: these need playing, not reading.

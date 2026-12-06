@@ -1,10 +1,21 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
+import { type ChordsQuestion, type TuneQuestion, drillById, earRound } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
 
 /** Computer keys for the C position from middle C (the keyboard's base for these drills). */
 const LETTER: Record<number, string> = { 60: 'a', 62: 's', 64: 'd', 65: 'f', 67: 'g' };
+const SPOKEN: Record<string, string> = { I: 'one', IV: 'four', V: 'five' };
+
+/** Start a stage test of one listening item, as if it had been left half way. */
+async function oneItemTest(page: import('@playwright/test').Page, item: object, stage: number, startedAt: number): Promise<void> {
+  await page.evaluate(([it, st, at]) => {
+    localStorage.setItem('ppt.test', JSON.stringify({ stage: st, kind: 'test', items: [it], results: [null], startedAt: at }));
+    localStorage.setItem('ppt.screen', JSON.stringify('test'));
+  }, [item, stage, startedAt] as const);
+  await page.clock.install();
+  await page.reload();
+}
 
 test.describe('Listening', () => {
   test('major or minor: each answer is marked, and a round is saved like a run of a drill', async ({ app, page }) => {
@@ -48,13 +59,7 @@ test.describe('Listening', () => {
 
   test('a listening item in a stage test: heard after the key chord, once more if wanted, and scored in its own section', async ({ app, page }) => {
     const startedAt = 1_765_000_000_000;
-    const item = { drill: 'echo.3', key: 'C', hand: 'R', skill: 'echo.3.C.R', see: 'listening', stage: 1, timing: 'wait' };
-    await page.evaluate(([it, at]) => {
-      localStorage.setItem('ppt.test', JSON.stringify({ stage: 1, kind: 'test', items: [it], results: [null], startedAt: at }));
-      localStorage.setItem('ppt.screen', JSON.stringify('test'));
-    }, [item, startedAt] as const);
-    await page.clock.install();
-    await page.reload();
+    await oneItemTest(page, { drill: 'echo.3', key: 'C', hand: 'R', skill: 'echo.3.C.R', see: 'listening', stage: 1, timing: 'wait' }, 1, startedAt);
     await expect(page.locator('.ear .eyebrow')).toHaveText('Item 1 of 1 · Listening');
     // The same seed as the app: the test is rebuilt from when it started and the item's place.
     const tunes = (earRound(drillById('echo.3')!, 'C', 'R', seeded(startedAt)) as TuneQuestion[]).map((q) => q.tune.map((n) => LETTER[n.midi]).join(''));
@@ -69,6 +74,46 @@ test.describe('Listening', () => {
       }
       await app.tap(tune);
       if (i < tunes.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);   // no marks in a test
+    }
+    await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
+    await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
+  });
+
+  test('I – IV – I or I – V – I: the middle chord is named, and a miss shows what it was', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('I – IV – I or I – V – I? (by ear)').click();
+    await expect(page.locator('.ear-heading')).toHaveText('Which chord?');
+    await expect(page.locator('.ear-chords li')).toHaveText(['I', '?', 'I']);
+    await expect(page.getByRole('group', { name: 'Hand' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (let i = 0; i < 6; i++) {
+      await page.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: 'IV (four)' }).click();
+      await expect(page.locator('.ear-status')).toContainText(/^(✓ Right: I – IV – I \(C F C\)\.|✗ It was I – V – I \(C G C\); you said I – IV – I\. V pulls)/);
+      const right = (await page.locator('.ear-status').textContent())!.startsWith('✓');
+      await expect(page.locator('.ear-chords li').nth(1)).toHaveClass(right ? 'ok' : 'miss');
+      await page.getByRole('button', { name: i < 5 ? 'Next question' : 'Finish' }).click();
+    }
+    await expect(page.locator('.summary')).toContainText('50% right.');            // as many IVs as Vs
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['hear.cadence.C.R']).toMatchObject({ attempts: 1, recent: [0.5] });
+  });
+
+  test('four chords in a stage test: named one by one, then scored in the listening section', async ({ app: _app, page }) => {
+    const startedAt = 1_765_100_000_000;
+    await oneItemTest(page, { drill: 'hear.chords4', key: 'G', hand: 'R', skill: 'hear.chords4.G.R', see: 'listening', stage: 6, timing: 'wait' }, 6, startedAt);
+    await expect(page.locator('.ear-heading')).toHaveText('Which chords?');
+    await expect(page.locator('.ear-what')).toContainText('4 chords in G major, played twice');
+    const rounds = earRound(drillById('hear.chords4')!, 'G', 'R', seeded(startedAt)) as ChordsQuestion[];
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const answers = page.getByRole('group', { name: 'Your answer' });
+    for (const [i, q] of rounds.entries()) {
+      await page.clock.runFor(20_000);
+      await expect(page.locator('.ear-status')).toHaveText('Name the 3 chords after the first, in order.');
+      for (const [k, n] of q.numerals.slice(1).entries()) {
+        await answers.getByRole('button', { name: `${n} (${SPOKEN[n]})`, exact: true }).click();
+        if (k < 2) await expect(page.locator('.ear-status')).toHaveText(`${k + 1} of 3 chords named`);
+      }
+      if (i < rounds.length - 1) await expect(page.locator('.ear-dots li.done')).toHaveCount(i + 1);
     }
     await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible();
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');

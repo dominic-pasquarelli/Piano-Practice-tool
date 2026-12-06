@@ -71,6 +71,9 @@ export const DRILLS: DrillTemplate[] = [
   ...prog('251', ['ii', 'V', 'I']),
   // Method books bring in V7 early, between triads; the full four-note chords come in stage 8.
   { id: 'prog.145v7', stage: 5, title: 'I – IV – V7 – I', recipe: { kind: 'progression', numerals: ['I', 'IV', 'V7', 'I'] }, hands: ['R', 'L'], requires: ['prog.1451'] },
+  // Hearing the primary chords: RCM Level 5 names I – IV – I or I – V – I heard twice; four chords is our next step.
+  { id: 'hear.cadence', stage: 5, title: 'I – IV – I or I – V – I? (by ear)', recipe: { kind: 'hearChords', chords: 3 }, hands: ['R'], requires: ['prog.1451', 'hear.triad'] },
+  { id: 'hear.chords4', stage: 6, title: 'Which chords? Four chords (by ear)', recipe: { kind: 'hearChords', chords: 4 }, hands: ['R'], requires: ['hear.cadence', 'bass.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
   { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
   { id: 'minor.up', stage: 8, title: 'Harmonic minor scale, up', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'up' }, hands: LRB, requires: ['scale.updown'] },
@@ -105,8 +108,8 @@ const FIRST_KEYS = ['C', 'G', 'D', 'A', 'F'];
 const THREE_KEYS = ['C', 'G', 'F'];
 /**
  * Stage tests, from the exit checks in docs/04-curriculum.md and the tempos in docs/07-gates.md. Stage 8 has
- * none: it is the last. Stages with listening drills have a listening section; stages 5 and 6 have none of
- * their own, and their tests leave listening to the spot checks of earlier stages.
+ * none: it is the last. Stages 1 to 6 have a listening section: major or minor and playing back, then naming
+ * I, IV and V.
  */
 export const GATES: GateSpec[] = [
   { stage: 0, set: [{ drills: ['orient.find'], keys: ['C', 'G'], hands: ['R'] }, { drills: ['orient.fingers'], keys: ['C'], hands: ['R', 'L'] }, { drills: ['orient.octaves'], keys: ['C'], hands: ['B'] }],
@@ -119,10 +122,10 @@ export const GATES: GateSpec[] = [
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
   { stage: 4, set: [{ drills: ['diatonic'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['echo.5'], keys: THREE_KEYS, hands: ['R'] }],
     sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
-  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }],
-    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
-  { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }],
-    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }], bpm: 60 },
+  { stage: 5, set: [{ drills: ['prog.1451', 'prog.1564', 'prog.6415', 'prog.251'], keys: THREE_KEYS, hands: ['R', 'L'] }, { drills: ['hear.cadence'], keys: THREE_KEYS, hands: ['R'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
+  { stage: 6, set: [{ drills: ['lh.root.1451', 'lh.fifth.1564', 'bass.1451', 'bass.1564', 'tones.1564'], keys: THREE_KEYS, hands: ['L', 'B'] }, { drills: ['hear.chords4'], keys: THREE_KEYS, hands: ['R'] }],
+    sections: [{ see: 'memory', items: 4 }, { see: 'staff', items: 3 }, { see: 'listening', items: 2 }], bpm: 60 },
 ];
 
 export const gateFor = (stage: number): GateSpec | undefined => GATES.find((g) => g.stage === stage);
