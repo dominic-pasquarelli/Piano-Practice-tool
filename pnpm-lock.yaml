@@ -41,6 +41,9 @@ importers:
       '@ppt/fingering':
         specifier: workspace:*
         version: link:../../packages/fingering
+      '@ppt/gates':
+        specifier: workspace:*
+        version: link:../../packages/gates
       '@ppt/input':
         specifier: workspace:*
         version: link:../../packages/input

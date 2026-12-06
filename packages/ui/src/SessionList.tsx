@@ -5,7 +5,7 @@ export interface SessionListItem {
   detail: string;
   /** Short badge text, e.g. "New" or "Review". */
   tag: string;
-  tagKind: 'new' | 'review' | 'practice';
+  tagKind: 'new' | 'review' | 'practice' | 'refresh';
   /** Where this item stands in a session being played; omit for a plan not yet started. */
   state?: 'done' | 'now' | 'next';
   /** Result shown on done items, e.g. "100%". */

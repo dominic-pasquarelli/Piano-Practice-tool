@@ -8,19 +8,23 @@ import { Practice } from './Practice';
 import { StreakPill } from './PracticeTime';
 import { Settings } from './Settings';
 import { Skills } from './Skills';
+import { StageTest } from './StageTest';
 import { Stats } from './Stats';
 import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { arrowsInGroups, focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
 import { usePracticeTracking } from './usePracticeTime';
 import { useSession } from './useSession';
+import { useStageTest } from './useStageTest';
 
-type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'stats' | 'settings';
+/** 'test' is a stage test or spot check: opened from Home or the skill map, not from the tabs. */
+type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'stats' | 'settings' | 'test';
 const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore'], ['jam', 'Jam'], ['stats', 'Stats'], ['settings', 'Settings']];
 
 export function App(): ReactElement {
   const [screen, setScreen] = usePersistent<Screen>('ppt.screen', 'home');
   const session = useSession();
+  const tests = useStageTest();
   const [key, setKey] = usePersistent('ppt.key', 'C');
   const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
   const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
@@ -88,12 +92,13 @@ export function App(): ReactElement {
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home goalMin={goalMin} session={session} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} />
+      {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
             session={session} onSessionNext={nextInSession} onSessionEnd={endSession} offsetMs={offsetMs} />
         )
-        : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} />
+        : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} tests={tests} onTest={() => setScreen('test')} />
+        : screen === 'test' ? <StageTest tests={tests} onLeave={() => setScreen('home')} offsetMs={offsetMs} />
         : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
         : screen === 'stats' ? <Stats onPractice={() => setScreen('practice')} />
         : screen === 'settings' ? (

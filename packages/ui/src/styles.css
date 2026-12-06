@@ -132,6 +132,7 @@
 .sl-tag.new { color: var(--rh-ink); }
 .sl-tag.review { color: var(--ok-ink); }
 .sl-tag.practice { color: var(--warn-ink); }
+.sl-tag.refresh { color: var(--lh-ink); }
 .session-list .sl-score { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ok-ink); }
 
 /* P10 Skill map. Shape and fill carry mastery as well as colour: ring = not started or stale, fill = learning or solid. */

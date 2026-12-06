@@ -6,8 +6,9 @@ import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/p
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, type KeyMark, Keyboard, SessionList, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { KeyPicker } from './KeyPicker';
+import { keysBaseFor } from './keysBase';
 import { prefersReducedMotion, usePersistent, useProgressVersion } from './hooks';
-import { keyboard, pointer, practiceLog, progress } from './services';
+import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { useShortcuts } from './shortcuts';
 import { type AttemptInfo, useDrill } from './useDrill';
 import { type SessionControls, listItems } from './useSession';
@@ -62,10 +63,12 @@ export function Practice(props: PracticeProps): ReactElement {
   const key = item?.key ?? keyName;
   const hand = item ? item.hand : template.hands.includes(handPref) ? handPref : template.hands[0];
   const exercise = useMemo(() => expand(template, key, hand), [template, key, hand]);
+  /** A refresh item in a session is played the way it was tested; otherwise the player chooses. */
+  const shown: Sight = item?.see === 'memory' || item?.see === 'staff' ? item.see : sight;
   /** From memory, or a drill that is always played from the name alone (finding notes). */
-  const recall = sight === 'memory' || !!template.recall;
+  const recall = shown === 'memory' || !!template.recall;
   /** Reading: the staff, and nothing on the keys. */
-  const reading = sight === 'staff' && !recall;
+  const reading = shown === 'staff' && !recall;
   const guided = !recall && !reading;
   const waterfall = useRef<WaterfallHandle>(null);
 
@@ -96,6 +99,7 @@ export function Practice(props: PracticeProps): ReactElement {
     if (partial) return;
     const see: Sight = recall ? 'memory' : reading ? 'staff' : 'keys';
     practiceLog.run(Date.now(), { skill: exercise.skill, accuracy, timing: mode, see, bpm: mode === 'tempo' ? bpm : undefined, solid: solidCount(progress, Date.now()) });
+    if (see !== 'keys') gates.practised(exercise.skill, see, accuracy);
     if (item?.skill === exercise.skill) record(accuracy);
   }, [exercise, mode, recall, reading, guided, bpm, item, record, speedUp, setBpm]);
   const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
@@ -106,15 +110,7 @@ export function Practice(props: PracticeProps): ReactElement {
   const keyLabel = useMemo(() => keyNamer(exercise.context), [exercise]);
 
   // Computer-keyboard input covers one octave: park it on the C that reaches the most notes of this drill.
-  const keysBase = useMemo(() => {
-    const all = steps.flatMap((s) => s.expect.map((n) => n.midi));
-    let best = 60, covered = -1;
-    for (let c = 36; c <= 72; c += 12) {
-      const n = all.filter((m) => m >= c && m <= c + 12).length;
-      if (n > covered) { best = c; covered = n; }
-    }
-    return best;
-  }, [steps]);
+  const keysBase = useMemo(() => keysBaseFor(steps), [steps]);
   useEffect(() => { keyboard.base = keysBase; }, [keysBase]);
 
   useShortcuts({ Space: () => (mode === 'tempo' ? start() : reset()), l: () => setLoop((v) => !v) });
@@ -247,7 +243,7 @@ export function Practice(props: PracticeProps): ReactElement {
           <div className="transport">
             <div className="seg" role="group" aria-label="Show">
               {SIGHTS.map(([v, label, title]) => (
-                <button key={v} aria-pressed={(template.recall ? 'memory' : sight) === v} disabled={!!template.recall && v !== 'memory'} title={title} onClick={() => setSight(v)}>{label}</button>
+                <button key={v} aria-pressed={(template.recall ? 'memory' : shown) === v} disabled={(!!template.recall && v !== 'memory') || (!!item?.see && v !== shown)} title={title} onClick={() => setSight(v)}>{label}</button>
               ))}
             </div>
             <div className="seg" role="group" aria-label="Timing">

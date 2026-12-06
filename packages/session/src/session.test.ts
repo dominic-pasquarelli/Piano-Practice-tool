@@ -25,6 +25,16 @@ function store(entries: [skill: string, accuracy: number, daysAgo: number, times
 const plan = (s: ProgressStore, size?: number) => planSession(s, { now: NOW, size }).map((i) => `${i.reason}:${i.skill}`);
 
 describe('planSession', () => {
+  it('offers no new skills from a stage that is not open yet, and puts refresh items first in their condition', () => {
+    const s = store([]);
+    const onlyZero = planSession(s, { now: NOW, stageOpen: (n) => n === 0, size: 12 });
+    expect(onlyZero.every((i) => i.drill.startsWith('orient.'))).toBe(true);
+    const p = planSession(s, { now: NOW, refresh: [{ skill: 'scale.up.G.L', see: 'staff' }, { skill: 'five.major.C.R', see: 'memory' }, { skill: 'five.minor.C.R', see: 'memory' }] });
+    expect(p.slice(0, 3).map((i) => [i.reason, i.skill, i.see])).toEqual([
+      ['refresh', 'scale.up.G.L', 'staff'], ['refresh', 'five.major.C.R', 'memory'], ['new', 'orient.fingers.C.R', undefined],
+    ]);
+  });
+
   it('fills a first session with new skills in curriculum order', () => {
     expect(plan(store([]))).toEqual([
       'new:orient.fingers.C.R', 'new:orient.fingers.C.L', 'new:orient.fingers.G.R', 'new:orient.find.C.R', 'new:orient.fingers.G.L',

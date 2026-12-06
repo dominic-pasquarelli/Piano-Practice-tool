@@ -1,4 +1,4 @@
-import { CURRICULUM, KEY_ORDER, STAGES, type SkillRef, prerequisites, skillOf } from '@ppt/curriculum';
+import { CURRICULUM, KEY_ORDER, STAGES, type SkillRef, drillById, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, masteryOf } from '@ppt/progress';
 
 /** A skill's standing on the map: its mastery, or 'locked' while a prerequisite is not yet solid. */
@@ -6,9 +6,14 @@ export type MapState = Mastery | 'locked';
 
 export const isLearned = (m: Mastery): boolean => m === 'solid' || m === 'stale';
 
-/** True when every prerequisite of a skill is solid (or was, and has gone stale). */
-export function isUnlocked(ref: SkillRef, progress: ProgressView, now: number): boolean {
-  return prerequisites(ref).every((p) => isLearned(masteryOf(progress.get(skillOf(p)), now)));
+/** Whether a stage's new skills may be offered yet (the stage tests decide; see packages/gates). */
+export type StageOpen = (stage: number) => boolean;
+const allOpen: StageOpen = () => true;
+
+/** True when the skill's stage is open and every prerequisite of the skill is solid (or was, and has gone stale). */
+export function isUnlocked(ref: SkillRef, progress: ProgressView, now: number, stageOpen: StageOpen = allOpen): boolean {
+  const d = drillById(ref.drill);
+  return (!d || stageOpen(d.stage)) && prerequisites(ref).every((p) => isLearned(masteryOf(progress.get(skillOf(p)), now)));
 }
 
 export interface MapCell extends SkillRef {
@@ -29,10 +34,10 @@ export interface SkillMapModel {
 }
 
 /** The whole curriculum as a stage → drill × key grid, each skill with its current state. */
-export function buildSkillMap(progress: ProgressView, now: number): SkillMapModel {
+export function buildSkillMap(progress: ProgressView, now: number, stageOpen: StageOpen = allOpen): SkillMapModel {
   const cell = (ref: SkillRef): MapCell => {
     const skill = skillOf(ref), mastery = masteryOf(progress.get(skill), now);
-    return { ...ref, skill, state: mastery === 'new' && !isUnlocked(ref, progress, now) ? 'locked' : mastery };
+    return { ...ref, skill, state: mastery === 'new' && !isUnlocked(ref, progress, now, stageOpen) ? 'locked' : mastery };
   };
   return {
     keys: KEY_ORDER,

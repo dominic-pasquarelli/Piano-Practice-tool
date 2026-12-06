@@ -6,6 +6,9 @@ import { type SkillChip, SkillMap } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { progress } from './services';
 import type { SessionControls } from './useSession';
+import { StageTests } from './StageTests';
+import { type StageTestControls, useGateBook } from './useStageTest';
+import { stageOpen } from '@ppt/gates';
 
 const STATE_TEXT = { new: 'not started', learning: 'learning', solid: 'solid', stale: 'solid, due a refresh', locked: 'locked' } as const;
 
@@ -17,9 +20,11 @@ function chip(c: MapCell): SkillChip {
 }
 
 /** Skill map screen: where the player stands across drills and keys; click a skill to practise it. */
-export function Skills({ session, current, onOpen }: { session: SessionControls; current: string; onOpen: (skill: string) => void }): ReactElement {
+export function Skills({ session, current, onOpen, tests, onTest }: { session: SessionControls; current: string; onOpen: (skill: string) => void; tests: StageTestControls; onTest: () => void }): ReactElement {
   const version = useProgressVersion();
-  const model = useMemo(() => buildSkillMap(progress, Date.now()), [version]);
+  const book = useGateBook();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const model = useMemo(() => buildSkillMap(progress, Date.now(), (n) => stageOpen(n, book)), [version, book]);
   const groups = useMemo(() => model.stages.map((s) => ({
     title: `${s.n} · ${s.title}`,
     rows: s.rows.map((r) => ({ id: r.drill, label: r.title, cells: r.cells.map((hands) => hands.map(chip)) })),
@@ -27,6 +32,7 @@ export function Skills({ session, current, onOpen }: { session: SessionControls;
   const columns = useMemo(() => model.keys.map((k) => noteName(parseNote(k))), [model]);
   return (
     <main id="main" className="skills">
+      <StageTests tests={tests} onOpen={onTest} all />
       <section className="card">
         <div className="eyebrow">Skill map</div>
         <p className="legend-row">

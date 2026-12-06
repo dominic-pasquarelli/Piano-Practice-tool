@@ -14,6 +14,7 @@
     "@ppt/curriculum": "workspace:*",
     "@ppt/exercise-engine": "workspace:*",
     "@ppt/fingering": "workspace:*",
+    "@ppt/gates": "workspace:*",
     "@ppt/input": "workspace:*",
     "@ppt/progress": "workspace:*",
     "@ppt/session": "workspace:*",

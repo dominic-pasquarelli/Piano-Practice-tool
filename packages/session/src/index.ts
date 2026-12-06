@@ -2,53 +2,68 @@
  * What to practise today. Combines the curriculum's unlock graph with the player's progress.
  * Pure: time and progress are passed in, nothing here touches storage or the UI.
  */
-import { SKILL_ORDER, type SkillRef, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
+import { type GateSection, SKILL_ORDER, type SkillRef, drillById, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, type SkillRecord, dueAt, isDue, masteryOf } from '@ppt/progress';
-import { isLearned } from './map';
+import { type StageOpen, isLearned } from './map';
 
 export * from './map';
 
-/** Why an item is in the session. */
-export type Reason = 'review' | 'new' | 'practice';
+/** Why an item is in the session: 'refresh' is an item missed in a stage test, played again the way it was tested. */
+export type Reason = 'review' | 'new' | 'practice' | 'refresh';
 
 export interface SessionItem extends SkillRef {
   skill: string;
   reason: Reason;
   /** Mastery when the session was planned, so the end-of-session summary can show what moved. */
   before: Mastery;
+  /** Play it this way (from memory, from the staff) instead of the player's choice. */
+  see?: GateSection;
 }
 
 export interface PlanOptions {
   now: number;
   /** Target number of drills. */
   size?: number;
+  /** Whether a stage's new skills may be offered yet. Default: all open. */
+  stageOpen?: StageOpen;
+  /** Items missed in stage tests, oldest first, to play again the way they were tested. */
+  refresh?: { skill: string; see: GateSection }[];
 }
+
+/** Refresh items in one session at most, so there is room for reviews and something new. */
+export const REFRESH_MAX = 2;
 
 export const SESSION_SIZE = 5;
 
 /**
  * Plan a session, in playing order:
+ * 0. up to REFRESH_MAX items missed in stage tests, in the condition they were missed in;
  * 1. due reviews, most overdue first (at most size - 1, so there is always room for something new);
  * 2. one new skill whose prerequisites are all solid;
  * 3. skills still being learned, least recently played first;
  * 4. if still short, more new skills, where a prerequisite only has to have been tried or be earlier in this session;
  * 5. if still short, solid skills soonest due (an early review).
  */
-export function planSession(progress: ProgressView, { now, size = SESSION_SIZE }: PlanOptions): SessionItem[] {
+export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, refresh = [] }: PlanOptions): SessionItem[] {
   const known = progress.all()
     .map((r) => ({ r, ref: parseSkill(r.skill) }))
     .filter((x): x is { r: SkillRecord; ref: SkillRef } => x.ref != null);
   const mastery = (skill: string): Mastery => masteryOf(progress.get(skill), now);
   const plan: SessionItem[] = [];
   const has = (skill: string): boolean => plan.some((p) => p.skill === skill);
-  const add = (ref: SkillRef, reason: Reason): void => {
+  const add = (ref: SkillRef, reason: Reason, see?: GateSection): void => {
     const skill = skillOf(ref);
-    if (plan.length < size && !has(skill)) plan.push({ ...ref, skill, reason, before: mastery(skill) });
+    if (plan.length < size && !has(skill)) plan.push({ ...ref, skill, reason, before: mastery(skill), ...(see ? { see } : {}) });
   };
+  const open = (ref: SkillRef): boolean => { const d = drillById(ref.drill); return !d || stageOpen(d.stage); };
   const byDue = (a: { r: SkillRecord }, b: { r: SkillRecord }): number => dueAt(a.r) - dueAt(b.r);
   const firstNew = (ready: (prereq: string) => boolean): SkillRef | undefined =>
-    SKILL_ORDER.find((ref) => !progress.get(skillOf(ref)) && !has(skillOf(ref)) && prerequisites(ref).every((p) => ready(skillOf(p))));
+    SKILL_ORDER.find((ref) => !progress.get(skillOf(ref)) && !has(skillOf(ref)) && open(ref) && prerequisites(ref).every((p) => ready(skillOf(p))));
 
+  for (const f of refresh.slice(0, Math.min(REFRESH_MAX, size - 1))) {
+    const ref = parseSkill(f.skill);
+    if (ref) add(ref, 'refresh', f.see);
+  }
   known.filter((x) => isDue(x.r, now)).sort(byDue).slice(0, size - 1).forEach((x) => add(x.ref, 'review'));
 
   const fresh = firstNew((p) => isLearned(mastery(p)));

@@ -193,3 +193,27 @@ main:focus-visible { outline: none; }
   .stats-lower { grid-template-columns: minmax(0, 1fr); }
   .stats-kpis .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Stage tests: the card on Home and the skill map, and the test screen. */
+.stage-tests ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.st-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+.st-row > div { display: grid; gap: 2px; min-width: 0; }
+.st-words { font-size: 13px; color: var(--muted); }
+.st-row.passed .st-words::before { content: '✓ '; color: var(--ok-ink); }
+.stage-tests > p { margin: 10px 0 0; }
+.skills .stage-tests ul { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.test-screen { display: grid; gap: 14px; }
+.test-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.test-top .eyebrow { margin: 0; }
+.test-stop { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.test-name { font-size: 28px; font-weight: 600; margin: 6px 0 2px; }
+.test-read { margin: 6px 0 8px; }
+.test-overlay { min-height: 1.4em; font-size: 20px; font-weight: 600; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.test-result h2 { margin: 4px 0 10px; }
+.test-result h3 { font-size: 14px; margin: 14px 0 4px; }
+.tr-sections { border-collapse: collapse; font-size: 14px; }
+.tr-sections th, .tr-sections td { text-align: left; padding: 4px 18px 4px 0; font-weight: normal; font-variant-numeric: tabular-nums; }
+.tr-sections thead th { color: var(--muted); font-size: 12px; }
+.tr-sections .ok { color: var(--ok-ink); }
+.tr-sections .miss { color: var(--bad-ink); }
+.tr-missed { margin: 0; padding-left: 18px; font-size: 14px; }

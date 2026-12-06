@@ -1,10 +1,13 @@
 import { type ReactElement, useMemo } from 'react';
 import { SKILL_ORDER, describeSkill, drillById, skillOf } from '@ppt/curriculum';
 import { type Mastery, isDue } from '@ppt/progress';
+import { stageOpen } from '@ppt/gates';
 import { type SessionItem, planSession } from '@ppt/session';
 import { SessionList } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
+import { StageTests } from './StageTests';
+import { type StageTestControls, useGateBook } from './useStageTest';
 import { progress } from './services';
 import { type SessionControls, type SessionSummary, listItems } from './useSession';
 
@@ -55,15 +58,19 @@ export interface HomeProps {
   onJam: () => void;
   onMap: () => void;
   onStats: () => void;
+  tests: StageTestControls;
+  /** Open the test screen. */
+  onTest: () => void;
   /** Daily goal in minutes; 0 for none. */
   goalMin: number;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin }: HomeProps): ReactElement {
+export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => planSession(progress, { now: Date.now() }), [version]);
+  const book = useGateBook();
+  const plan = useMemo(() => planSession(progress, { now: Date.now(), stageOpen: (n) => stageOpen(n, book), refresh: book.refresh }), [version, book]);
   const counts = useMemo(() => {
     const now = Date.now(), c: Record<Mastery, number> = { new: 0, learning: 0, solid: 0, stale: 0 };
     for (const ref of SKILL_ORDER) c[progress.mastery(skillOf(ref), now)]++;
@@ -99,6 +106,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
         )}
       </section>
       <div className="home-side">
+        <StageTests tests={tests} onOpen={onTest} />
         <PracticeCard goalMin={goalMin} onStats={onStats} />
         {recent && !active ? <Summary last={recent} onExplore={onExplore} onJam={onJam} /> : null}
         <section className="card" aria-label="Progress">

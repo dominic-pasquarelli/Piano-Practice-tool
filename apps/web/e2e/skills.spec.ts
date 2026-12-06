@@ -17,6 +17,8 @@ test.describe('Skill map', () => {
   });
 
   test('shows mastery and opens a skill in Practice', async ({ app, page }) => {
+    // Stage 1's skills open once the stage 0 test has been passed.
+    await page.evaluate(() => localStorage.setItem('ppt.gates.v1', JSON.stringify({ gates: { 0: { stage: 0, passes: [1, 2], passed: true, passedAt: 2, strikes: [], history: [] } }, refresh: [] })));
     await app.seedProgress({ 'five.major.C.R': solid('five.major.C.R', 1), 'five.major.G.R': solid('five.major.G.R', 1) });
     await app.screen('Home');
     await page.getByRole('navigation', { name: 'Screen' }).getByRole('button', { name: 'Skill map' }).click();
