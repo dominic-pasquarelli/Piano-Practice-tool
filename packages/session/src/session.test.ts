@@ -33,6 +33,9 @@ describe('planSession', () => {
     expect(p.slice(0, 3).map((i) => [i.reason, i.skill, i.see])).toEqual([
       ['refresh', 'scale.up.G.L', 'staff'], ['refresh', 'five.major.C.R', 'memory'], ['new', 'orient.fingers.C.R', undefined],
     ]);
+    // A skill missed twice (from memory and from the staff) is one item, and the next missed skill still comes in.
+    const twice = planSession(s, { now: NOW, refresh: [{ skill: 'five.major.C.R', see: 'memory' }, { skill: 'five.major.C.R', see: 'staff' }, { skill: 'five.minor.C.R', see: 'memory' }] });
+    expect(twice.filter((i) => i.reason === 'refresh').map((i) => [i.skill, i.see])).toEqual([['five.major.C.R', 'memory'], ['five.minor.C.R', 'memory']]);
   });
 
   it('fills a first session with new skills in curriculum order', () => {

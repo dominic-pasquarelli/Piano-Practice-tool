@@ -68,7 +68,10 @@ export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, 
   const firstNew = (ready: (prereq: string) => boolean): SkillRef | undefined =>
     SKILL_ORDER.find((ref) => !progress.get(skillOf(ref)) && !has(skillOf(ref)) && open(ref) && prerequisites(ref).every((p) => ready(skillOf(p))));
 
-  for (const f of refresh.slice(0, Math.min(REFRESH_MAX, size - 1))) {
+  // Up to REFRESH_MAX different skills: a test can miss one skill twice (from memory and from the staff), and that
+  // must not crowd out the next missed skill. The first condition listed is the one practised.
+  for (const f of refresh) {
+    if (plan.length >= Math.min(REFRESH_MAX, size - 1)) break;
     const ref = parseSkill(f.skill);
     if (ref) add(ref, 'refresh', f.see);
   }
