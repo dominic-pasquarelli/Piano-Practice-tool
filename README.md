@@ -50,12 +50,19 @@ packages/fingering         fingering tables, hand-motion derivation             
 packages/exercise-engine   drill state machine, latency tap test, echo scoring    (pure)
 packages/curriculum        drill recipes, the catalogue, Jam progressions         (pure)
 packages/input             Web MIDI, computer keyboard, on-screen keys
-packages/audio             synth instrument and metronome
+packages/audio             sampled and synthesised piano, metronome
 packages/progress          per-skill mastery and review schedule, persisted locally
 packages/session           today's session plan and the skill map model (pure)
 packages/ui                Keyboard, Waterfall, Staff, HandDiagram, SessionList, SkillMap + tokens
 mockup/            the original single-file design mockup (reference only)
 ```
+
+## Credits
+
+The recorded piano is **Upright Piano KW** from the [FreePats project](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html),
+recorded by Gonzalo and Roberto from a Kawai upright piano and released under CC0 1.0 (public domain).
+The files and notes on how they were converted are in `apps/web/public/samples/upright-kw/`.
+A synthesised piano is also built in; choose between them in Settings.
 
 ## Docs
 

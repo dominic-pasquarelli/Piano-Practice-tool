@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { SampleStatus } from '@ppt/audio';
 import type { NoteEvent } from '@ppt/input';
 import { audio, midi, notes, progress, safeStorage } from './services';
 
@@ -34,6 +35,13 @@ export function useNotes(onEvent?: (e: NoteEvent) => void): Set<number> {
     cb.current?.(e);
   }), []);
   return down;
+}
+
+/** The sampled piano's loading status. */
+export function useSampleStatus(): SampleStatus {
+  const [status, setStatus] = useState(audio.sampleStatus);
+  useEffect(() => audio.onSampleStatus(setStatus), []);
+  return status;
 }
 
 export function useMidiStatus() {

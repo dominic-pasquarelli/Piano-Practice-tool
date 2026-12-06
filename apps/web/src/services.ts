@@ -1,4 +1,4 @@
-import { AudioEngine } from '@ppt/audio';
+import { AudioEngine, type SampleLoader, UPRIGHT_KW } from '@ppt/audio';
 import { KeyboardSource, PointerSource, WebMidiSource, mergeSources } from '@ppt/input';
 import { JamStatsStore, type KeyValue, ProgressStore } from '@ppt/progress';
 
@@ -13,6 +13,14 @@ export function safeStorage(): KeyValue | null {
 }
 
 export const audio = new AudioEngine();
+
+/** Sample sets are served from `public/samples/<set id>/`, relative to the page so the same build works in Electron. */
+export const sampleLoader = (setId: string): SampleLoader => async (file) => {
+  const res = await fetch(new URL(`samples/${setId}/${file}`, document.baseURI));
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  return res.arrayBuffer();
+};
+audio.useSamples(UPRIGHT_KW, sampleLoader(UPRIGHT_KW.id));
 export const pointer = new PointerSource();
 export const keyboard = new KeyboardSource();
 export const midi = new WebMidiSource();

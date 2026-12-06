@@ -39,3 +39,18 @@ test.describe('Settings', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 });
+
+test.describe('Piano sound', () => {
+  test.beforeEach(async ({ app }) => { await app.screen('Settings'); });
+
+  test('loads the recorded piano when sound starts, and can switch to the synth', async ({ page }) => {
+    const group = page.getByRole('group', { name: 'Piano sound' });
+    await expect(group.getByRole('button', { name: 'Recorded piano' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Play a test chord' }).click();
+    await expect(page.getByText(/^Recording loaded\. The recording is Upright Piano KW\. .* Licence: CC0 1\.0/)).toBeVisible({ timeout: 10_000 });
+    await group.getByRole('button', { name: 'Synthesised' }).click();
+    await expect(page.getByText(/Upright Piano KW/)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Piano sound' }).getByRole('button', { name: 'Synthesised' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});

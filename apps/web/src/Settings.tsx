@@ -1,8 +1,8 @@
 import { type ReactElement, useEffect, useState } from 'react';
-import type { AudioLevels } from '@ppt/audio';
+import type { AudioLevels, PianoVoice, SampleStatus } from '@ppt/audio';
 import type { MidiStatus } from '@ppt/input';
 import { noteName, spellMidi } from '@ppt/theory';
-import { type Theme, useNotes } from './hooks';
+import { type Theme, useNotes, useSampleStatus } from './hooks';
 import { audio, keyboard } from './services';
 import { useTapTest } from './useTapTest';
 
@@ -18,10 +18,19 @@ export interface SettingsProps {
   /** Player's latency in ms; tempo mode judges notes this much earlier. */
   offsetMs: number;
   onOffset: (ms: number) => void;
+  voice: PianoVoice;
+  onVoice: (v: PianoVoice) => void;
 }
 
 const LEVELS: [keyof AudioLevels, string][] = [['master', 'Volume'], ['click', 'Metronome click'], ['backing', 'Jam backing chords']];
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
+const VOICES: [PianoVoice, string][] = [['sampled', 'Recorded piano'], ['synth', 'Synthesised']];
+const SAMPLE_STATUS: Record<SampleStatus, string> = {
+  off: 'The recording loads when sound first starts.',
+  loading: 'Loading the recording… the synthesised piano plays until it is ready.',
+  ready: 'Recording loaded.',
+  failed: 'The recording could not be loaded, so the synthesised piano is playing.',
+};
 export const OFFSET_LIMIT = { min: -150, max: 300 };
 const clampOffset = (ms: number): number => Math.max(OFFSET_LIMIT.min, Math.min(OFFSET_LIMIT.max, Math.round(ms)));
 /** Taps further apart than this (median distance from their own average) make the estimate doubtful. */
@@ -33,7 +42,9 @@ const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${M
 
 /** Settings: sound levels, theme, input check and the latency test. */
 export function Settings(props: SettingsProps): ReactElement {
-  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset } = props;
+  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice } = props;
+  const sampleStatus = useSampleStatus();
+  const set = audio.sampleSet;
   const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
   const [, rerender] = useState(0);
   const latency = audio.latencyMs;              // read on each render: known once sound has started
@@ -62,6 +73,14 @@ export function Settings(props: SettingsProps): ReactElement {
           <button className="toggle" aria-pressed={!muted} onClick={() => onMuted(!muted)}>{muted ? 'Sound off' : 'Sound on'}</button>
           <button className="btn" onClick={testChord}>Play a test chord</button>
         </div>
+        <div className="seg" role="group" aria-label="Piano sound">
+          {VOICES.map(([v, label]) => <button key={v} aria-pressed={voice === v} onClick={() => onVoice(v)}>{label}</button>)}
+        </div>
+        {voice === 'sampled' && set ? (
+          <p className="hint" aria-live="polite">
+            {SAMPLE_STATUS[sampleStatus]} The recording is {set.name}. {set.credit}. Licence: {set.licence}.
+          </p>
+        ) : null}
         {LEVELS.map(([k, label]) => (
           <label key={k} className="slider">
             <span>{label}</span>
