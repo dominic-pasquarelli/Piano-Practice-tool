@@ -6,7 +6,7 @@ import { KeyPicker } from './KeyPicker';
 import { useNotes, usePersistent } from './hooks';
 import { keyboard, pointer } from './services';
 import { type CallMode, useCallResponse } from './useCallResponse';
-import { useShortcuts } from './shortcuts';
+import { useActions } from './actions';
 import { combineListeners, useJam } from './useJam';
 import { jamStatsText, useJamStats } from './useJamStats';
 import { useKeyRange } from './keyRange';
@@ -42,7 +42,11 @@ export function Jam({ keyName, onKey }: { keyName: string; onKey: (k: string) =>
   const down = useNotes((e) => { if (e.kind === 'on') { setLast(e.midi); call.onNote(e.midi, clock.running ? clock.playheadAt(e.time) : undefined); } });
   useEffect(() => { keyboard.base = 60; }, []);
 
-  useShortcuts({ Space: () => (clock.running ? stop() : start()) });
+  useActions({
+    start: () => (clock.running ? stop() : start()),
+    slower: () => setBpm((b) => Math.max(40, b - 10)),
+    faster: () => setBpm((b) => Math.min(160, b + 10)),
+  });
 
   const n = jam.chords.length, seg = clock.segment;
   const now = seg >= 0 ? jam.chords[seg] : null;

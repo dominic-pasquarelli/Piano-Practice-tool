@@ -6,7 +6,7 @@ test.describe('Your keyboard', () => {
     const size = page.getByRole('combobox', { name: 'Keys' });
     await expect(size).toHaveValue('49');
     await size.selectOption('88');
-    await expect(page.getByRole('region', { name: 'Your keyboard' })).toContainText('Now from A0 to C8.');
+    await expect(page.getByRole('region', { name: 'Your keyboard', exact: true })).toContainText('Now from A0 to C8.');
     await app.screen('Practice');
     await expect(page.locator('.kb .key')).toHaveCount(88);
     await expect(page.locator('.kb .key.off')).toHaveCount(0);
@@ -32,7 +32,7 @@ test.describe('Your keyboard', () => {
 
   test('Find my keyboard takes the lowest and the highest key played', async ({ app, page }) => {
     await app.screen('Settings');
-    const card = page.getByRole('region', { name: 'Your keyboard' });
+    const card = page.getByRole('region', { name: 'Your keyboard', exact: true });
     await card.getByRole('button', { name: 'Find my keyboard' }).click();
     await expect(card).toContainText('Play the lowest key');
     await app.tap('ad');

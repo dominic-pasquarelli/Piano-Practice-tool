@@ -1,4 +1,5 @@
 /** Turns devices into one normalised stream of note events. Knows nothing about exercises. */
+import { type ControlAction, ControlRouter, parseMidi } from './controls';
 
 export interface NoteEvent {
   kind: 'on' | 'off';
@@ -108,11 +109,31 @@ export function decodeMidi(data: ArrayLike<number>, time: number, source: string
   return null;
 }
 
-/** Web MIDI: every connected input device, hot-plug aware. */
+/**
+ * Web MIDI: every connected input device, hot-plug aware. Notes are played; controls assigned in `router` do
+ * their action instead (see controls.ts), and drum-channel notes are dropped unless asked for.
+ */
 export class WebMidiSource extends Emitter {
   status: MidiStatus = { supported: typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator, state: 'idle', devices: [] };
+  readonly router = new ControlRouter();
   private statusListeners = new Set<(s: MidiStatus) => void>();
+  private controlListeners = new Set<(a: ControlAction) => void>();
   constructor() { super('webmidi'); }
+
+  /** Actions from assigned controls. */
+  onControl(listener: (a: ControlAction) => void): () => void {
+    this.controlListeners.add(listener);
+    return () => this.controlListeners.delete(listener);
+  }
+
+  /** One raw message from a device, as Web MIDI delivers it. */
+  receive(data: ArrayLike<number>, time: number, source: string): void {
+    const m = parseMidi(data);
+    if (!m) return;
+    const r = this.router.route(m);
+    if (r.kind === 'action') this.controlListeners.forEach((l) => l(r.action));
+    else if (r.kind === 'note' && m.type === 'note') this.emit({ kind: m.on ? 'on' : 'off', midi: m.number, velocity: m.on ? m.value / 127 : 0, time, source });
+  }
 
   onStatus(listener: (s: MidiStatus) => void): () => void {
     this.statusListeners.add(listener);
@@ -132,10 +153,7 @@ export class WebMidiSource extends Emitter {
         const inputs = [...access.inputs.values()];
         for (const input of inputs) {
           const source = `webmidi:${input.name ?? 'device'}`;
-          input.onmidimessage = (msg) => {
-            const e = msg.data && decodeMidi(msg.data, msg.timeStamp || now(), source);
-            if (e) this.emit(e);
-          };
+          input.onmidimessage = (msg) => { if (msg.data) this.receive(msg.data, msg.timeStamp || now(), source); };
         }
         this.setStatus({ state: 'ready', error: undefined, devices: inputs.filter((i) => i.state !== 'disconnected').map((i) => i.name ?? 'MIDI device') });
       };
@@ -158,3 +176,4 @@ export function mergeSources(...sources: NoteSource[]): NoteSource {
   };
 }
 export * from './range';
+export * from './controls';

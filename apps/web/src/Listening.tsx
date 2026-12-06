@@ -10,7 +10,7 @@ import { useNotes } from './hooks';
 import { keysBaseFor } from './keysBase';
 import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { keyboard, pointer } from './services';
-import { useShortcuts } from './shortcuts';
+import { useActions } from './actions';
 
 /** Where a question is: waiting for the first Play, sounding, waiting for the answer, or answered (practice shows the mark). */
 type Phase = 'start' | 'playing' | 'answer' | 'marked';
@@ -111,8 +111,8 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const canHearAgain = !sounding && !over && (test ? phase === 'answer' && extra < 1 : phase === 'answer' || phase === 'marked');
   const hearAgain = (): void => { setExtra((n) => n + 1); play(q, true); };
   const clear = (): void => { playedRef.current = []; setPlayed([]); };
-  useShortcuts({
-    Space: () => {
+  useActions({
+    start: () => {
       if (phase === 'start') play(q, false);
       else if (phase === 'marked' && !over) next(answers);
     },

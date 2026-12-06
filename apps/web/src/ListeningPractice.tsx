@@ -5,7 +5,7 @@ import { EarRound } from './Listening';
 import { PracticeAside } from './PracticeAside';
 import type { PracticeProps } from './Practice';
 import { gates, practiceLog, progress } from './services';
-import { useShortcuts } from './shortcuts';
+import { useActions } from './actions';
 import { listItems } from './useSession';
 
 const HAND_BUTTONS: [HandChoice, string][] = [['L', 'L'], ['R', 'R']];
@@ -32,10 +32,9 @@ export function ListeningPractice(props: PracticeProps & { template: DrillTempla
     setResult(accuracy);
   }, [skill, item, record]);
   const again = (): void => { setResult(null); setSeed(newSeed()); };
-  useShortcuts({ Space: () => { if (result != null) again(); } });
-
   const text = describeSkill(template, key, hand);
   const nextDrill = DRILLS[(DRILLS.indexOf(template) + 1) % DRILLS.length];
+  useActions({ start: () => { if (result != null) again(); }, next: () => (active ? onSessionNext() : onDrill(nextDrill.id)) });
   const upNext = active && active.index + 1 < active.items.length ? listItems([active.items[active.index + 1]])[0] : null;
 
   return (

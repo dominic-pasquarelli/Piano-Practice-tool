@@ -6,6 +6,7 @@ import { type Theme, useNotes, useSampleStatus } from './hooks';
 import { audio, keyboard } from './services';
 import { useTapTest } from './useTapTest';
 import { KeyboardSize } from './KeyboardSize';
+import { MidiControls } from './MidiControls';
 
 export interface SettingsProps {
   muted: boolean;
@@ -131,13 +132,17 @@ export function Settings(props: SettingsProps): ReactElement {
 
       <KeyboardSize />
 
+      <MidiControls />
+
       <section className="card" aria-labelledby="set-keys">
         <h2 id="set-keys" className="eyebrow">Keyboard shortcuts</h2>
         <dl className="shortcuts">
           <dt><kbd>1</kbd> to <kbd>6</kbd></dt><dd>Switch screen, in the order of the tabs</dd>
           <dt><kbd>A</kbd> to <kbd>K</kbd> · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd></dt><dd>Play the white keys · the black keys</dd>
-          <dt><kbd>Space</kbd></dt><dd>Practice: restart, or start in Tempo mode. Jam: start and stop</dd>
+          <dt><kbd>Space</kbd></dt><dd>Practice: restart, or start in Tempo mode. Listening: play, then next. Jam: start and stop</dd>
           <dt><kbd>L</kbd></dt><dd>Practice: loop on or off</dd>
+          <dt><kbd>N</kbd></dt><dd>Practice: next drill (or the session's next one)</dd>
+          <dt><kbd>−</kbd> <kbd>+</kbd></dt><dd>Practice and Jam: slower, faster</dd>
           <dt><kbd>Tab</kbd></dt><dd>Move between controls; <kbd>Enter</kbd> or <kbd>Space</kbd> presses the one in focus</dd>
         </dl>
         <p className="hint">While a button has keyboard focus, Space presses it instead of its shortcut. After a mouse click the shortcuts work straight away. The first Tab on a page offers a link that skips past the header.</p>

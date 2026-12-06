@@ -11,7 +11,7 @@ import { keysBaseFor } from './keysBase';
 import { fitHint, spanOf, useKeyRange } from './keyRange';
 import { prefersReducedMotion, usePersistent } from './hooks';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
-import { useShortcuts } from './shortcuts';
+import { useActions } from './actions';
 import { type AttemptInfo, useDrill } from './useDrill';
 import { type SessionControls, listItems } from './useSession';
 
@@ -127,7 +127,6 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const keysBase = useMemo(() => keysBaseFor(steps), [steps]);
   useEffect(() => { keyboard.base = keysBase; }, [keysBase]);
 
-  useShortcuts({ Space: () => (mode === 'tempo' ? start() : reset()), l: () => setLoop((v) => !v) });
 
   const prev = fin ? null : run.step > run.first ? steps[run.step - 1] : run.pass > 0 ? steps[run.last] : null;
   const motions = useMemo(() => (fin ? [] : motionBetween(prev?.expect ?? null, step.expect, nameOf)), [fin, prev, step, nameOf]);
@@ -159,6 +158,13 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const upNext = active && active.index + 1 < active.items.length ? listItems([active.items[active.index + 1]])[0] : null;
   const sessionNext = upNext ? `${upNext.title}, ${upNext.detail.toLowerCase()}` : null;
   const waiting = mode === 'tempo' && !run.running;
+  useActions({
+    start: () => (mode === 'tempo' ? start() : reset()),
+    loop: () => setLoop((v) => !v),
+    next: () => (active ? onSessionNext() : setDrillId(nextDrill.id)),
+    slower: () => setBpm((b) => Math.max(40, b - 10)),
+    faster: () => setBpm((b) => Math.min(160, b + 10)),
+  });
 
   return (
     <div className="layout">
@@ -269,7 +275,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
           ) : null}
           <p className="note">
             Computer keyboard: <kbd>A</kbd> to <kbd>K</kbd> are the white keys from {pitchName(spellMidi(keysBase))}, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
-            {' '}<kbd>Space</kbd> restarts (or starts Tempo mode), <kbd>L</kbd> toggles Loop. Clicked keys stay down in Wait mode so chords can be built with a mouse.
+            {' '}<kbd>Space</kbd> restarts (or starts Tempo mode), <kbd>L</kbd> toggles Loop, <kbd>N</kbd> goes to the next drill, <kbd>−</kbd> and <kbd>+</kbd> change the tempo. Clicked keys stay down in Wait mode so chords can be built with a mouse.
           </p>
         </section>
       </main>

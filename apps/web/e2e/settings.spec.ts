@@ -26,7 +26,7 @@ test.describe('Settings', () => {
     await page.getByRole('button', { name: 'Start the latency test' }).click();
     await expect(page.locator('.taptest')).toContainText('Get ready');
     await expect(page.locator('.tap-dots span')).toHaveCount(16);
-    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start the latency test' })).toBeVisible();
   });
 

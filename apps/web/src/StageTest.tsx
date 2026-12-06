@@ -6,7 +6,7 @@ import { Keyboard, Staff, type WaterfallHandle } from '@ppt/ui';
 import { keysBaseFor } from './keysBase';
 import { EarRound } from './Listening';
 import { fitHint, spanOf, useKeyRange } from './keyRange';
-import { useShortcuts } from './shortcuts';
+import { useActions } from './actions';
 import { gates, keyboard, pointer, practiceLog, progress } from './services';
 import { type AttemptInfo, useDrill } from './useDrill';
 import type { ActiveTest, StageTestControls } from './useStageTest';
@@ -34,7 +34,7 @@ function TestItemView({ item, index, count, onDone, offsetMs }: { item: TestItem
   const { run, down, overlay, start } = useDrill(exercise, { mode: item.timing, bpm: item.bpm ?? 60, loop: false, range: null, offsetMs }, none, onAttempt);
   useEffect(() => { keyboard.base = keysBaseFor(exercise.steps); }, [exercise]);
   const tempo = item.timing === 'tempo', waiting = tempo && !run.running;
-  useShortcuts({ Space: () => { if (waiting) start(); } });
+  useActions({ start: () => { if (waiting) start(); } });
   const name = describeSkill(template, item.key, item.hand).title;
   const { device, view } = useKeyRange();
   const rangeHint = fitHint(device, useMemo(() => spanOf(exercise.steps.flatMap((s) => s.expect.map((n) => n.midi))), [exercise]), false);
