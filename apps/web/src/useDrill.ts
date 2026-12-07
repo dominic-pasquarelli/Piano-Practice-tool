@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { DrillRun, type Exercise, type Mode, type RunEvent } from '@ppt/exercise-engine';
+import { DrillRun, type Exercise, type Mode, type RunEvent, TouchLog, type TouchReport, judgeTouch } from '@ppt/exercise-engine';
 import type { WaterfallHandle } from '@ppt/ui';
 import { useNotes } from './hooks';
 import { scheduleClicks, startScheduler, startTime } from './scheduler';
@@ -33,6 +33,8 @@ export interface DrillView {
   flash: Map<number, 'hit' | 'wrong'>;
   /** Count-in number or start hint to show over the waterfall. */
   overlay: string;
+  /** For a drill with marks for how to play: how the last pass was played (`judgeTouch`), once it is over. */
+  touch: TouchReport | null;
   /** Tempo mode: restart and begin the count-in. */
   start(): void;
   /** Back to the first step, stopped. */
@@ -64,6 +66,10 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   // A new run whenever the drill, mode or range changes, or on restart. Loop and tempo can change mid-run.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useMemo(() => new DrillRun(exercise, { mode, bpm: bpmNow.current, loop, range: range ?? undefined }), [exercise, mode, rangeKey, nonce]);
+  // How the keys are played (velocity, when each comes up), for drills marked forte and piano, staccato and legato.
+  const touchLog = useMemo(() => new TouchLog(), [run]);
+  const [touch, setTouch] = useState<TouchReport | null>(null);
+  useEffect(() => setTouch(null), [run]);
   run.loop = loop;
   run.offsetMs = offsetMs;
   useEffect(() => { run.setBpm(bpm, performance.now()); }, [run, bpm]);
@@ -78,23 +84,39 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
     }), FLASH_MS);
   }, []);
 
+  const judged = useCallback(() => {
+    if (!exercise.expression) return;
+    setTouch(judgeTouch(exercise, touchLog.notes, run.mode === 'tempo' ? run.beatMs : null));
+    touchLog.clear();
+  }, [exercise, run, touchLog]);
+
   const handle = useCallback((events: RunEvent[]) => {
     let changed = false;
     for (const e of events) {
       if (e.type === 'beat') continue;
       changed = true;
       if (e.type === 'wrong') flashKey(e.midi, 'wrong');
-      else if (e.type === 'step' && e.result.status === 'hit') e.notes.forEach((m) => flashKey(m, 'hit'));
-      else if (e.type === 'pass') attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
-      else if (e.type === 'finish') {
+      else if (e.type === 'step' && e.result.status === 'hit') {
+        e.notes.forEach((m) => flashKey(m, 'hit'));
+        touchLog.stepHit(e.result.stepIndex, e.notes);
+      } else if (e.type === 'pass') {
+        judged();
+        attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
+      } else if (e.type === 'finish') {
         audio.cancelClicks();                    // beats past the end may already be scheduled
+        judged();
         attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
       }
     }
     if (changed) bump();
-  }, [run, flashKey]);
+  }, [run, flashKey, touchLog, judged]);
 
   const down = useNotes((e) => {
+    // Mouse and touch input cannot hold or soften a note: its touch is not judged. Only MIDI keys have velocity.
+    if (exercise.expression && !e.latch) {
+      if (e.kind === 'on') touchLog.keyDown(e.midi, e.time, e.source.startsWith('webmidi') ? e.velocity : null);
+      else touchLog.keyUp(e.midi, e.time);
+    }
     if (e.kind === 'on') handle(run.noteOn(e.midi, e.time, !!e.latch));
     else run.noteOff(e.midi);
     bump();
@@ -124,5 +146,5 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
 
   const start = useCallback(() => { audio.resume(); pendingStart.current = true; setNonce((n) => n + 1); }, []);
   const reset = useCallback(() => setNonce((n) => n + 1), []);
-  return { run, down, flash, overlay, start, reset };
+  return { run, down, flash, overlay, touch, start, reset };
 }

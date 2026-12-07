@@ -1,4 +1,4 @@
-import { type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
+import { type Expression, type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { staffLayout } from './staffLayout';
@@ -14,7 +14,11 @@ export interface StaffText {
   count: number;
   /** The time signature, when the staff has one. */
   time?: TimeSignature;
+  /** Marks for how to play: dynamics, slurs and staccato. */
+  expression?: Expression;
 }
+
+const DYNAMIC_WORD = { f: 'forte', p: 'piano' } as const;
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
 
@@ -40,7 +44,7 @@ export function stepText(step: Step): string {
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count, time }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, time, expression }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
@@ -54,7 +58,14 @@ export function describeStaff({ steps, status, current, signature, first, count,
     // rests)". A rest after a note: "C 4, rest".
     const tied = layout?.parts.some((p) => p.step === i && p.tiedFrom != null) ? ' tied over the bar line' : '';
     const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${r.hand === 'R' ? 'right' : 'left'} hand rests)`).join('');
-    const note = (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + tied + resting;
+    // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato".
+    const dyn = expression?.dynamics.find((d) => d.step === i), mark = dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '';
+    // With both hands playing, the staccato note's hand: "chord C 3 G 4 (right hand staccato)".
+    const both = new Set(s.expect.map((n) => n.hand)).size > 1;
+    const short = (expression?.staccato ?? []).filter((x) => x.step === i)
+      .map((x) => (both ? ` (${x.hand === 'R' ? 'right' : 'left'} hand staccato)` : ' staccato')).join('');
+    const slur = (expression?.slurs.some((s) => s.from === i) ? ' (slur begins)' : '') + (expression?.slurs.some((s) => s.to === i) ? ' (slur ends)' : '');
+    const note = mark + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + short + tied + slur + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time` : '';

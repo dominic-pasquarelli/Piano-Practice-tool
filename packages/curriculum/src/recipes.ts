@@ -1,11 +1,11 @@
-import { type Exercise, type ExpectedNote, type Step, type TimeSignature, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, parseNote, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
-import { type PartNote, SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
+import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTune } from './sightReading';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -282,6 +282,18 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
   }
 }
 
+/** A tune's marks (by note) on its steps: `at` is when each of the tune's notes starts, `handOf` which hand plays it. */
+function expressionOf(marks: TuneMarks, steps: Step[], at: number[], handOf: (note: number) => Hand): Expression {
+  const starts: number[] = [];
+  steps.reduce((t, s) => { starts.push(t); return t + s.dur; }, 0);
+  const stepOf = (note: number): number => starts.findIndex((t) => Math.abs(t - at[note]) < 1e-9);
+  return {
+    dynamics: marks.dynamics.map((d) => ({ step: stepOf(d.note), mark: d.mark })),
+    slurs: marks.slurs.map((s) => ({ hand: handOf(s.from), from: stepOf(s.from), to: stepOf(s.to) })),
+    staccato: marks.staccato.map((n) => ({ hand: handOf(n), step: stepOf(n) })),
+  };
+}
+
 /** What each sight-reading level asks, for the drill's subtitle. */
 const SIGHT_WHAT: Record<SightLevelId, string> = {
   1: 'a new tune each time, read from the staff',
@@ -312,6 +324,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   const d = describe(recipe, key);
   let steps: Step[];
   let time: TimeSignature | undefined;
+  let expression: Expression | undefined;
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -503,6 +516,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       const voice = (notes: PartNote[] | undefined, h: Hand): VoiceNote[] => (notes ?? []).map((n) => ({ at: n.at, beats: n.beats, step: part[h][n.degree] }));
       steps = stepsFromVoices([melody, voice(tune.left, 'L'), voice(tune.right, 'R')], at);
       time = tune.time;
+      if (tune.marks) expression = expressionOf(tune.marks, steps, melody.map((n) => n.at), (i) => tune.hands?.[i] ?? alone);
       break;
     }
   }
@@ -516,5 +530,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     signature: keySignature(tonic, scale),
     steps,
     ...(time ? { time } : {}),
+    ...(expression ? { expression } : {}),
   };
 }

@@ -6,7 +6,7 @@
  * only: the tune's rhythm, its notes as scale degrees, which hand plays each, and the other hand's part. `expand`
  * turns them into steps in a key.
  */
-import { type TimeSignature, barBeats, parseTime, pulseOf } from '@ppt/exercise-engine';
+import { type Dynamic, type TimeSignature, barBeats, parseTime, pulseOf } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { pick } from './random';
 
@@ -43,6 +43,8 @@ export interface SightLevel {
    * right hand when not given. A tune in the left hand has the right hand's chord notes above it (`sightAbove`).
    */
   tuneIn?: Hand[];
+  /** Whether tunes are marked forte and piano, legato and staccato (`sightMarks`). */
+  marks?: boolean;
 }
 
 export type SightHands = 'one' | 'divided' | 'together';
@@ -98,7 +100,8 @@ const SIX_EIGHT = {
  * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2); adds
  * quarter rests. Levels 5 to 7 keep level 4's rhythms.
  * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
- * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
+ * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together). From here on, tunes are marked forte
+ * and piano, legato and staccato (`sightMarks`).
  * Level 6 (stage 6): hands together, eight bars, up to the octave, the left hand moving, a note sometimes tied over
  * a bar line (RCM Level 5: eight bars, "comparable to Level 2 repertoire"). One tune in three is in the left hand,
  * read in the bass clef, under the right hand's chord notes, as early pieces often give the tune to the left hand.
@@ -114,10 +117,10 @@ export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
   2: LEVEL_2,
   3: { ...LEVEL_2, ...DOTTED, hands: 'divided' },
   4: { ...LEVEL_2, ...RESTS, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
-  5: { ...LEVEL_2, ...RESTS, hands: 'together' },
-  6: { ...LEVEL_2, ...RESTS, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8 },
+  5: { ...LEVEL_2, ...RESTS, hands: 'together', marks: true },
+  6: { ...LEVEL_2, ...RESTS, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: true },
   7: {
-    ...LEVEL_2, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8,
+    ...LEVEL_2, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: true,
     meters: ['4/4', '3/4', '2/4', '6/8', '6/8'],
     rhythms: { ...RESTS.rhythms, ...SIX_EIGHT.rhythms }, endings: { ...RESTS.endings, ...SIX_EIGHT.endings },
   },
@@ -211,6 +214,18 @@ export interface SightTune {
   left?: PartNote[];
   /** Hands together, the tune in the left hand: the right hand's chord notes over it, as degrees of its five-finger position. */
   right?: PartNote[];
+  /** How to play the tune: its dynamics and touch, by note (from level 5). */
+  marks?: TuneMarks;
+}
+
+/** How to play a tune, by the index of its notes. */
+export interface TuneMarks {
+  /** A dynamic from a note on: one for each half of the tune. */
+  dynamics: { note: number; mark: Dynamic }[];
+  /** Notes from one to another under one slur, played legato. */
+  slurs: { from: number; to: number }[];
+  /** Notes played staccato. */
+  staccato: number[];
 }
 
 /**
@@ -309,19 +324,47 @@ export function sightAbove(harmony: number[], meter: number): PartNote[] {
   return harmony.flatMap((chord, b) => ABOVE[chord].map((degree) => ({ at: b * meter, beats: meter, degree })));
 }
 
+/**
+ * How to play a tune, as exam boards mark their reading tests from about this level: the first half forte or piano
+ * and the second half the other, an echo; one half legato, under slurs that break at rests, and the other staccato
+ * on its quarter and eighth notes (longer notes are held). `rests` is the rest after each note; `bars` the bar each
+ * note starts in.
+ */
+export function sightMarks(durs: number[], rests: number[], bars: number[], barCount: number, rand: () => number): TuneMarks {
+  const first = pick<Dynamic>(['f', 'p'], rand), legatoFirst = rand() < 0.5;
+  const halves = [0, 1].map((h) => durs.map((_, i) => i).filter((i) => (bars[i] < barCount / 2) === (h === 0)));
+  const marks: TuneMarks = { dynamics: [], slurs: [], staccato: [] };
+  halves.forEach((notes, h) => {
+    if (!notes.length) return;
+    marks.dynamics.push({ note: notes[0], mark: (h === 0) === (first === 'f') ? 'f' : 'p' });
+    if ((h === 0) === legatoFirst) {
+      // A slur over each run of notes with no rest between them.
+      let from = notes[0];
+      notes.forEach((i, k) => {
+        if (k < notes.length - 1 && !(rests[i] > 0)) return;
+        if (i > from) marks.slurs.push({ from, to: i });
+        from = notes[k + 1];
+      });
+    } else {
+      marks.staccato.push(...notes.filter((i) => i < durs.length - 1 && durs[i] - (rests[i] ?? 0) <= 1));
+    }
+  });
+  return marks;
+}
+
 /** A whole tune: a rhythm, then a note for each beat of it, and for both hands who plays what. */
 export function sightTune(level: SightLevel, rand: () => number, minor = false): SightTune {
   const { time, meter, durs: rhythm } = sightRhythm(level, rand);
   const { durs, rests } = foldRests(level.ties ? tieOver(rhythm, meter, rand) : rhythm);
   const degrees = sightDegrees(durs.length, level, rand, minor), bars = noteBars(durs, meter);
-  const tune: SightTune = { time, meter, durs, degrees, ...(rests.some((r) => r > 0) ? { rests } : {}) };
-  if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); return { ...tune, hands: bars.map((b) => byBar[b]) }; }
+  let tune: SightTune = { time, meter, durs, degrees, ...(rests.some((r) => r > 0) ? { rests } : {}) };
+  if (level.hands === 'divided') { const byBar = sightHands(level.bars, rand); tune = { ...tune, hands: bars.map((b) => byBar[b]) }; }
   if (level.hands === 'together') {
     const bass = sightBass(degrees, bars, level.bars);
-    if (level.tuneIn && pick(level.tuneIn, rand) === 'L') {
-      return { ...tune, hands: durs.map((): Hand => 'L'), bass, right: sightAbove(bass, meter) };
-    }
-    return { ...tune, bass, left: sightLeft(bass, durs, bars, time, level.left === 'moving', rand) };
+    tune = level.tuneIn && pick(level.tuneIn, rand) === 'L'
+      ? { ...tune, hands: durs.map((): Hand => 'L'), bass, right: sightAbove(bass, meter) }
+      : { ...tune, bass, left: sightLeft(bass, durs, bars, time, level.left === 'moving', rand) };
   }
-  return tune;
+  // Marks are chosen last, so a tune's notes are the same with them or without.
+  return level.marks ? { ...tune, marks: sightMarks(durs, rests, bars, level.bars, rand) } : tune;
 }

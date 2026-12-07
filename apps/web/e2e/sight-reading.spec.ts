@@ -23,6 +23,36 @@ async function pageSteps(page: Page): Promise<number[][]> {
     [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
 }
 
+/** A step on the staff's page with its marks: its notes, the dynamic starting there if any, and whether it is staccato. */
+interface MarkedStep { notes: number[]; dynamic?: 'forte' | 'piano'; staccato: boolean }
+async function markedSteps(page: Page): Promise<MarkedStep[]> {
+  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
+  const items = label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest');
+  const notes = await pageSteps(page);
+  return items.map((s, i) => ({ notes: notes[i], dynamic: s.match(/^(forte|piano) /)?.[1] as MarkedStep['dynamic'], staccato: s.includes('staccato') }));
+}
+
+/**
+ * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
+ * dynamic at its key speed (or one speed for all, without `speed`), staccato notes let go at once, every other note
+ * held until the next is down.
+ */
+async function playMarked(page: Page, steps: MarkedStep[], speed: Record<'forte' | 'piano', number> | null): Promise<void> {
+  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [], velocity = 80;
+  for (const s of steps) {
+    if (s.dynamic && speed) velocity = speed[s.dynamic];
+    for (const m of held.filter((x) => s.notes.includes(x))) await sendMidi(page, [0x80, m, 0], t - 10);   // a key played again
+    held = held.filter((x) => !s.notes.includes(x));
+    for (const m of s.notes) await sendMidi(page, [0x90, m, velocity], t);
+    for (const m of held) await sendMidi(page, [0x80, m, 0], t + 30);
+    held = [];
+    if (s.staccato) for (const m of s.notes) await sendMidi(page, [0x80, m, 0], t + 100);
+    else held = [...s.notes];
+    t += 500;
+  }
+  for (const m of held) await sendMidi(page, [0x80, m, 0], t);
+}
+
 /** Play steps from the stand-in MIDI keyboard: each step's notes down together, then up. */
 async function playSteps(page: Page, steps: number[][]): Promise<void> {
   for (const notes of steps) {
@@ -103,10 +133,10 @@ test.describe('Sight-reading', () => {
     await app.screen('Practice');
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
-    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: chord [A-G] [34] /);
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: (forte|piano) chord [A-G] [234] /);
     // Eight bars of 2/4 can fit on one page, and one tune in three is in the left hand: ask for new tunes until one
     // needs two pages and starts with one note in each hand (the left hand's C 3 under the tune's first note).
-    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: chord C 3 [A-G] \d, /;
+    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: (forte|piano) chord C 3 [A-G] \d(?! [A-G] \d)/;
     for (let i = 0; i < 30 && !twoPagesRight.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
@@ -133,7 +163,7 @@ test.describe('Sight-reading', () => {
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
     // One tune in three: its first step is three notes, the tune's first note under two in the right hand.
-    const lowTune = /: chord [A-G] [34] [A-G] 4 [A-G] 4, /;
+    const lowTune = /: (forte|piano) chord [A-G] [234] [A-G] 4 [A-G] 4/;
     for (let i = 0; i < 30 && !lowTune.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
@@ -158,6 +188,44 @@ test.describe('Sight-reading', () => {
     const low = all.flatMap((s) => s.filter((m) => m <= 60));
     expect(low.every((m) => m >= 48)).toBe(true);
     expect(low[low.length - 1]).toBe(48);
+  });
+
+  test('marked forte and piano, staccato and legato from stage 5: drawn, read out, and judged from the keys', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: hands together').click();
+    const staff = page.locator('svg.staff');
+    // Every tune has an echo of forte and piano; ask for one with both staccato notes and a slur.
+    const both = (l: string): boolean => l.includes('staccato') && l.includes('(slur begins)');
+    for (let i = 0; i < 20 && !both((await staff.getAttribute('aria-label')) ?? ''); i++) await page.getByRole('button', { name: 'New tune' }).click();
+    const label = (await staff.getAttribute('aria-label'))!;
+    expect(both(label)).toBe(true);
+    expect((await staff.locator('text.dyn').allTextContents()).sort()).toEqual(['f', 'p']);
+    await expect(staff.locator('path.slur')).toHaveCount(label.split('(slur begins)').length - 1);
+    await expect(staff.locator('circle.stacc')).toHaveCount(label.split('staccato').length - 1);
+    await expect(page.locator('.marks-key')).toContainText('f loud, p soft');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const { violations } = await new AxeBuilder({ page }).include('.prompt').analyze();
+      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+    }
+    const steps = await markedSteps(page);
+
+    // Played as marked: forte clearly harder, staccato short, slurred notes joined.
+    await playMarked(page, steps, { forte: 110, piano: 40 });
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    const touch = page.locator('.touch');
+    await expect(touch).toContainText('Forte and piano: the forte part clearly louder (key speed 110 against 40 of 127).');
+    await expect(touch).toContainText(/Staccato: (\d+) of \1 short\./);
+    await expect(touch).toContainText(/Legato: (\d+) of \1 joined\./);
+
+    // The same tune all at one speed and every note let go at once: told to play louder and softer, and to join.
+    await page.getByRole('button', { name: 'Restart' }).click();
+    await expect(touch).toHaveCount(0);
+    await playMarked(page, steps.map((s) => ({ ...s, staccato: true })), null);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(touch).toContainText('play the forte part louder and the piano part softer (key speed 80 against 80 of 127)');
+    await expect(touch).toContainText(/Legato: 0 of \d+ joined\. Under a slur, hold each key until the next one is down\. Not joined after: steps? \d/);
   });
 
   test('rests inside a tune: drawn in their own place, read out, and nothing to play for them', async ({ app, page }) => {
@@ -211,7 +279,7 @@ test.describe('Sight-reading', () => {
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     const staff = page.locator('svg.staff');
     // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 2 and one note.
-    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: chord A 2 [A-G] \d, /.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: (forte|piano) chord A 2 [A-G] \d(?! [A-G] \d)/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, 6\/8 time\. /);

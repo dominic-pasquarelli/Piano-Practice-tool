@@ -148,7 +148,8 @@ Why two strikes: a single bad day should not undo a stage. Mastery-learning stud
   hands, as the RCM's piano sight-reading tests grow: passed between the hands (stage 3, RCM Level 1), past the
   five-finger position (stage 4, Level 2), hands together over a held left hand (stage 5, Levels 3 and 4), eight bars with the left hand moving
   (stage 6, Level 5), one tune in three in the left hand under chord notes held in the right, and the same in minor
-  keys (stage 8). They go only in the reading section. *Inference:* stages 1
+  keys (stage 8). From stage 5 tunes are marked forte and piano, legato and staccato; tests draw the marks but do
+  not judge them yet. They go only in the reading section. *Inference:* stages 1
   and 2 follow the boards' first-grade unseen tests in spirit (short, five-finger, hands separately); the later forms,
   lengths and keys are RCM's. The syllabus prints its note values as images, so the rhythms are our own order: the
   dotted quarter and eighth and 2/4 time from stage 3, quarter rests inside the tune from stage 4, ties over a bar

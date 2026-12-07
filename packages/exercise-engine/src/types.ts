@@ -1,4 +1,4 @@
-import type { FingeredNote } from '@ppt/fingering';
+import type { FingeredNote, Hand } from '@ppt/fingering';
 import type { KeySignature, Spelled, SpelledPitch } from '@ppt/theory';
 import type { TimeSignature } from './time';
 
@@ -36,6 +36,21 @@ export interface Exercise {
   steps: Step[];
   /** The time signature, for drills written with one and with bar lines (sight-reading). */
   time?: TimeSignature;
+  /** How to play it, marked on the staff: loud or soft, smooth or short (sight-reading from stage 5). */
+  expression?: Expression;
+}
+
+/** Loud (forte) or soft (piano). */
+export type Dynamic = 'f' | 'p';
+
+/** Marks for how the notes are played, by step. Judged by `judgeTouch`. */
+export interface Expression {
+  /** A dynamic from a step on, until the next one. */
+  dynamics: { step: number; mark: Dynamic }[];
+  /** Legato: a hand's notes from one step to another under one slur, each held until the next is played. */
+  slurs: { hand: Hand; from: number; to: number }[];
+  /** Staccato: a hand's note at a step, played short. */
+  staccato: { hand: Hand; step: number }[];
 }
 
 export type Mode = 'wait' | 'tempo';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
-  GATES, describeSkill, foldRests, noteBars, sightBass, sightHands, tieOver,
+  GATES, describeSkill, foldRests, noteBars, sightBass, sightHands, sightMarks, tieOver,
 } from './index';
 
 const get = (id: string) => drillById(id)!;
@@ -337,6 +337,65 @@ describe('sight-reading past stage 2', () => {
     }
     // Only in sight-reading: a left-hand scale in G still starts on G3.
     expect(expand(get('five.major'), 'G', 'L').steps[0].expect[0].midi).toBe(55);
+  });
+
+  it('marks tunes from level 5: an echo of forte and piano, one half legato and the other staccato', () => {
+    for (const id of [1, 2, 3, 4] as const) expect(sightTune(SIGHT_LEVELS[id], seeded(1)).marks).toBeUndefined();
+    const firsts = new Set<string>();
+    for (const id of [5, 6, 7] as const) {
+      for (let seed = 1; seed < 40; seed++) {
+        const tune = sightTune(SIGHT_LEVELS[id], seeded(seed)), marks = tune.marks!, bars = noteBars(tune.durs, tune.meter);
+        const half = SIGHT_LEVELS[id].bars / 2, firstOfSecond = bars.findIndex((b) => b >= half);
+        // The notes are the same with marks as without: they are chosen last.
+        const plain = sightTune({ ...SIGHT_LEVELS[id], marks: false }, seeded(seed));
+        expect([tune.durs, tune.degrees, tune.left, tune.right]).toEqual([plain.durs, plain.degrees, plain.left, plain.right]);
+        // Two dynamics, one at the start of each half, opposite.
+        expect(marks.dynamics.map((d) => d.note)).toEqual([0, firstOfSecond]);
+        expect(new Set(marks.dynamics.map((d) => d.mark)).size).toBe(2);
+        // One half under slurs, the other with staccato notes.
+        const inHalf = (i: number): number => (bars[i] < half ? 0 : 1);
+        const slurred = new Set(marks.slurs.map((x) => inHalf(x.from))), short = new Set(marks.staccato.map(inHalf));
+        expect(slurred.size).toBeLessThanOrEqual(1);
+        expect(short.size).toBeLessThanOrEqual(1);
+        if (slurred.size && short.size) expect([...slurred][0]).not.toBe([...short][0]);
+        for (const x of marks.slurs) {
+          expect(x.to).toBeGreaterThan(x.from);
+          expect(inHalf(x.to)).toBe(inHalf(x.from));                              // within a half
+          for (let i = x.from; i < x.to; i++) expect(tune.rests?.[i] ?? 0).toBe(0);  // broken at rests
+        }
+        for (const i of marks.staccato) {
+          expect(tune.durs[i] - (tune.rests?.[i] ?? 0)).toBeLessThanOrEqual(1);    // quarters and eighths only
+          expect(i).toBeLessThan(tune.durs.length - 1);
+        }
+        firsts.add(`${marks.dynamics[0].mark}${slurred.has(0) ? 'legato' : 'staccato'}`);
+      }
+    }
+    expect(firsts.size).toBe(4);                                                    // either dynamic and either touch first
+    // Four bars: | C rest-after-D E | F G A B | C D E- | F |. The first half's slurs break at the rest; the second
+    // half's staccato is on its quarter notes, not the half note or the last note.
+    const durs = [1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 4], rests = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], bars = noteBars(durs, 4);
+    const draws = (...r: number[]) => () => r.shift() ?? 0;
+    expect(sightMarks(durs, rests, bars, 4, draws(0, 0))).toEqual({
+      dynamics: [{ note: 0, mark: 'f' }, { note: 7, mark: 'p' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8],
+    });
+    expect(sightMarks(durs, rests, bars, 4, draws(0.9, 0.9))).toEqual({
+      dynamics: [{ note: 0, mark: 'p' }, { note: 7, mark: 'f' }], slurs: [{ from: 7, to: 10 }], staccato: [0, 1, 2, 3, 4, 5, 6],
+    });
+
+    // On the steps: dynamics from the first step, slurs and staccato in the tune's hand.
+    for (let v = 1; v < 12; v++) {
+      const ex = expand(get('sight.eight'), 'C', 'B', { variant: v }), tune = sightTune(SIGHT_LEVELS[6], seeded(v)), e = ex.expression!;
+      const tuneHand = tune.right ? 'L' : 'R';
+      expect(e.dynamics[0]).toEqual({ step: 0, mark: tune.marks!.dynamics[0].mark });
+      for (const x of [...e.slurs, ...e.staccato]) expect(x.hand).toBe(tuneHand);
+      for (const x of e.staccato) expect(ex.steps[x.step].expect.some((n) => n.hand === tuneHand)).toBe(true);
+      for (const x of e.slurs) {
+        expect(ex.steps[x.from].expect.some((n) => n.hand === tuneHand)).toBe(true);
+        expect(ex.steps[x.to].expect.some((n) => n.hand === tuneHand)).toBe(true);
+      }
+      expect(e.staccato).toHaveLength(tune.marks!.staccato.length);
+    }
+    expect(expand(get('sight.divided'), 'C', 'B', { variant: 1 }).expression).toBeUndefined();
   });
 
   it('ties a note over a bar line, never into the last bar or onto a note with a rest after it', () => {

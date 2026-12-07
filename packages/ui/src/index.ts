@@ -16,3 +16,4 @@ export * from './rhythm';
 export * from './staffLayout';
 export * from './keepCase';
 export * from './KeepCase';
+export * from './TouchSummary';

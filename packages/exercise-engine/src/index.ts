@@ -7,3 +7,4 @@ export * from './rhythm';
 export * from './lookahead';
 export * from './voices';
 export * from './time';
+export * from './touch';

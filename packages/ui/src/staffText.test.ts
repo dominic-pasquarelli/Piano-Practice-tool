@@ -45,3 +45,21 @@ describe('describeStaff', () => {
       .toBe('Treble and bass staves, key signature of 1 sharp: F sharp. Steps 5 to 6 of 6: G 4, chord C 3 E 3 G 3.');
   });
 });
+
+describe('describeStaff with marks for how to play', () => {
+  it('reads dynamics before the note they start at, staccato after it, and where a slur begins and ends', () => {
+    const base: StaffText = { steps: cMajorUp, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16 };
+    const expression = {
+      dynamics: [{ step: 0, mark: 'f' as const }, { step: 3, mark: 'p' as const }],
+      slurs: [{ hand: 'R' as const, from: 0, to: 2 }],
+      staccato: [{ hand: 'R' as const, step: 3 }],
+    };
+    expect(describeStaff({ ...base, expression })).toBe(
+      'Treble staff, no key signature. 5 steps: forte C 4 (slur begins), D 4, E 4 (slur ends), piano F 4 staccato, G 4.',
+    );
+    // With both hands at a step, the staccato note's hand is named.
+    const together = [step(note(48, 'L', 5), note(67, 'R', 5)), step(note(65, 'R', 4))];
+    expect(describeStaff({ ...base, steps: together, expression: { dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'R', step: 1 }] } }))
+      .toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (right hand staccato), F 4 staccato.');
+  });
+});

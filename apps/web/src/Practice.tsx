@@ -4,7 +4,7 @@ import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
-import { HandDiagram, KeepCase, type KeyMark, Keyboard, Staff, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
+import { HandDiagram, KeepCase, type KeyMark, Keyboard, MARKS_KEY, Staff, TouchSummary, Waterfall, type WaterfallHandle, keyNamer } from '@ppt/ui';
 import { ListeningPractice } from './ListeningPractice';
 import { PracticeAside } from './PracticeAside';
 import { SessionNext } from './SessionNext';
@@ -120,7 +120,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
     if (see !== 'keys') gates.practised(exercise.skill, see, accuracy);
     if (item?.skill === exercise.skill) record(accuracy);
   }, [exercise, mode, recall, reading, guided, bpm, item, record, speedUp, setBpm]);
-  const { run, down, flash, overlay, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
+  const { run, down, flash, overlay, touch, start, reset } = useDrill(exercise, { mode: mode === 'tempo' ? 'tempo' : 'wait', bpm, loop, range, offsetMs }, waterfall, onAttempt);
 
   const steps = exercise.steps, total = steps.length, fin = run.finished;
   const step = steps[run.step];
@@ -192,7 +192,8 @@ function DrillPractice(props: PracticeProps): ReactElement {
             </div>
             {recall && !fin
               ? <p className="recall-note">From memory: find the notes from the name alone. The staff comes back when you finish.</p>
-              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} />}
+              : <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} expression={exercise.expression} />}
+            {exercise.expression && !recall ? <p className="marks-key">{MARKS_KEY}</p> : null}
           </section>
           <section className="card">
             <div className="eyebrow"><span className="as-written">{exercise.title}</span> · <KeepCase text={exercise.subtitle} /></div>
@@ -273,6 +274,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
             <div className="summary card">
               <h2>Drill complete</h2>
               <p>{summary}</p>
+              {touch ? <TouchSummary report={touch} /> : null}
               {solidAfterAnotherDay(progress.get(exercise.skill))
                 ? <p className="another-day">Three good runs in a row. Play it well once more on another day and it counts as solid: skills stick better with a night in between.</p>
                 : null}

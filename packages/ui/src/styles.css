@@ -116,6 +116,16 @@
 .staff .restp.thin { stroke-width: 1.6; }
 .staff .restp.thick { stroke-width: 4.4; }
 .staff .tie { fill: none; stroke: currentColor; stroke-width: 1.6; }
+/* How to play: dynamics as printed (bold italic serif), slurs a little heavier than ties. */
+.staff .marks { color: var(--ink); }
+.staff text.dyn { fill: currentColor; font: italic 700 18px Georgia, "Times New Roman", serif; }
+.staff .slur { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.marks-key { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.touch { max-width: 60ch; margin: 0 auto 12px; text-align: left; }
+.touch h3 { margin: 0 0 4px; font-size: 15px; }
+.touch ul { margin: 0; padding: 0; list-style: none; }
+.touch li { margin: 2px 0; color: var(--ink); padding-left: 1.1em; text-indent: -1.1em; }
+.touch li.ok span { color: var(--ok-ink); }
 
 /* P2 Hand diagram */
 .hand { text-align: center; --hc: var(--rh); }

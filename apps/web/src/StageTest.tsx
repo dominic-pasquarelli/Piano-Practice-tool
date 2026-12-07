@@ -53,7 +53,7 @@ function TestItemView({ item, index, count, seed, onDone, offsetMs }: { item: Te
         ) : (
           <>
             <p className="test-read">{HAND_LABEL[item.hand]}. {fresh ? 'A tune you have not seen: read it through, then play it.' : 'Play what the staff shows.'}</p>
-            <Staff steps={exercise.steps} status={[]} current={run.step} labels="none" signature={exercise.signature} time={exercise.time} />
+            <Staff steps={exercise.steps} status={[]} current={run.step} labels="none" signature={exercise.signature} time={exercise.time} expression={exercise.expression} />
           </>
         )}
         {tempo ? <p className="test-overlay" aria-live="polite">{overlay}</p> : null}
