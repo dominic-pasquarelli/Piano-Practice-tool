@@ -230,8 +230,8 @@ describe('sight-reading past stage 2', () => {
     const ex = expand(get('sight.mtogether'), 'A', 'B', { variant: seedWhere(7, (t) => !t.right, true) });
     expect(ex.signature).toEqual(expand(get('minor.up'), 'A', 'R').signature);
     const left = ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi));
-    expect(left.every((m) => [57, 59, 60, 62, 64].includes(m))).toBe(true);  // A minor's five-finger position, A3 to E4
-    expect([left[0], left[left.length - 1]]).toEqual([57, 57]);
+    expect(left.every((m) => [45, 47, 48, 50, 52].includes(m))).toBe(true);  // A minor's five-finger position, A2 to E3
+    expect([left[0], left[left.length - 1]]).toEqual([45, 45]);
   });
 
   it('moves the left hand at level 6: holding under a busy bar, two halves under three notes, a note a beat under fewer', () => {
@@ -325,16 +325,18 @@ describe('sight-reading past stage 2', () => {
     expect(low7[low7.length - 1]).toBe(45);
     const high7 = mex.steps.map((s) => s.expect.filter((n) => n.hand === 'R').map((n) => n.midi)).filter((r) => r.length);
     expect(high7.every((r) => [[72, 76], [71, 74]].some((c) => c.join() === r.join()))).toBe(true);
-    // In every key the tune's key note is from F2 to E3, so it stays in the bass staff; under a tune in the right
-    // hand the left hand keeps its usual place.
+    // In every key the left hand's key note is from F2 to E3, so its tune, or its part under a tune in the right
+    // hand, stays in the bass staff.
     const lowest = (key: string, test: (t: ReturnType<typeof sightTune>) => boolean): number => {
       const ex = expand(get('sight.eight'), key, 'B', { variant: seedWhere(6, test) });
       return Math.min(...ex.steps.flatMap((s) => s.expect.filter((n) => n.hand === 'L').map((n) => n.midi)));
     };
-    for (const [key, low, usual] of [['C', 48, 48], ['G', 43, 55], ['F', 41, 53], ['D', 50, 50], ['E', 52, 52], ['B♭', 46, 58]] as const) {
+    for (const [key, low] of [['C', 48], ['G', 43], ['F', 41], ['D', 50], ['E', 52], ['B♭', 46]] as const) {
       expect(lowest(key, (t) => !!t.right), key).toBe(low);
-      expect(lowest(key, (t) => !t.right), key).toBe(usual);
+      expect(lowest(key, (t) => !t.right), key).toBe(low);
     }
+    // Only in sight-reading: a left-hand scale in G still starts on G3.
+    expect(expand(get('five.major'), 'G', 'L').steps[0].expect[0].midi).toBe(55);
   });
 
   it('ties a note over a bar line, never into the last bar or onto a note with a rest after it', () => {

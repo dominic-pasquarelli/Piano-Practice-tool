@@ -124,8 +124,12 @@ export const skillId = (drill: string, key: string, hand: HandChoice): string =>
 
 /** Octave of the tonic for single-line drills, and the pitch chords are voiced around. */
 const OCTAVE: Record<Hand, number> = { L: 3, R: 4 };
-/** The highest key note (E3) a tune in the left hand starts its octave from: higher keys go an octave down. */
-const LOW_TUNE_TOP = 52;
+/**
+ * In sight-reading, the highest key note (E3) the left hand's position starts from: higher keys go an octave down, so
+ * the left hand's key note is from F2 to E3 and its part, or its tune up to the octave, stays in the bass staff, as
+ * printed pieces keep it. Other drills keep the left hand from C3 up.
+ */
+const READING_LEFT_TOP = 52;
 const CENTRE: Record<Hand, number> = { L: 52, R: 64 };
 const handsOf = (h: HandChoice): Hand[] => (h === 'B' ? ['L', 'R'] : [h]);
 
@@ -480,14 +484,13 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       const fingers = level.span === 5 ? fiveFingerFingering
         : (h: Hand): Finger[] => scaleFingering(scale === 'harmonicMinor' ? 'harmonicMinor' : 'major', pcOfName(tonic), h)!;
       const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor');
-      // A tune in the left hand sits in the bass staff, as printed: its key note from F2 to E3, so the octave above
-      // it needs two ledger lines at most (A minor's from A2, not A3).
-      const octave = (h: Hand): number => (h === 'L' && tune.right && scaleMidi(tonic, scale, OCTAVE.L, 1)[0] > LOW_TUNE_TOP ? OCTAVE.L - 1 : OCTAVE[h]);
+      // The left hand reads in the bass staff: its key note from F2 to E3 (A minor's from A2, not A3).
+      const octave = (h: Hand): number => (h === 'L' && scaleMidi(tonic, scale, OCTAVE.L, 1)[0] > READING_LEFT_TOP ? OCTAVE.L - 1 : OCTAVE[h]);
       const position = (h: Hand): Step[] => lineSteps(tonic, scale, level.span, fingers, h, 'up', ctx, octave);
       const lines: Record<Hand, Step[]> = { R: position('R'), L: position('L') };
       // The other hand's part, in its five-finger position: under the tune in the left hand, over it in the right.
       const part: Record<Hand, Step[]> = {
-        L: lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx), R: lineSteps(tonic, scale, 5, fiveFingerFingering, 'R', 'up', ctx),
+        L: lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx, octave), R: lineSteps(tonic, scale, 5, fiveFingerFingering, 'R', 'up', ctx),
       };
       const alone: Hand = hand === 'L' ? 'L' : 'R';
       let at = 0;

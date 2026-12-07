@@ -210,14 +210,16 @@ test.describe('Sight-reading', () => {
     await app.drill('Sight-reading: hands together in minor').click();
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     const staff = page.locator('svg.staff');
-    // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 3 and one note.
-    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: chord A 3 [A-G] \d, /.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+    // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 2 and one note.
+    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: chord A 2 [A-G] \d, /.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, 6\/8 time\. /);
     await expect(staff.locator('text.time')).toHaveText(['6', '8', '6', '8']);
     const steps = await pageSteps(page);
-    expect(steps.flat().filter((m) => m < 69).every((m) => m >= 57 && m <= 64)).toBe(true);   // left hand: A minor's position
+    const left = steps.flat().filter((m) => m < 60);
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.every((m) => m >= 45 && m <= 52)).toBe(true);                    // left hand: A minor's position, in the bass staff
     // Tempo mode clicks every dotted quarter: two to a bar.
     await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
     const bpm = Number((await page.locator('.tempo output').textContent())!.replace(' bpm', ''));
