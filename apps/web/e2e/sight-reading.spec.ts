@@ -160,10 +160,10 @@ test.describe('Sight-reading', () => {
     await app.screen('Practice');
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
-    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: (forte|piano) chord [A-G] [234] /);
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: (?:mezzo )?(?:forte|piano) chord [A-G] [234] /);
     // Eight bars of 2/4 can fit on one page, and one tune in three is in the left hand: ask for new tunes until one
     // needs two pages and starts with one note in each hand (the left hand's C 3 under the tune's first note).
-    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: (forte|piano) chord C 3 [A-G] \d(?! [A-G] \d)/;
+    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: (?:mezzo )?(?:forte|piano) chord C 3 [A-G] \d(?! [A-G] \d)/;
     for (let i = 0; i < 30 && !twoPagesRight.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
@@ -190,7 +190,7 @@ test.describe('Sight-reading', () => {
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
     // One tune in three: its first step is three notes, the tune's first note under two in the right hand.
-    const lowTune = /: (forte|piano) chord [A-G] [234] [A-G] 4 [A-G] 4/;
+    const lowTune = /: (?:mezzo )?(?:forte|piano) chord [A-G] [234] [A-G] 4 [A-G] 4/;
     for (let i = 0; i < 30 && !lowTune.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
@@ -348,7 +348,7 @@ test.describe('Sight-reading', () => {
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     const staff = page.locator('svg.staff');
     // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 2 and one note.
-    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: (forte|piano) chord A 2 [A-G] \d(?! [A-G] \d)/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: (?:mezzo )?(?:forte|piano) chord A 2 [A-G] \d(?! [A-G] \d)/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, 6\/8 time\. /);
