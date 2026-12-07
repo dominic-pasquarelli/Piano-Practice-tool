@@ -231,8 +231,20 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (!expression) return [];
     const marks: ReactElement[] = [];
     const dynY = hands.length === 2 ? (bottoms.R! + bottoms.L! - 4 * GAP) / 2 + 5 : bottoms[hands[0]]! + 30;
+    /** The lowest point of a hand's note at a step: its head, a stem going down, or a staccato dot under it. */
+    const lowest = (h: Hand, i: number): number => {
+      const notes = inHand(all[i], h);
+      if (!notes.length) return -Infinity;
+      const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), head = yOf(lo, h), up = stemUp(h, i, ps);
+      const stem = up ? head : beams.get(`${h}${i}`)?.end ?? head + 29;
+      const dot = up && staccato.has(`${h}${i}`) ? head + (lo % 2 === 0 ? 1.5 * GAP : GAP) + 2 : -Infinity;
+      return Math.max(head + 5, stem, dot);
+    };
     for (const d of expression.dynamics) {
-      if (d.step >= first && d.step < first + steps.length) marks.push(<text key={`dyn${d.step}`} className="dyn" x={mid(colOf(d.step)) - 6} y={dynY}>{d.mark}</text>);
+      if (d.step < first || d.step >= first + steps.length) continue;
+      // Under the upper staff's notes at that step, clear of anything hanging below them.
+      const y = Math.max(dynY, lowest(hands[0], d.step) + 15);
+      marks.push(<text key={`dyn${d.step}`} className="dyn" x={mid(colOf(d.step)) - 6} y={y}>{d.mark}</text>);
     }
     for (const sl of expression.slurs) {
       const h = sl.hand, above = h === 'R';
