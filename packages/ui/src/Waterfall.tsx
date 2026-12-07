@@ -52,13 +52,13 @@ export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactEl
   }
   const blocks: ReactElement[] = [];
   for (let k = 0; k < copies; k++) {
-    steps.forEach((s, i) => s.expect.forEach((n) => {
+    steps.forEach((s, i) => s.expect.forEach((n, j) => {
       if (i < first || i > last || n.midi < range.lo || n.midi > range.hi) return;
       const col = layout.column(n.midi);
       const state = k > 0 ? '' : status[i] ?? (i === current ? 'now' : '');
       blocks.push(
         <div
-          key={`${k}-${i}-${n.midi}`}
+          key={`${k}-${i}-${j}`}
           className={`blk h-${n.hand} ${state}`}
           style={{ left: `${col.left}%`, width: `calc(${col.width}% - 2px)`, bottom: (base + k * total + starts[i]) * ppb, height: (n.beats ?? s.dur) * ppb - 4 }}
         >

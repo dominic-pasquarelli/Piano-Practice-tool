@@ -591,11 +591,17 @@ function partsProblems(p: Piece, small: boolean): string[] {
     }
     if (slurs.size) problems.push(`${hand}: a slur is never closed`);
     if (pin) problems.push(`${hand}: a hairpin is never closed`);
-    // A hand's two voices never sound one key at once.
+    // A hand's two voices share a key only as printed music shares a notehead between them: struck together, by one
+    // finger. One voice cannot strike a key the other holds.
     const voiced = w.notes.filter((n) => n.voice === 1);
     for (const a of voiced) for (const b of w.notes.filter((n) => n.voice === 2)) {
-      const shared = a.notes.find((x) => b.notes.some((y) => y.midi === x.midi));
-      if (shared && a.at < b.at + b.beats - EPS && b.at < a.at + a.beats - EPS) problems.push(`${hand}: both voices on ${pitchName(shared.pitch)} in bar ${a.bar}`);
+      if (!(a.at < b.at + b.beats - EPS && b.at < a.at + a.beats - EPS)) continue;
+      for (const x of a.notes) {
+        const y = b.notes.find((m) => m.midi === x.midi);
+        if (!y) continue;
+        if (Math.abs(a.at - b.at) > EPS) problems.push(`${hand}: one voice plays ${pitchName(x.pitch)} while the other holds it, in bar ${(a.at > b.at ? a : b).bar}`);
+        else if (x.finger !== y.finger) problems.push(`${hand}: the voices share ${pitchName(x.pitch)} in bar ${a.bar} with different fingers`);
+      }
     }
   }
   problems.push(...pedalProblems(all.flatMap((w) => w.notes)));

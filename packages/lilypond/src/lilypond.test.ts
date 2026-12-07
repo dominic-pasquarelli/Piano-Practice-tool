@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type LyLanguage, lyLanguage, lyVariable, readLy, writePart } from './index';
 
-const notes = (ly: string, language?: LyLanguage): string => writePart(readLy(ly, language)).notes;
+const notes = (ly: string | string[], language?: LyLanguage): string => writePart(readLy(ly, language)).notes;
 const changes = (ly: string): string[] => writePart(readLy(ly)).changes;
 
 describe('reading LilyPond', () => {
@@ -137,5 +137,18 @@ describe('reading LilyPond', () => {
     const file = 'upper = \\relative c\'\' { c4 }\n  lower = \\relative c { c4 }\n';
     expect(notes(lyVariable(file, 'lower'))).toBe('C3:4 |');
     expect(() => lyVariable(file, 'middle')).toThrow('No music named middle');
+    // A staff written in place, with or without settings of its own.
+    const inPlace = '\\score { << \\new Staff = "up" \\with { instrumentName = "R" } \\relative c\'\' { c4 } \\new Staff = "down" { c4 } >> }';
+    expect(notes(lyVariable(inPlace, 'up'))).toBe('C5:4 |');
+    expect(notes(lyVariable(inPlace, 'down'))).toBe('C3:4 |');
+  });
+
+  it('reads music written apart as one staff\'s voices: chords where they move together, two voices where not', () => {
+    expect(notes(["\\relative c'' { \\time 2/4 c4 d }", "\\relative c' { \\time 2/4 e4 f }"])).toBe('<E4 C5>:4 <F4 D5> |');
+    expect(notes(["\\relative c'' { \\time 2/4 c2 }", "\\relative c' { \\time 2/4 e4 f }"])).toBe('<< C5:2 // E4:4 F4 >> |');
+  });
+
+  it('reads a chord note\'s written-out finger change and the look of its marks as the page only', () => {
+    expect(notes("\\relative c' { <c-\\tweak #'extra-offset #'(0 . 2)-1 e-\\tweak X-offset #1 -3 g-\"5-4\">2 }")).toBe('<C4-1 E4-3 G4>:2 |');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpectedNote, Step } from '@ppt/exercise-engine';
 import { spellMidi, staffStep } from '@ppt/theory';
-import { fitMark, graceOffsets, ornamentPath, secondOffsets, signaturePositions, staffPage, staffSpacing, tupletPart, wedgeOpen } from './Staff';
+import { fitMark, graceOffsets, ornamentPath, secondOffsets, signaturePositions, staffPage, staffReach, staffSpacing, tupletPart, wedgeOpen } from './Staff';
 import { staffLayout } from './staffLayout';
 
 describe('secondOffsets', () => {
@@ -96,7 +96,8 @@ describe('ornamentPath', () => {
 describe('staffSpacing', () => {
   const note = (midi: number, hand: 'R' | 'L', more: Partial<ExpectedNote> = {}): ExpectedNote => ({ midi, hand, finger: 1, spelling: spellMidi(midi), ...more });
   const posOf = (n: ExpectedNote, h: 'R' | 'L'): number => staffStep(n.spelling) - (h === 'R' ? 30 : 18);
-  const spacing = (steps: Step[]): number => staffSpacing(steps, staffLayout(steps, { top: 4, bottom: 4 }), posOf);
+  const none = { staccato: new Set<string>(), accents: new Set<string>() };
+  const spacing = (steps: Step[]): number => staffSpacing(staffReach(steps, staffLayout(steps, { top: 4, bottom: 4 }), posOf, none));
   it('keeps the usual distance when the hands stay apart', () => {
     expect(spacing([{ expect: [note(72, 'R'), note(52, 'L')], dur: 4, label: '' }])).toBe(104);
   });
@@ -104,5 +105,14 @@ describe('staffSpacing', () => {
     // E5 G4 C5 E5 in sixteenths, stems down to 19px under the treble; the left hand's E4 stem up, 49px over the bass.
     const steps: Step[] = [76, 67, 72, 76].map((m, i) => ({ expect: [note(m, 'R'), ...(i ? [] : [note(64, 'L', { voice: 1, beats: 1 })])], dur: 0.25, label: '' }));
     expect(spacing(steps)).toBe(40 + 19 + 49 + 8);
+  });
+  it('reaches past a stem\'s end with an upper voice\'s accent, and past the notehead with a single voice\'s', () => {
+    // F#5 on the top line, upper voice, stem up 29px, the accent a space past the stem's end and 4px more.
+    const voiced: Step[] = [{ expect: [note(78, 'R', { voice: 1 }), note(72, 'R', { voice: 2 })], dur: 1, label: '' }];
+    const layout = staffLayout(voiced, { top: 4, bottom: 4 });
+    expect(staffReach(voiced, layout, posOf, { staccato: new Set(), accents: new Set(['R1:0']) }).R.over.get(0)).toBe(29 + 10 + 4);
+    // C5 alone, stem down: its accent sits over the notehead, in the space above it.
+    const single: Step[] = [{ expect: [note(72, 'R')], dur: 1, label: '' }];
+    expect(staffReach(single, staffLayout(single, { top: 4, bottom: 4 }), posOf, { staccato: new Set(), accents: new Set(['R0:0']) }).R.over.get(0)).toBe(-15 + 10 + 4);
   });
 });

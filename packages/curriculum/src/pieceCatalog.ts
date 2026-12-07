@@ -634,6 +634,39 @@ export const PIECES: Piece[] = [
     about: 'The Prelude you met at stage 4, now as written: each bar\'s figure twice, in sixteenths, all 35 bars. The left hand\'s second note comes a sixteenth after the bass and is held to the half bar. From bar 24 the bass stays on G for eight bars under tense chords, sevenths and diminished sevenths; then a low C is held while the right hand winds down. Keep it even and quiet, and let the harmony do the work.',
     changes: ['The last chord is played together, not spread from the bottom up.', 'The pause on the last chord is not shown.'],
   },
+  // Stage 8: a chorale in four voices, two in each hand, with a low G held under the last bars.
+  {
+    id: 'morning-prayer', title: 'Morning Prayer', composer: 'Pyotr Ilyich Tchaikovsky', stage: 8, key: 'G', mode: 'major', time: '3/4', bpm: 62,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: '<G4 B4-3>:4\\p <G4 B4>:4. <F#4-1 A4-2>:8 | <G4-1 C5-4>:4 <G4 B4-3>:2 | <F#4-2 A4-4>:4(\\< <E4 G4>) <E4 A4> | <D#4-2 B4-5>:2.\\! |'
+          + ' << B4:4-5\\> E4:4.-2( A4:8)\\! | A4:4\\< D4:4.-2( F#4:8-4 | G4:4) G4 E5:8.-5->( A4:16)\\! | A4:2.-4\\mf // D4:4-1 C#4:2-1 | C4:4-1 B3-1( C4-1) | D4 E4 G4-1 | G4-3( F#4:8\\> E4 F#4:4)\\! >> |'
+          + ' <G4-1 B4-3>:4\\p <G4 B4>:4. <F#4-1 A4-2>:8 | <G4-1 C5-4>:4\\< <G4 B4>:4. <G4-1 B4-2>:8 | <G4-1 C5-3>:4 <G4-1 B4-2 D5-4> <G4-1 C5-3 E5-5>\\! |'
+          + ' << F#5:2-5->(\\f F#5:4-4 | D#5-3 E5:4.-5\\> C#5:8 | D5:4) B4-4 C5 | B4:8.-4->( A4:16-3) A4:4-5 F#4-4( | G4-5)\\! r G5-5( | F#5:8.-4-> C5:16-2 C5:4-1 B4:8-4 A4-3 | B4:4-4) r G4-5( | F#4:8.-4-> C4:16-2 C4:4-1 B3:8-4 A3-3) // <F#4-1 C#5-2>:2. | B4:4-2 B4-2( A4-1) | A4 G4-2 G4 | E4:2-1 D4:8-2( C4-1 | B3:4-2) r B4-1\\f | C5:8.-2 C5:16-2 C5:4-1 F#4-2 | G4-1 r B3-1\\mf | C4:8.-2 C4:16-2 C4:4-1 F#3-2 >> |'
+          + ' <G3-1 B3-3>:4 <G3-1 E4-5> <G3-1 D4-4>\\> | <C#4-2 E4-3>:2 <C4-1 F#4-4>:4 | << G4:2-5 r:4 | r G4-5 <G4-2 B4-4> // B3:2-1 B3:4-1( | <B3-1 D4-2>:2) r:4 >> | <G4-1 B4-3 D5-5>:2.\\p |',
+      },
+      L: {
+        thumb: 'D4',
+        notes: '<G3-3 D4-1>:4 <G3 D4>:4. <D3-5 D4-1>:8 | <E3-5 C4-2>:4 <G3-4 D4-1>:2 | <D3-5 D4-1>:4( <E3-3 B3-1>) <C3-4 E3-2> | <B2-5 F#3-1>:2. |'
+          + ' << E3:4-1 E3:2-1 | D3:4-1 D3:2-2 // G#2:4-4 A2-3( G2-4) | F#2-5 G2-5( A2-4) >> | <B2-3 G3-1>:4 <C3-5 G3-2> <C#3-4 A3-1> | << A3:2-2( D4:4-1) // D3:2.-5 >> |'
+          + ' <G3-3 D4-1>:4 <G3 D4>:4. <D3-5 D4-1>:8 | <E3-5 C4-2>:4 <G3-4 D4-1> F4-2( | E4-1 D4-2 C4:8-1 B3-2 | A#3:2.-3) |'
+          + ' << F#4:4-1 E4:2-1 // A3:4-4( G#3-3 G3-4) >> | <F#3-3 D4-1>:4 <G3-2 D4-1> <E3-4 C4-1> |'
+          + ' << G3:2-2 D3:4-1~ | D3 r D3-1( | Eb3:2.-2\\> | D3:4-1)\\! r D3-1( | Eb3:2.-2 | D3:4-1) C3-2( B2-3 | Bb2:2-2 A2:4-3) | r D3:2-1~ | D3:2.~ | D3'
+          + ' // C3:2-5 D3:4-1( | G2:8-5) G2 G2 G2 G2 G2 | G2 G2 G2 G2 G2 G2 | G2 G2 G2 G2 G2 G2 | G2 G2 G2 G2 G2 G2 | G2 G2 G2 G2 G2 G2 | G2-4 G2 G2 G2 G2 G2 | G2:2.-5\\sustainOn~ | G2~ | G2 >> |',
+      },
+    },
+    together: true, uses: ['diatonic', 'touch.legato', 'touch.swell'],
+    source: {
+      from: "Children's Album, op. 39 (1878), no. 1, from the Schirmer edition (1904) as typeset for the Mutopia Project by Rem Zolotykh and placed in the public domain",
+      url: 'https://www.mutopiaproject.org/ftp/TchaikovskyPI/O39/01MorningPrayer/01MorningPrayer.ly', licence: 'Public domain',
+    },
+    about: 'Marked Lento: slow. It is written like a hymn for four voices, two in each hand, so many notes are held while another voice moves. Hold each one its full length, and let the top voice sing over the others. Where both voices of a hand meet on one note, it is one key, played once. In the last bars the left hand repeats a low G in eighths, then holds it with the pedal under the closing chords.',
+    changes: [
+      'The dim. in bar 20 is shown as a closing wedge, and the last chord\'s pp as p, the softest mark here.',
+      'The low G and the D above it are held through the last three bars (tied), not played again.',
+    ],
+  },
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

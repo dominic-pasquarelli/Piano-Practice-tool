@@ -200,37 +200,85 @@ export function ornamentPath(kind: Exclude<Ornament, 'trill'>, x: number, y: num
   return `M${x - 8},${y + 1} C${x - 9},${y - 5} ${x - 3},${y - 5} ${x},${y} S${x + 9},${y + 5} ${x + 8},${y - 1}`;
 }
 
+/** Notes on different keys: a note both voices of a hand share (one notehead, two stems) once. */
+const distinctKeys = (notes: ExpectedNote[]): ExpectedNote[] => notes.filter((n, k) => notes.findIndex((m) => m.midi === n.midi) === k);
+
 /** How far apart the two staves' bottom lines are, at least, and how far a hand's notes keep from the other's. */
 const STAFF_SPACING = 104, STAFF_CLEAR = 8;
+/**
+ * How far a hand's notes may reach over its staff's top line under the finger numbers (one number high; less by a
+ * line for each more stacked there), and under its bottom line over those of the left hand below, before the staff
+ * makes room.
+ */
+const FREE_OVER = 46, FREE_UNDER = 30;
+
+/**
+ * How far a staccato dot (`dot`) and an accent (`accent`) sit from the notehead at staff position `p`, on its side
+ * away from the stem: the dot in the middle of the next space out (a space away from a head in a space, a space and
+ * a half from one on a line), the accent in the space beyond the dot, or in the dot's place when there is none.
+ * In one of a hand's two voices (`voiced`) they go past the stem's end instead, over the upper voice and under the
+ * lower, clear of the other voice's notes, as printed music puts them: measured from the stem's end.
+ */
+export function markOffsets(p: number, staccato: boolean, voiced: boolean): { dot: number; accent: number } {
+  const dot = voiced ? GAP : p % 2 === 0 ? 1.5 * GAP : GAP;
+  return { dot, accent: staccato ? dot + GAP : dot };
+}
+/** How far past where they are measured from a note's marks reach: the far edge of its accent or staccato dot, or 0. */
+const marksReach = (off: { dot: number; accent: number }, accent: boolean, staccato: boolean): number =>
+  Math.max(0, accent ? off.accent + 4 : 0, staccato ? off.dot + 2 : 0);
+
+/** How far a hand's notes reach past its staff in each column, in px: over its top line (`over`), under its bottom line (`under`). */
+export interface HandReach {
+  over: Map<number, number>;
+  under: Map<number, number>;
+}
+
+/**
+ * How far each hand's noteheads, stems, beams, staccato dots and accents reach past its staff, column by column, as
+ * `Staff` draws them, so it can make room: between the staves where the hands would meet, over the top staff and
+ * under the bottom one where they would meet the finger numbers. For the whole drill, so pages keep one height.
+ * `posOf`: a note's staff position in its hand's staff (0 = bottom line); `marks`: the keys (`hand voice:step`) of
+ * the notes with staccato dots and accents.
+ */
+export function staffReach(steps: Step[], layout: StaffLayout, posOf: (n: ExpectedNote, h: Hand) => number,
+  marks: { staccato: Set<string>; accents: Set<string> }): Record<Hand, HandReach> {
+  const reach: Record<Hand, HandReach> = { R: { over: new Map(), under: new Map() }, L: { over: new Map(), under: new Map() } };
+  const add = (m: Map<number, number>, col: number, px: number): void => { m.set(col, Math.max(m.get(col) ?? -Infinity, px)); };
+  const at = (step: number, h: Hand, v: 0 | Voice): number[] => steps[step].expect.filter((n) => n.hand === h && (n.voice ?? 0) === v).map((n) => posOf(n, h));
+  const over = (p: number): number => (p * GAP) / 2 - 4 * GAP, under = (p: number): number => -(p * GAP) / 2;
+  // A beamed group's stems: one direction, ending together, the beam over every column between.
+  const beamed = new Map<string, { up: boolean; end: number }>();
+  for (const b of layout.beams) {
+    const v = b.voice ?? 0, ps = b.steps.map((i) => at(i, b.hand, v)), flat = ps.flat();
+    const up = v ? v === 1 : (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
+    const end = Math.max(...ps.map((q) => (up ? over(Math.max(...q)) : under(Math.min(...q))))) + STEM;
+    b.steps.forEach((i) => beamed.set(`${b.hand}${v}:${i}`, { up, end }));
+    for (let c = layout.cols[b.steps[0]]; c <= layout.cols[b.steps[b.steps.length - 1]]; c++) add(up ? reach[b.hand].over : reach[b.hand].under, c, end);
+  }
+  for (const part of layout.parts) {
+    const v = part.voice ?? 0, key = `${part.hand}${v}:${part.step}`, ps = at(part.step, part.hand, v), r = reach[part.hand];
+    const lo = Math.min(...ps), hi = Math.max(...ps);
+    add(r.over, part.col, over(hi) + GAP / 2);
+    add(r.under, part.col, under(lo) + GAP / 2);
+    const beam = part.tiedFrom == null ? beamed.get(key) : undefined;
+    const up = beam ? beam.up : v ? v === 1 : (lo + hi) / 2 < 4;
+    const end = beam ? beam.end : (up ? over(hi) : under(lo)) + STEM;
+    if (!beam && noteValue(part.beats).stem) add(up ? r.over : r.under, part.col, end);
+    const staccato = marks.staccato.has(key), accent = marks.accents.has(key);
+    if (part.tiedFrom != null || !(staccato || accent)) continue;
+    if (v) add(up ? r.over : r.under, part.col, end + marksReach(markOffsets(0, staccato, true), accent, staccato));
+    else add(up ? r.under : r.over, part.col, (up ? under(lo) : over(hi)) + marksReach(markOffsets(up ? lo : hi, staccato, false), accent, staccato));
+  }
+  return reach;
+}
 
 /**
  * How far apart the two staves' bottom lines go: as far as usual, or further where in one column the right hand's
- * notes, stems and beams reach down towards the bass staff as far as the left hand's reach up, so that they would
- * meet (a beam under the treble over a stem up from above the bass). For the whole drill, so pages keep one height.
- * `posOf`: a note's staff position in its hand's staff (0 = bottom line).
+ * notes reach down towards the bass staff as far as the left hand's reach up, so that they would meet (a beam under
+ * the treble over a stem up from above the bass).
  */
-export function staffSpacing(steps: Step[], layout: StaffLayout, posOf: (n: ExpectedNote, h: Hand) => number): number {
-  const reach: Record<Hand, Map<number, number>> = { R: new Map(), L: new Map() };
-  const set = (h: Hand, col: number, px: number): void => { reach[h].set(col, Math.max(reach[h].get(col) ?? -Infinity, px)); };
-  const at = (step: number, h: Hand, v: 0 | Voice): number[] => steps[step].expect.filter((n) => n.hand === h && (n.voice ?? 0) === v).map((n) => posOf(n, h));
-  /** How far past its staff's inner line (the treble's bottom, the bass's top) a position is, towards the other staff. */
-  const past = (h: Hand, ps: number[]): number => (h === 'R' ? -(Math.min(...ps) * GAP) / 2 : (Math.max(...ps) * GAP) / 2 - 4 * GAP);
-  /** Whether stems go towards the other staff: the treble's down, the bass's up (as `Staff` decides them). */
-  const inward = (h: Hand, v: 0 | Voice, ps: number[]): boolean => (v ? v === 1 : (Math.min(...ps) + Math.max(...ps)) / 2 < 4) === (h === 'L');
-  const beamed = new Set<string>();
-  for (const b of layout.beams) {
-    const v = b.voice ?? 0, ps = b.steps.map((i) => at(i, b.hand, v));
-    b.steps.forEach((i) => beamed.add(`${b.hand}${v}:${i}`));
-    if (!inward(b.hand, v, ps.flat())) continue;
-    const px = Math.max(...ps.map((q) => past(b.hand, q))) + STEM;
-    for (let c = layout.cols[b.steps[0]]; c <= layout.cols[b.steps[b.steps.length - 1]]; c++) set(b.hand, c, px);
-  }
-  for (const part of layout.parts) {
-    const v = part.voice ?? 0, ps = at(part.step, part.hand, v);
-    set(part.hand, part.col, past(part.hand, ps) + GAP / 2);
-    if (!beamed.has(`${part.hand}${v}:${part.step}`) && noteValue(part.beats).stem && inward(part.hand, v, ps)) set(part.hand, part.col, past(part.hand, ps) + STEM);
-  }
-  const meet = Math.max(-Infinity, ...[...reach.R].map(([c, r]) => r + (reach.L.get(c) ?? -Infinity)));
+export function staffSpacing(reach: Record<Hand, HandReach>): number {
+  const meet = Math.max(-Infinity, ...[...reach.R.under].map(([c, r]) => r + (reach.L.over.get(c) ?? -Infinity)));
   return Math.max(STAFF_SPACING, 4 * GAP + meet + STAFF_CLEAR);
 }
 
@@ -263,7 +311,10 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const timeX = sigCount ? SIG_X + sigCount * SIG_DX + 8 : 62;
   const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - CLEF[h].bottomStep;   // 0 = bottom line
   const inLine = (s: Step, h: Hand, v: 0 | Voice): ExpectedNote[] => s.expect.filter((n) => n.hand === h && (n.voice ?? 0) === v);
+  const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
   const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
+  const staccato = new Set(expression?.staccato.map(markKey));
+  const accents = new Set(expression?.accents.map(markKey));
   // Grace notes, before their note: how far left of its centre they go (clear of its accidental, or of the note's
   // second, moved left), and the room each column on the page needs for them, past the bar line before it.
   const graceAt = new Map((expression?.graces ?? []).map((g) => [markKey(g), g]));
@@ -293,18 +344,25 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       .flatMap((q) => inLine(all[q.step], q.hand, q.voice!).map((n) => -(posOf(n, q.hand) * GAP) / 2)) : [];
     return [r, voiceRestY(0, r.beats, r.voice, others)];
   }));
-  // Room over the top staff for a rest raised that far, under the finger numbers; and under the bottom staff for one
-  // lowered (the whole drill's, so pages keep one height).
-  const room = (h: Hand, side: 'top' | 'bottom'): number => Math.max(0, ...layout.rests.filter((r) => r.hand === h)
-    .map((r) => (side === 'top' ? -(restAt.get(r)! + restSpan(r.beats).top) - 86 : restAt.get(r)! + restSpan(r.beats).bottom - 24)));
-  const above = room(hands[0], 'top'), below = room(hands[hands.length - 1], 'bottom');
-  const bottoms: Partial<Record<Hand, number>> = {};
-  const spacing = hands.length > 1 ? staffSpacing(all, layout, posOf) : STAFF_SPACING;
-  hands.forEach((h, i) => { bottoms[h] = 112 + above + i * spacing; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
   const lhBelow = labels === 'fingers' && hands.length === 2;
   // Room for the tallest left-hand chord's stacked fingers there (the whole drill's, so pages keep one height).
-  const lhStack = lhBelow ? Math.max(...all.map((s) => s.expect.filter((n) => n.hand === 'L').length)) : 0;
+  const lhStack = lhBelow ? Math.max(...all.map((s) => distinctKeys(s.expect.filter((n) => n.hand === 'L')).length)) : 0;
+  // Room over the top staff for a rest raised that far, or notes, stems and marks reaching that far, under the finger
+  // numbers; under the bottom staff for those lowered, over the left hand's fingers there (the whole drill's, so pages
+  // keep one height).
+  const reach = staffReach(all, layout, posOf, { staccato, accents });
+  const stackAt = new Map<number, Record<Hand, number>>(all.map((s, i) => [colOf(i), { R: distinctKeys(inHand(s, 'R')).length, L: distinctKeys(inHand(s, 'L')).length }]));
+  const topHand = hands[0], bottomHand = hands[hands.length - 1];
+  const above = Math.max(0,
+    ...layout.rests.filter((r) => r.hand === topHand).map((r) => -(restAt.get(r)! + restSpan(r.beats).top) - 4 * GAP - FREE_OVER),
+    ...[...reach[topHand].over].map(([c, px]) => px - FREE_OVER + Math.max(0, (stackAt.get(c)?.[topHand] ?? 1) - 1) * LAB_DY));
+  const below = Math.max(0,
+    ...layout.rests.filter((r) => r.hand === bottomHand).map((r) => restAt.get(r)! + restSpan(r.beats).bottom - 24),
+    ...[...reach[bottomHand].under].map(([c, px]) => px - FREE_UNDER - (lhBelow ? lhStack - Math.max(1, stackAt.get(c)?.L ?? 1) : 0) * LAB_DY));
+  const bottoms: Partial<Record<Hand, number>> = {};
+  const spacing = hands.length > 1 ? staffSpacing(reach) : STAFF_SPACING;
+  hands.forEach((h, i) => { bottoms[h] = 112 + above + i * spacing; });
   // Room for dynamics under a single staff, and for the pedal at the very bottom, under the left hand's fingers.
   const pedalRoom = expression?.pedal?.length ? PEDAL_ROOM : 0;
   const height = above + below + 112 + (hands.length - 1) * spacing + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0)
@@ -338,7 +396,6 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (from < to) out.push(<rect key={`${w.hand}${w.voice ?? 0}whole${w.from}`} className="rest" x={(edge(from) + edge(to)) / 2 - 6} y={bottoms[w.hand]! - 3 * GAP + restLift(4, w.voice)} width={12} height={GAP / 2} />);
   }
 
-  const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
   /** The voices a hand has notes in at a step. */
   const linesAt = (s: Step, h: Hand): (0 | Voice)[] => [...new Set(inHand(s, h).map((n) => n.voice ?? 0))];
   const yOf = (p: number, h: Hand): number => bottoms[h]! - (p * GAP) / 2;
@@ -395,25 +452,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const reach = up ? { top: mid3 - 7, bottom: -Infinity } : { top: Infinity, bottom: mid3 + 7 };
     for (const a of at) tupletReach.set(`${t.hand}${v}:${a.i}`, reach);
   }
-  const staccato = new Set(expression?.staccato.map(markKey));
-  const accents = new Set(expression?.accents.map(markKey));
   /**
-   * How far a staccato dot (`dot`) and an accent (`accent`) sit from the notehead at staff position `p`, on its side
-   * away from the stem: the dot in the middle of the next space out (a space away from a head in a space, a space and
-   * a half from one on a line), the accent in the space beyond the dot, or in the dot's place when there is none.
+   * How far past the notehead (`ps` its staff positions, `up` its stem) a line's marks reach on the notehead's side,
+   * or past the stem's end in one of two voices (`voiced`): to the far edge of its staccato dot or accent, or 0.
    */
-  const markOffsets = (key: string, p: number): { dot: number; accent: number } => {
-    const dot = p % 2 === 0 ? 1.5 * GAP : GAP;
-    return { dot, accent: staccato.has(key) ? dot + GAP : dot };
-  };
-  /**
-   * How far past the notehead (`ps` its staff positions, `up` its stem) a hand's marks reach on the notehead's side:
-   * to the far edge of its staccato dot or accent, or 0 without either.
-   */
-  const markReach = (key: string, ps: number[], up: boolean): number => {
-    const off = markOffsets(key, up ? Math.min(...ps) : Math.max(...ps));
-    return Math.max(0, accents.has(key) ? off.accent + 4 : 0, staccato.has(key) ? off.dot + 2 : 0);
-  };
+  const markReach = (key: string, ps: number[], up: boolean, voiced = false): number =>
+    marksReach(markOffsets(up ? Math.min(...ps) : Math.max(...ps), staccato.has(key), voiced), accents.has(key), staccato.has(key));
   /** Ornaments on this page, where each goes: over its note, or under a lower voice's, outside the staff. */
   const ornamentAt = new Map<string, { kind: Ornament; y: number }>();
   /**
@@ -425,8 +469,10 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const notes = inLine(all[step], h, v);
       if (!notes.length) return [];
       const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
-      const reach = Math.max(pad, markReach(`${h}${v}:${step}`, ps, up)), tup = tupletReach.get(`${h}${v}:${step}`);
-      const e = up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end };
+      const marks = markReach(`${h}${v}:${step}`, ps, up, v !== 0), tup = tupletReach.get(`${h}${v}:${step}`);
+      // The marks go on the notehead's side, or past the stem's end in one of two voices.
+      const reach = v ? pad : Math.max(pad, marks), past = v ? marks : 0;
+      const e = up ? { top: end - past, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end + past };
       const orn = ornamentAt.get(`${h}${v}:${step}`);
       if (orn) { e.top = Math.min(e.top, orn.y - 8); e.bottom = Math.max(e.bottom, orn.y + 8); }
       return [tup ? { top: Math.min(e.top, tup.top), bottom: Math.max(e.bottom, tup.bottom) } : e];
@@ -482,10 +528,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     // A tied part continues a note written as a quarter or longer: never beamed.
     const beam = tiedFrom == null ? beams.get(key) : undefined, up = stemUp(h, v, step, ps);
     if (tiedFrom == null) {
-      const p = up ? lo : hi, off = markOffsets(key, p), side = up ? 1 : -1;
-      if (staccato.has(key)) hp.push(<circle key={`${k0}st`} className="dot stacc" cx={x} cy={y(p) + side * off.dot} r={1.9} />);
+      // On the notehead's side; past the stem's end in one of two voices.
+      const p = up ? lo : hi, off = markOffsets(p, staccato.has(key), v !== 0), side = (up ? 1 : -1) * (v ? -1 : 1);
+      const from = v ? stemEnd(h, v, step, ps, up) : y(p);
+      if (staccato.has(key)) hp.push(<circle key={`${k0}st`} className="dot stacc" cx={x} cy={from + side * off.dot} r={1.9} />);
       if (accents.has(key)) {
-        const cy = y(p) + side * off.accent;
+        const cy = from + side * off.accent;
         hp.push(<path key={`${k0}acc`} className="accent" d={`M${x - 5},${cy - 3.5} L${x + 5},${cy} L${x - 5},${cy + 3.5}`} />);
       }
       const orn = ornamentAt.get(key), grace = graceAt.get(key);
@@ -506,8 +554,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       // A dot sits in a space: on a line, it moves up into the space above.
       if (value.dotted) hp.push(<circle key={`${k0}d${k}`} className="dot" cx={cx + 10} cy={ps[k] % 2 === 0 ? yy - GAP / 2 : yy} r={1.8} />);
       if (tiedFrom != null) {
-        // A tie curves from the note before to this one, on the side away from the stem.
-        const fx = mid(tiedFrom), s = up ? 1 : -1;
+        // A tie curves from the note before to this one, on the side away from the stem; in one of two voices, on its
+        // voice's side (over the upper, under the lower), clear of the other's ties.
+        const fx = mid(tiedFrom), s = v ? (v === 1 ? -1 : 1) : up ? 1 : -1;
         hp.push(<path key={`${k0}t${k}`} className="tie" d={`M${fx + 7},${yy + s * 5} Q${(fx + cx) / 2},${yy + s * 13} ${cx - 7},${yy + s * 5}`} />);
         return;
       }
@@ -535,7 +584,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
    * a chord's, or two voices', stacked as printed music writes them, the top note's on top.
    */
   const fingerLabel = (h: Hand, step: number): ReactElement | null => {
-    const notes = inHand(all[step], h);
+    const notes = distinctKeys(inHand(all[step], h));
     if (!notes.length || labels !== 'fingers' || !(h === 'R' || lhBelow || hands.length === 1)) return null;
     const x = mid(colOf(step));
     const fingers = notes.map((n) => ({ p: posOf(n, h), f: n.finger })).sort((a, b) => b.p - a.p).map((n) => n.f);

@@ -555,17 +555,17 @@ function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number)
   return out;
 }
 
-function simultaneous(sc: Scanner, st: State): void {
-  sc.i += 2;
+/**
+ * Voices side by side from where the music is, as `<< a \\\\ b >>` writes them: `next` reads the next one, false when
+ * there are no more. Merged into chords where they move together, or kept as a hand's two voices (`mergeVoices`).
+ */
+function together(st: State, next: () => boolean): void {
   const start = st.pos, outer = st.events, voices: LyEvent[][] = [];
   let end = start;
   for (;;) {
-    if (!sc.space()) throw new Error('An unclosed <<');
-    if (sc.at('>>')) { sc.i += 2; break; }
-    if (sc.at('\\\\')) { sc.i += 2; continue; }
     st.events = [];
     st.pos = start;
-    if (!item(sc, st)) throw new Error(`Cannot read inside << >>, ${sc.here()}`);
+    if (!next()) break;
     if (st.events.length) voices.push(placeGraces(st, st.events));
     end = Math.max(end, st.pos);
   }
@@ -576,6 +576,19 @@ function simultaneous(sc: Scanner, st: State): void {
   st.last = merged[merged.length - 1] ?? st.last;
   const notes = merged.filter((e) => e.pitches.length && !e.grace);
   if (notes.length) st.lastNote = notes[notes.length - 1];
+}
+
+function simultaneous(sc: Scanner, st: State): void {
+  sc.i += 2;
+  together(st, () => {
+    for (;;) {
+      if (!sc.space()) throw new Error('An unclosed <<');
+      if (sc.at('>>')) { sc.i += 2; return false; }
+      if (sc.at('\\\\')) { sc.i += 2; continue; }
+      if (!item(sc, st)) throw new Error(`Cannot read inside << >>, ${sc.here()}`);
+      return true;
+    }
+  });
 }
 
 function chord(sc: Scanner, st: State): void {
@@ -589,11 +602,14 @@ function chord(sc: Scanner, st: State): void {
     if (first === null) first = st.ref;
     // What may follow a note inside a chord: a finger above, below or either side; articulations and other marks, as on
     // the whole chord (a fermata only changes the page); a tie, kept when every note of the chord has one.
-    // A finger written out (`\finger "1~5"`, a change of finger on a held key) is only for the page.
-    for (let m; (m = sc.take(/^[-^_](\d)|^[-^_][.>^!_+-]|^\\fermata|^[-^_]?~|^[-^_]?\\finger\b/));) {
+    // A finger written out (`\finger "1~5"`, `-"5-4"`: a change of finger on a held key) and how a mark looks
+    // (`-\tweak #'extra-offset #'(0 . -4) -5`) are only for the page.
+    for (let m; (m = sc.take(/^[-^_](\d)|^[-^_][.>^!_+-]|^\\fermata|^[-^_]?~|^[-^_]?\\finger\b|^[-^_]?\\tweak\b|^[-^_](?=")/));) {
       if (m[1]) p.finger = Number(m[1]);
       else if (m[0].endsWith('~')) tied++;
       else if (m[0].endsWith('finger')) sc.value();
+      else if (m[0].endsWith('tweak')) { if (sc.at('#')) sc.scheme(); else sc.take(/^[A-Za-z.-]+/); sc.value(); }
+      else if (sc.at('"')) sc.string();
     }
     pitches.push(p);
   }
@@ -672,19 +688,23 @@ function item(sc: Scanner, st: State): boolean {
 }
 
 /**
- * One staff's music: the expression after `name =` in a .ly file (see `lyVariable`), or any music expression.
+ * One staff's music: the expression after `name =` in a .ly file (see `lyVariable`), or any music expression; or
+ * several, read side by side as one staff's voices (a file that writes a hand's melody and its accompaniment apart).
  * `settings`: music read first, each for its key, time and upbeat only, as a file's `global = { \key g \major \time 3/4 }`
  * is put before each staff. Throws, saying where, on what it cannot read.
  */
-export function readLy(text: string, language: LyLanguage = 'nederlands', settings: string[] = []): LyMusic {
+export function readLy(text: string | string[], language: LyLanguage = 'nederlands', settings: string[] = []): LyMusic {
   const music: LyMusic = { time: { top: 4, bottom: 4 }, pickup: 0, events: [], notices: [] };
   const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music };
   for (const s of settings) item(new Scanner(s), st);
   Object.assign(st, { ref: null, length: 1, pos: 0, events: [], pending: {} });
   music.notices = [];
   music.events = st.events;
-  const sc = new Scanner(text);
-  item(sc, st);
+  if (typeof text === 'string') item(new Scanner(text), st);
+  else {
+    let k = 0;
+    together(st, () => k < text.length && (item(new Scanner(text[k++]), st) || true));
+  }
   music.events = placeGraces(st, st.events);
   while (music.events.length && music.events[music.events.length - 1].spacer) music.events.pop();
   return music;
@@ -698,7 +718,10 @@ export function lyLanguage(file: string): LyLanguage {
 
 /** The music a .ly file names `name` (`upper = \relative c'' { … }`), from just after its `=`. */
 export function lyVariable(file: string, name: string): string {
-  const m = new RegExp(`^\\s*${name}\\s*=`, 'm').exec(file);
+  const quoted = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // `name = …`, or a staff written in place: `\new Staff = "name" \with { … } { … }`.
+  const m = new RegExp(`^\\s*${quoted}\\s*=`, 'm').exec(file)
+    ?? new RegExp(`\\\\(?:new|context)\\s+Staff\\s*=\\s*"${quoted}"(?:\\s*\\\\with\\s*\\{[^}]*\\})?`).exec(file);
   if (!m) throw new Error(`No music named ${name}`);
   return file.slice(m.index + m[0].length);
 }

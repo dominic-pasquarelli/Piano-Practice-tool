@@ -126,7 +126,11 @@ describe('the notation of a part', () => {
       [1, '47v2+2'], [1, '50v1+2'], [1, '47v2'],
     ]);
     expect(expression).toMatchObject({ staccato: [{ hand: 'L', voice: 1, step: 1 }], slurs: [{ hand: 'L', voice: 2, from: 0, to: 2 }] });
-    expect(pieceProblems(tune('<< D3:2. // D3:2 B2:4 >> |'))).toEqual(['L: both voices on D3 in bar 1']);
+    // A note both voices start together is one key, as printed music shares a notehead: one finger for both.
+    expect(pieceProblems(tune('<< D3:2. // D3:2 B2:4 >> |'))).toEqual([]);
+    expect(pieceMusic(tune('<< D3:2. // D3:2 B2:4 >> |'), 'L').steps[0].expect.map((n) => n.midi)).toEqual([50, 50]);
+    expect(pieceProblems(tune('<< D3:2.-1 // D3:2-2 B2:4-3 >> |'))).toEqual(['L: the voices share D3 in bar 1 with different fingers']);
+    expect(pieceProblems(tune('<< D3:2. // B2:4 D3:2 >> |'))).toEqual(['L: one voice plays D3 while the other holds it, in bar 1']);
   });
 
   it('plays an upbeat as written: the exercise starts before the first bar line', () => {
