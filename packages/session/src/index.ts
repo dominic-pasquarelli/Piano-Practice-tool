@@ -4,7 +4,7 @@
  */
 import { type GateSection, SKILL_ORDER, type SkillRef, drillById, isPiece, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, type SkillRecord, dueAt, isDue, masteryOf } from '@ppt/progress';
-import { type StageOpen, isLearned } from './map';
+import { type LessonDone, type StageOpen, drillOpen, isLearned } from './map';
 
 export * from './map';
 export * from './tree';
@@ -32,6 +32,8 @@ export interface PlanOptions {
   size?: number;
   /** Whether a stage's new skills may be offered yet. Default: all open. */
   stageOpen?: StageOpen;
+  /** Whether a lesson is done: a drill a lesson opens offers no new skills until it is. Default: all done. */
+  lessonDone?: LessonDone;
   /** Items missed in stage tests, oldest first, to play again the way they were tested. */
   refresh?: { skill: string; see: GateSection }[];
   /** Skills to leave out, such as those already played in this session. */
@@ -52,7 +54,7 @@ export const SESSION_SIZE = 5;
  * 4. if still short, more new skills, where a prerequisite only has to have been tried or be earlier in this session;
  * 5. if still short, solid skills soonest due (an early review).
  */
-export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, refresh = [], skip = [] }: PlanOptions): SessionItem[] {
+export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, lessonDone = () => true, refresh = [], skip = [] }: PlanOptions): SessionItem[] {
   // Pieces are rewards to learn when the player likes, so they never take a session's place.
   const known = progress.all()
     .map((r) => ({ r, ref: parseSkill(r.skill) }))
@@ -65,7 +67,7 @@ export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, 
     const skill = skillOf(ref);
     if (plan.length < size && !has(skill)) plan.push({ ...ref, skill, reason, before: mastery(skill), ...(see ? { see } : {}) });
   };
-  const open = (ref: SkillRef): boolean => { const d = drillById(ref.drill); return !d || stageOpen(d.stage); };
+  const open = (ref: SkillRef): boolean => drillOpen(ref.drill, stageOpen, lessonDone, progress);
   const byDue = (a: { r: SkillRecord }, b: { r: SkillRecord }): number => dueAt(a.r) - dueAt(b.r);
   const firstNew = (ready: (prereq: string) => boolean): SkillRef | undefined =>
     SKILL_ORDER.find((ref) => !progress.get(skillOf(ref)) && !has(skillOf(ref)) && open(ref) && prerequisites(ref).every((p) => ready(skillOf(p))));

@@ -1,9 +1,10 @@
-import { type ReactElement, useEffect } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { type AudioLevels, DEFAULT_LEVELS, type PianoVoice } from '@ppt/audio';
 import { type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
 import { Explore } from './Explore';
 import { Home } from './Home';
 import { Jam } from './Jam';
+import { LessonScreen } from './Lesson';
 import { Practice } from './Practice';
 import { Pieces } from './Pieces';
 import { StreakPill } from './PracticeTime';
@@ -20,8 +21,8 @@ import { useSession } from './useSession';
 import { useStageTest } from './useStageTest';
 import { useKeepGoing } from './useKeepGoing';
 
-/** 'test' is a stage test or spot check: opened from Home or the skill map, not from the tabs. */
-type Screen = 'home' | 'practice' | 'skills' | 'pieces' | 'explore' | 'jam' | 'stats' | 'settings' | 'test';
+/** 'test' is a stage test or spot check, 'lesson' a lesson: opened from Home or the skill map, not from the tabs. */
+type Screen = 'home' | 'practice' | 'skills' | 'pieces' | 'explore' | 'jam' | 'stats' | 'settings' | 'test' | 'lesson';
 const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['pieces', 'Pieces'], ['explore', 'Explore'], ['jam', 'Jam'], ['stats', 'Stats'], ['settings', 'Settings']];
 
 export function App(): ReactElement {
@@ -37,6 +38,8 @@ export function App(): ReactElement {
   const [offsetMs, setOffset] = usePersistent('ppt.timingOffset', 0);
   const [voice, setVoice] = usePersistent<PianoVoice>('ppt.voice', 'sampled');
   const [goalMin, setGoal] = usePersistent('ppt.dailyGoal', 0);
+  const [lessonId, setLessonId] = usePersistent('ppt.lesson', '');
+  const [lessonFrom, setLessonFrom] = useState<Screen>('skills');
   const status = useMidiStatus();
   usePracticeTracking(screen === 'practice' || screen === 'jam' || screen === 'explore' ? screen : null);
   useHealthLogging();
@@ -75,6 +78,9 @@ export function App(): ReactElement {
     setScreen('practice');
   };
 
+  /** Open a lesson; leaving it goes back to this screen. */
+  const openLesson = (id: string): void => { setLessonId(id); setLessonFrom(screen === 'lesson' ? 'skills' : screen); setScreen('lesson'); };
+
   const device = status.devices.length ? status.devices[0]
     : !status.supported ? 'No MIDI in this browser · using mouse'
     : status.state === 'denied' ? 'MIDI blocked · using mouse'
@@ -98,13 +104,14 @@ export function App(): ReactElement {
           <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
         </button>
       </header>
-      {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onKeepGoing={keepGoing} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} />
+      {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onKeepGoing={keepGoing} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} onLesson={openLesson} />
         : screen === 'practice' ? (
           <Practice keyName={key} onKey={setKey} drillId={drillId} onDrill={setDrillId} handPref={handPref} onHand={setHand}
             session={session} onSessionNext={nextInSession} onSessionEnd={endSession} onKeepGoing={keepGoing} offsetMs={offsetMs} />
         )
-        : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} tests={tests} onTest={() => setScreen('test')} />
+        : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} onLesson={openLesson} tests={tests} onTest={() => setScreen('test')} />
         : screen === 'pieces' ? <Pieces onOpen={openSkill} />
+        : screen === 'lesson' ? <LessonScreen id={lessonId} onLeave={() => setScreen(lessonFrom)} onPractise={openSkill} />
         : screen === 'test' ? <StageTest tests={tests} onLeave={() => setScreen('home')} offsetMs={offsetMs} />
         : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
         : screen === 'stats' ? <Stats onPractice={() => setScreen('practice')} />

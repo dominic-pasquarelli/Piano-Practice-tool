@@ -146,7 +146,7 @@ interface SkillTreeModel { tracks: { id; title; blurb; weak: number; atRisk: num
   Nodes in a cell keep curriculum order.
 - **Node shapes:**
   - drill: a rounded box;
-  - lesson: a book shape;
+  - lesson: a box with a thick left edge, like a book's spine;
   - piece: a note shape.
 - **Level:** a bar along the node's foot, and "4/24" (skills learned of all its keys and hands) in its status line.
 - **Colour:** the health band sets the border colour.
@@ -172,7 +172,7 @@ Selecting a node opens a panel with:
 - the keys it is learned in;
 - what it is built on, and what is built on it;
 - **Refresh** (the weakest skill) or **Practise** (the next unlocked skill);
-- for lessons, **Read** or **Review**;
+- for lessons, **Read the lesson** or **Read it again**;
 - for pieces, the hands.
 
 ## Pieces
@@ -193,36 +193,60 @@ Lessons are data, in `packages/curriculum/src/lessons.ts`:
 interface Lesson {
   id: string; track: TrackId; stage: number; title: string;
   requires?: string[];       // lessons before it
-  opens: string[];           // drills that need it read and answered before their first skill unlocks
+  opens: string[];           // drills that need it done before their first skill unlocks
   page: LessonBlock[];
   questions: LessonQuestion[];   // 3 to 5
 }
 type LessonBlock =
   | { kind: 'text'; text: string }
-  | { kind: 'staff'; notes: string; caption?: string }     // piece notation (parsePart), drawn with Staff
-  | { kind: 'keys'; notes: string[]; caption?: string }    // keys lit on the Keyboard
-  | { kind: 'listen'; notes: string; caption?: string };   // a play button
-interface LessonQuestion { prompt: string; notes: string[]; together?: boolean; anyOctave?: boolean; hint?: string }
+  | { kind: 'keys'; notes: string[]; caption?: string }    // keys lit and named, e.g. 'Eb4'
+  | { kind: 'staff'; notes: string; hand?: Hand; key?: string; time?: string; caption?: string }   // piece notation
+  | { kind: 'listen'; notes: string; caption: string };    // a button that plays it; chords in <angle brackets>
+interface LessonQuestion {
+  prompt: string; notes: string[];   // with octaves, e.g. 'F#4'
+  together?: boolean;                // a chord
+  exact?: boolean;                   // the octave counts; otherwise any octave will do
+  lowest?: boolean;                  // a chord whose first note must be the lowest: an inversion
+  show?: staff block;                // a staff to read the answer from
+  hint: string;                      // said after a wrong answer
+}
 ```
+
+`lessonStaff(block)` turns a staff block into steps for `Staff`, with fingers from the thumb on the lowest note (right
+hand) or the highest (left). `lessonSound(notes)` turns a listen block into notes for the player.
 
 ### Answering
 
 A question is answered by playing its notes:
 
-- in order, or together for a chord;
-- in any octave unless the question says otherwise.
+- **In order:** as many notes as it asks, in any octave unless it is `exact`.
+- **A chord:** its different notes, held together or played one after another (a mouse plays one key at a time). With
+  `lowest`, the lowest key played must be its first note.
 
-`checkAnswer(q, played)` is pure. A wrong answer shows the hint, then the answer on the keys, and the question comes back
-at the end. A lesson is done when every question has been answered right once.
+All pure, in `lessons.ts`: `answerReady(q, played)` says when enough is played to mark, `checkAnswer(q, played)` marks it,
+and `playedCount` and `answerLength` give "2 of 3 notes played". A wrong answer shows the hint and clears the try; **Show
+me** lights the answer's keys, named, and it still has to be played. Each question must be answered right to go on. A
+lesson is done when the last one is.
 
 ### Records
 
-`LessonBook` (progress) keeps when each lesson was done.
+`LessonStore` (progress) keeps when each lesson was first and last done, under `ppt.lessons.v1`.
 
-- Lessons do not fade. What they teach is kept up by the drills they open.
-- A done lesson can be reviewed any time.
-- Unlocking takes a `lessonDone` check, injected like `StageOpen`.
-- A drill already started is never locked again.
+- Lessons do not fade, and the health log leaves them out. What they teach is kept up by the drills they open.
+- A done lesson can be read again any time.
+- Unlocking takes a `lessonDone` check, injected like `StageOpen` (`drillOpen`, `isUnlocked`, `planSession`,
+  `buildSkillMap`, `buildSkillTree`). Its default is "all done", so code that does not pass one is unchanged.
+- A drill already started is never locked again: its next keys open as before, lesson or not.
+
+### In the app
+
+- **Home:** "Lessons ready" lists each lesson that is all that keeps a drill shut (`readyLessons`), with **Read**.
+- **Skill tree:** lessons are nodes in their track, with edges to the drills they open. The panel says what a lesson
+  needs first and what it opens, with **Read the lesson** or **Read it again**. A drill a lesson keeps shut says so.
+- **Keys view:** a locked chip says which lesson it waits for.
+- **The lesson screen:** the page (`LessonPage` in ui: text, lit keys that sound when pressed, staves, listen buttons),
+  then the questions on the full keyboard, then what it opened, with **Practise** for each drill now open. Leaving goes
+  back to the screen it was opened from.
 
 ### First lessons
 
@@ -261,11 +285,11 @@ All are in the Theory track, from stage 3, and every one works in all 12 keys.
 
 ## Order of work
 
-1. Health and the log (progress), with tests.
-2. Tracks data and `drillRequires` (curriculum), with tests.
-3. `buildSkillTree` (session), with tests.
-4. `treeLayout` and `SkillTree` (ui), with tests.
-5. Wiring, e2e and screenshots.
-6. Lessons.
+1. Health and the log (progress), with tests. Done.
+2. Tracks data and `drillRequires` (curriculum), with tests. Done.
+3. `buildSkillTree` (session), with tests. Done.
+4. `treeLayout` and `SkillTree` (ui), with tests. Done.
+5. Wiring, e2e and screenshots. Done.
+6. Lessons: the first seven. Done.
 7. Triad drills.
 8. `Piece.needs`.

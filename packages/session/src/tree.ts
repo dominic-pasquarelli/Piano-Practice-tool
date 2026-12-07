@@ -1,9 +1,9 @@
 import {
-  CURRICULUM, type DrillTemplate, PIECES, type Piece, SKILL_ORDER, STAGES, type SkillRef, TRACKS, type TrackId, drillRequires, keysOf,
-  pieceDrillId, pieceHands, skillOf, trackOf,
+  CURRICULUM, type DrillTemplate, LESSONS, PIECES, type Piece, SKILL_ORDER, STAGES, type SkillRef, TRACKS, type TrackId, drillRequires, keysOf,
+  lessonsOpening, pieceDrillId, pieceHands, skillOf, trackOf,
 } from '@ppt/curriculum';
 import { type HealthBand, type HealthDays, type ProgressView, TREND_SHOWN, bandOf, groupHealth, healthTrend, isStarted, localDay, skillLevel } from '@ppt/progress';
-import { type StageOpen, isUnlocked } from './map';
+import { type LessonDone, type StageOpen, isUnlocked } from './map';
 
 /**
  * The skill tree (docs/09-tracks.md): every drill as a node in its track's column, over the stages, with edges from
@@ -12,13 +12,13 @@ import { type StageOpen, isUnlocked } from './map';
  * open are passed in.
  */
 export type TreeColumn = TrackId | 'pieces';
-/** Locked: not yet open. New: open, never played. Started: played. Done: every skill of it learned. */
+/** Locked: not yet open. New: open, never played (a lesson: not yet read). Started: played. Done: every skill of it learned (a lesson: read). */
 export type NodeState = 'locked' | 'new' | 'started' | 'done';
 
 export interface TreeNode {
-  /** A drill's id, or a piece's. */
+  /** A drill's id, a piece's, or a lesson's. */
   id: string;
-  kind: 'drill' | 'piece';
+  kind: 'drill' | 'piece' | 'lesson';
   title: string;
   column: TreeColumn;
   stage: number;
@@ -65,6 +65,8 @@ export interface SkillTreeModel {
 
 export interface TreeOptions {
   stageOpen?: StageOpen;
+  /** Whether a lesson is done. Default: all are, as elsewhere in this package. */
+  lessonDone?: LessonDone;
   /** Whether a piece is open to play (its stage test passed). */
   pieceOpen?: (p: Piece) => boolean;
   /** The health log, for each node's trend over the last week. */
@@ -81,7 +83,7 @@ for (const r of SKILL_ORDER) ORDER_BY_DRILL.set(r.drill, [...(ORDER_BY_DRILL.get
 const skillsOf = (d: DrillTemplate): string[] => keysOf(d).flatMap((key) => d.hands.map((hand) => skillOf({ drill: d.id, key, hand })));
 
 export function buildSkillTree(progress: ProgressView, now: number, opts: TreeOptions = {}): SkillTreeModel {
-  const { stageOpen = () => true, pieceOpen = () => true, log, dayOf = localDay } = opts;
+  const { stageOpen = () => true, lessonDone = () => true, pieceOpen = () => true, log, dayOf = localDay } = opts;
   const today = dayOf(now);
 
   const node = (id: string, kind: TreeNode['kind'], title: string, column: TreeColumn, stage: number, skills: string[], open: boolean, upstream: string[], next?: string): TreeNode => {
@@ -97,12 +99,22 @@ export function buildSkillTree(progress: ProgressView, now: number, opts: TreeOp
   };
 
   const nodes: TreeNode[] = [];
+  // Lessons: done once read and answered, open once the lessons before them are done and their stage is.
+  for (const l of LESSONS) {
+    const done = lessonDone(l.id), open = stageOpen(l.stage) && (l.requires ?? []).every(lessonDone);
+    nodes.push({
+      id: l.id, kind: 'lesson', title: l.title, column: l.track, stage: l.stage, state: done ? 'done' : open ? 'new' : 'locked',
+      level: done ? 1 : 0, health: null, band: null, learned: done ? 1 : 0, started: done ? 1 : 0, total: 1,
+      upstream: [...(l.requires ?? [])], downstream: [], risk: [],
+    });
+  }
   for (const d of CURRICULUM) {
     const column = trackOf(d);
     if (!column) continue;
     const refs = ORDER_BY_DRILL.get(d.id) ?? [];
-    const next = refs.find((r) => skillLevel(progress.get(skillOf(r)), dayOf) < 1 && isUnlocked(r, progress, now, stageOpen));
-    nodes.push(node(d.id, 'drill', d.title, column, d.stage, skillsOf(d), !!next, drillRequires(d), next && skillOf(next)));
+    const next = refs.find((r) => skillLevel(progress.get(skillOf(r)), dayOf) < 1 && isUnlocked(r, progress, now, stageOpen, lessonDone));
+    const upstream = [...lessonsOpening(d.id).map((l) => l.id), ...drillRequires(d)];
+    nodes.push(node(d.id, 'drill', d.title, column, d.stage, skillsOf(d), !!next, upstream, next && skillOf(next)));
   }
   for (const p of PIECES) {
     const skills = pieceHands(p).map((hand) => skillOf({ drill: pieceDrillId(p.id), key: p.key, hand }));
@@ -141,9 +153,24 @@ export function buildSkillTree(progress: ProgressView, now: number, opts: TreeOp
   return { columns, stages, nodes };
 }
 
-/** Every node's level and health, for the health log. */
+/** Every drill's and piece's level and health, for the health log (lessons do not fade). */
 export const treeHealth = (m: SkillTreeModel): Record<string, { level: number; health: number | null }> =>
-  Object.fromEntries(m.nodes.map((n) => [n.id, { level: n.level, health: n.health }]));
+  Object.fromEntries(m.nodes.filter((n) => n.kind !== 'lesson').map((n) => [n.id, { level: n.level, health: n.health }]));
+
+/**
+ * Lessons that would open something now: not done, open (their stage and the lessons before them), and opening a drill
+ * whose stage is open and whose first skill's prerequisites are all learned, so the lesson is all that keeps it shut.
+ */
+export function readyLessons(m: SkillTreeModel, progress: ProgressView, now: number, stageOpen: StageOpen = () => true): { lesson: string; opens: string[] }[] {
+  const byId = new Map(m.nodes.map((n) => [n.id, n]));
+  return LESSONS.filter((l) => byId.get(l.id)?.state === 'new').map((l) => ({
+    lesson: l.id,
+    opens: l.opens.filter((id) => {
+      const first = ORDER_BY_DRILL.get(id)?.[0];
+      return !!first && isUnlocked(first, progress, now, stageOpen, (x) => x === l.id || byId.get(x)?.state === 'done');
+    }),
+  })).filter((r) => r.opens.length);
+}
 
 /** Every node a node is built on, at any depth, or built on it: what selecting it lights up. */
 export function lineage(m: SkillTreeModel, id: string, way: 'upstream' | 'downstream'): string[] {

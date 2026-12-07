@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo, useState } from 'react';
-import { drillById, handFree, prerequisites, skillOf, skillTitle } from '@ppt/curriculum';
+import { drillById, handFree, lessonsOpening, prerequisites, skillOf, skillTitle } from '@ppt/curriculum';
 import { stageOpen } from '@ppt/gates';
 import { type MapCell, type SkillTreeModel, type TreeNode, buildSkillMap } from '@ppt/session';
 import { noteName, parseNote } from '@ppt/theory';
@@ -10,14 +10,20 @@ import type { SessionControls } from './useSession';
 import { StageTests } from './StageTests';
 import { TreePanel } from './TreePanel';
 import { useSkillTree } from './useSkillTree';
+import { doneIn, useLessonBook } from './useLessons';
 import { type StageTestControls, useGateBook } from './useStageTest';
 
 const STATE_TEXT = { new: 'not started', learning: 'learning', solid: 'solid', stale: 'solid, due a refresh', locked: 'locked' } as const;
 
 const name = (c: Pick<MapCell, 'drill' | 'key' | 'hand'>): string => skillTitle(skillOf(c));
 
-function chip(c: MapCell): SkillChip {
-  const why = c.state === 'locked' ? ` until ${prerequisites(c).map(name).join(' and ')} is solid` : '';
+/** A skill as a chip on the map; a locked one says what it waits for: skills to make solid, lessons to read. */
+function chip(c: MapCell, done: (lesson: string) => boolean): SkillChip {
+  const needs = prerequisites(c), unread = lessonsOpening(c.drill).filter((l) => !done(l.id));
+  const why = c.state !== 'locked' ? '' : ` until ${[
+    ...(needs.length ? [`${needs.map(name).join(' and ')} is solid`] : []),
+    ...unread.map((l) => `the lesson ${l.title} is done`),
+  ].join(' and ')}`;
   const d = drillById(c.drill);
   return { id: c.skill, label: d && handFree(d) ? '♪' : c.hand, state: c.state, title: `${name(c)}: ${STATE_TEXT[c.state]}${why}` };
 }
@@ -30,7 +36,18 @@ const VIEWS: [View, string][] = [['tree', 'Tree'], ['lists', 'Lists'], ['keys', 
  * by how well it is kept, with weak branches shown downstream (docs/09-tracks.md); Lists: the same in words; Keys:
  * every drill by key and hand. Click a skill or a node to practise it.
  */
-export function Skills({ session, current, onOpen, tests, onTest }: { session: SessionControls; current: string; onOpen: (skill: string) => void; tests: StageTestControls; onTest: () => void }): ReactElement {
+export interface SkillsProps {
+  session: SessionControls;
+  current: string;
+  /** Open a skill in Practice. */
+  onOpen: (skill: string) => void;
+  /** Open a lesson. */
+  onLesson: (id: string) => void;
+  tests: StageTestControls;
+  onTest: () => void;
+}
+
+export function Skills({ session, current, onOpen, onLesson, tests, onTest }: SkillsProps): ReactElement {
   const [view, setView] = usePersistent<View>('ppt.skills.view', 'tree');
   return (
     <main id="main" className="skills">
@@ -43,7 +60,7 @@ export function Skills({ session, current, onOpen, tests, onTest }: { session: S
           </div>
         </div>
         {session.active ? <p className="muted small">A session is in progress. Picking a skill here ends it; drills already played are kept.</p> : null}
-        {view === 'keys' ? <KeysView current={current} onOpen={onOpen} /> : <TreeView lists={view === 'lists'} onOpen={onOpen} />}
+        {view === 'keys' ? <KeysView current={current} onOpen={onOpen} /> : <TreeView lists={view === 'lists'} onOpen={onOpen} onLesson={onLesson} />}
       </section>
     </main>
   );
@@ -62,7 +79,7 @@ function nodeViews(m: SkillTreeModel): SkillTreeNode[] {
   });
 }
 
-function TreeView({ lists, onOpen }: { lists: boolean; onOpen: (skill: string) => void }): ReactElement {
+function TreeView({ lists, onOpen, onLesson }: { lists: boolean; onOpen: (skill: string) => void; onLesson: (id: string) => void }): ReactElement {
   const model = useSkillTree();
   const [selected, setSelected] = useState<string | undefined>();
   const nodes = useMemo(() => nodeViews(model), [model]);
@@ -88,7 +105,7 @@ function TreeView({ lists, onOpen }: { lists: boolean; onOpen: (skill: string) =
         <div className={lists ? '' : 'tree-scroll'} tabIndex={lists ? undefined : 0} aria-label={lists ? undefined : 'Skill tree'} role={lists ? undefined : 'region'}>
           {lists ? <SkillTreeList {...props} /> : <SkillTree {...props} />}
         </div>
-        <TreePanel model={model} node={node} onOpen={onOpen} onSelect={setSelected} />
+        <TreePanel model={model} node={node} onOpen={onOpen} onLesson={onLesson} onSelect={setSelected} />
       </div>
     </>
   );
@@ -96,13 +113,13 @@ function TreeView({ lists, onOpen }: { lists: boolean; onOpen: (skill: string) =
 
 function KeysView({ current, onOpen }: { current: string; onOpen: (skill: string) => void }): ReactElement {
   const version = useProgressVersion();
-  const book = useGateBook();
+  const book = useGateBook(), read = useLessonBook();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const model = useMemo(() => buildSkillMap(progress, Date.now(), (n) => stageOpen(n, book)), [version, book]);
+  const model = useMemo(() => buildSkillMap(progress, Date.now(), (n) => stageOpen(n, book), doneIn(read)), [version, book, read]);
   const groups = useMemo(() => model.stages.map((s) => ({
     title: `${s.n} · ${s.title}`,
-    rows: s.rows.map((r) => ({ id: r.drill, label: r.title, cells: r.cells.map((hands) => hands.map(chip)) })),
-  })), [model]);
+    rows: s.rows.map((r) => ({ id: r.drill, label: r.title, cells: r.cells.map((hands) => hands.map((c) => chip(c, doneIn(read)))) })),
+  })), [model, read]);
   const columns = useMemo(() => model.keys.map((k) => noteName(parseNote(k))), [model]);
   return (
     <>

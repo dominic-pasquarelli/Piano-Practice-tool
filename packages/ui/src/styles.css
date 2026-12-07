@@ -241,6 +241,14 @@
 .tl-node[data-band="weak"] { border-left-color: var(--health-weak); }
 .tl-node[data-state="locked"] { color: var(--muted); }
 
+/* Lessons: a page to read, keys lit and named on a keyboard as wide as their octaves. */
+.lesson-page { display: grid; gap: 10px; max-width: 68ch; }
+.lesson-page p { margin: 0; line-height: 1.5; }
+.lesson-fig { margin: 4px 0; display: grid; gap: 6px; }
+.lesson-fig figcaption { font-size: 13px; color: var(--muted); }
+.lit-keys { width: min(100%, calc(var(--octaves) * 220px)); }
+.lit-keys .kb { height: 110px; }
+
 /* Practice calendar (GitHub style). Squares 12px with a 3px gap; a dot in the panel colour marks a reached goal. */
 .pcal { margin: 0; }
 .pcal-grid { display: grid; justify-content: start; grid-template-columns: auto repeat(var(--weeks), 12px); grid-template-rows: auto repeat(7, 12px); gap: 3px;

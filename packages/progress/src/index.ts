@@ -239,3 +239,4 @@ export * from './practice';
 export * from './stats';
 export * from './records';
 export * from './health';
+export * from './lessons';

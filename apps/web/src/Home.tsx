@@ -1,8 +1,8 @@
 import { type ReactElement, useMemo } from 'react';
-import { SKILL_ORDER, describeSkill, drillById, skillOf } from '@ppt/curriculum';
+import { SKILL_ORDER, describeSkill, drillById, lessonById, skillOf } from '@ppt/curriculum';
 import { type Mastery, isDue } from '@ppt/progress';
 import { stageOpen } from '@ppt/gates';
-import { type SessionItem, planSession } from '@ppt/session';
+import { type SessionItem, planSession, readyLessons } from '@ppt/session';
 import { SessionList, duration } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
@@ -10,6 +10,8 @@ import { PracticeMix } from './PracticeMix';
 import { StageTests } from './StageTests';
 import { type StageTestControls, useGateBook } from './useStageTest';
 import { progress } from './services';
+import { doneIn, useLessonBook } from './useLessons';
+import { useSkillTree } from './useSkillTree';
 import { type SessionControls, type SessionSummary, listItems } from './useSession';
 
 const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
@@ -67,14 +69,37 @@ export interface HomeProps {
   goalMin: number;
   /** Add more drills to the session just finished, and play them. */
   onKeepGoing: () => void;
+  /** Open a lesson. */
+  onLesson: (id: string) => void;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing }: HomeProps): ReactElement {
+/** Lessons that would open drills now: read one, answer its questions, and the drills it opens join the sessions. */
+function LessonsReady({ onLesson }: { onLesson: (id: string) => void }): ReactElement | null {
+  const model = useSkillTree(), book = useGateBook();
+  const ready = useMemo(() => readyLessons(model, progress, Date.now(), (n) => stageOpen(n, book)), [model, book]);
+  if (!ready.length) return null;
+  return (
+    <section className="card lessons-ready" aria-label="Lessons ready">
+      <div className="eyebrow">{ready.length === 1 ? 'A lesson opens new drills' : 'Lessons open new drills'}</div>
+      <ul>
+        {ready.map((r) => (
+          <li key={r.lesson}>
+            <button className="btn primary" onClick={() => onLesson(r.lesson)}>Read: {lessonById(r.lesson)?.title}</button>
+            <span className="muted"> opens {r.opens.map((d) => drillById(d)?.title ?? d).join(' and ')}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">A short page to read, then a few questions to answer on the keys.</p>
+    </section>
+  );
+}
+
+export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing, onLesson }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const book = useGateBook();
-  const plan = useMemo(() => planSession(progress, { now: Date.now(), stageOpen: (n) => stageOpen(n, book), refresh: book.refresh }), [version, book]);
+  const book = useGateBook(), read = useLessonBook();
+  const plan = useMemo(() => planSession(progress, { now: Date.now(), stageOpen: (n) => stageOpen(n, book), lessonDone: doneIn(read), refresh: book.refresh }), [version, book, read]);
   const counts = useMemo(() => {
     const now = Date.now(), c: Record<Mastery, number> = { new: 0, learning: 0, solid: 0, stale: 0 };
     for (const ref of SKILL_ORDER) c[progress.mastery(skillOf(ref), now)]++;
@@ -110,6 +135,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
           </>
         )}
       </section>
+      {active ? null : <LessonsReady onLesson={onLesson} />}
       <PracticeMix session={session} onPlay={onPlay} />
       </div>
       <div className="home-side">

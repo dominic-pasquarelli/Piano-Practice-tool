@@ -33,10 +33,11 @@ test.describe('Skill map', () => {
     const tree = page.getByRole('region', { name: 'Skill tree' });
     await expect(tree.locator('.tree-head b')).toHaveText(['Technique', 'Theory', 'Reading', 'Listening', 'Rhythm', 'Touch', 'Pieces']);
     await expect(tree.getByRole('button', { name: 'Finger numbers: open, not started' })).toHaveAttribute('data-state', 'new');
-    await expect(tree.locator('.tree-node[data-state="new"]')).toHaveCount(1);
+    await expect(tree.locator('.tree-node[data-kind="drill"][data-state="new"]')).toHaveCount(1);
+    await expect(tree.getByRole('button', { name: 'Notes on the keyboard: lesson, not yet read' })).toHaveAttribute('data-state', 'new');
     await tree.getByRole('button', { name: 'Find the notes: locked' }).click();
     const panel = page.getByRole('complementary', { name: 'Selected skill' });
-    await expect(panel).toContainText('Opens once Finger numbers is learned in its first key.');
+    await expect(panel).toContainText('Opens once you have done the lesson Notes on the keyboard and Finger numbers is learned in its first key.');
     await panel.getByRole('button', { name: 'Finger numbers' }).click();
     await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Finger numbers');
     await panel.getByRole('button', { name: 'Practise: Finger numbers in C position, right hand' }).click();

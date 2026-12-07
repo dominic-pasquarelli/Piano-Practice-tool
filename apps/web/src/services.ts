@@ -1,7 +1,7 @@
 import { AudioEngine, type SampleLoader, UPRIGHT_KW } from '@ppt/audio';
 import { KeyboardSource, PointerSource, WebMidiSource, mergeSources } from '@ppt/input';
 import { GateStore } from '@ppt/gates';
-import { HealthLogStore, JamStatsStore, type KeyValue, PracticeLogStore, ProgressStore } from '@ppt/progress';
+import { HealthLogStore, JamStatsStore, type KeyValue, LessonStore, PracticeLogStore, ProgressStore } from '@ppt/progress';
 
 /** App-wide singletons. Everything else receives these through hooks, so they can be swapped in one place. */
 export function safeStorage(): KeyValue | null {
@@ -32,3 +32,5 @@ export const practiceLog = new PracticeLogStore(safeStorage());
 export const gates = new GateStore(safeStorage());
 /** The skill tree's level and health, a day at a time, for its trends. */
 export const healthLog = new HealthLogStore(safeStorage());
+/** Lessons read and answered: each opens the drills that use it. */
+export const lessons = new LessonStore(safeStorage());

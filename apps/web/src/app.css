@@ -322,3 +322,9 @@ button.link { border: 0; background: none; padding: 0; color: var(--rh-ink); tex
   .tree-wrap { grid-template-columns: 1fr; }
   .tree-panel { position: static; order: -1; }
 }
+
+/* Lessons (docs/09-tracks.md): read a page, then answer on the keys. */
+.lesson-head h2 { margin: 2px 0 0; }
+.lesson-prompt { margin: 4px 0 8px; font-size: 18px; }
+.lesson-opens, .lessons-ready ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.lesson-done h3 { margin-top: 0; }

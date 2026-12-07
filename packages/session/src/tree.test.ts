@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CURRICULUM, PIECES } from '@ppt/curriculum';
+import { CURRICULUM, LESSONS, PIECES } from '@ppt/curriculum';
 import { DAY_MS, type KeyValue, ProgressStore, withHealthDay } from '@ppt/progress';
-import { buildSkillTree, lineage, treeHealth } from './index';
+import { buildSkillMap, buildSkillTree, isUnlocked, lineage, planSession, readyLessons, treeHealth } from './index';
 
 const mem = (): KeyValue => {
   const data: Record<string, string> = {};
@@ -19,6 +19,7 @@ describe('buildSkillTree', () => {
     const m = buildSkillTree(new ProgressStore(mem()), NOW);
     expect(m.nodes.filter((n) => n.kind === 'drill')).toHaveLength(CURRICULUM.length);
     expect(m.nodes.filter((n) => n.kind === 'piece')).toHaveLength(PIECES.length);
+    expect(m.nodes.filter((n) => n.kind === 'lesson')).toHaveLength(LESSONS.length);
     expect(m.columns.map((c) => c.id)).toEqual(['technique', 'theory', 'reading', 'listening', 'rhythm', 'touch', 'pieces']);
     expect(m.stages.map((s) => s.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 8]);
     expect(nodeOf(m, 'scale.up')).toMatchObject({ column: 'technique', stage: 2, upstream: ['five.minor'] });
@@ -89,5 +90,43 @@ describe('buildSkillTree', () => {
     expect(nodeOf(buildSkillTree(p, NOW, { log: small }), 'orient.fingers').trend).toBeUndefined();  // too small to show
     expect(nodeOf(buildSkillTree(p, NOW, { log: {} }), 'orient.fingers').trend).toBeUndefined();
     expect(treeHealth(today)['orient.fingers']).toEqual({ level: 1 / 24, health: 1 });
+  });
+
+  it('puts lessons in their tracks: a drill a lesson opens is built on it, and stays shut until it is done', () => {
+    const p = new ProgressStore(mem());
+    learn(p, 'orient.fingers.C.R');
+    const unread = buildSkillTree(p, NOW, { lessonDone: () => false });
+    expect(nodeOf(unread, 'lesson.keys')).toMatchObject({ kind: 'lesson', column: 'theory', stage: 0, state: 'new', downstream: ['orient.find'] });
+    expect(nodeOf(unread, 'orient.find')).toMatchObject({ state: 'locked', upstream: ['lesson.keys', 'orient.fingers'] });
+    expect(nodeOf(unread, 'lesson.inversions').state).toBe('locked');                    // the triads lesson comes first
+    expect(readyLessons(unread, p, NOW)).toEqual([{ lesson: 'lesson.keys', opens: ['orient.find'] }]);
+    const read = buildSkillTree(p, NOW, { lessonDone: (id) => id === 'lesson.keys' });
+    expect(nodeOf(read, 'lesson.keys')).toMatchObject({ state: 'done', level: 1 });
+    expect(nodeOf(read, 'orient.find')).toMatchObject({ state: 'new', next: 'orient.find.C.R' });
+    expect(readyLessons(read, p, NOW)).toEqual([]);
+    expect(Object.keys(treeHealth(read))).not.toContain('lesson.keys');
+  });
+
+  it('keeps a drill a lesson opens out of sessions and locked on the map until the lesson is done', () => {
+    const p = new ProgressStore(mem());
+    learn(p, 'orient.fingers.C.R');
+    learn(p, 'orient.fingers.C.L');
+    const ref = { drill: 'orient.find', key: 'C', hand: 'R' as const };
+    expect(isUnlocked(ref, p, NOW, undefined, () => false)).toBe(false);
+    expect(isUnlocked(ref, p, NOW)).toBe(true);
+    const fresh = (lessonDone: (id: string) => boolean) => planSession(p, { now: NOW, lessonDone }).filter((i) => i.reason === 'new').map((i) => i.skill);
+    expect(fresh(() => false)).not.toContain('orient.find.C.R');
+    expect(fresh(() => true)).toContain('orient.find.C.R');
+    const find = buildSkillMap(p, NOW, undefined, () => false).stages[0].rows.find((r) => r.drill === 'orient.find')!;
+    expect(find.cells[0][0].state).toBe('locked');
+  });
+
+  it('never shuts a drill already started: a lesson added after it was played does not lock its next keys', () => {
+    const p = new ProgressStore(mem());
+    for (const s of ['orient.fingers.C.R', 'orient.fingers.C.L', 'orient.find.C.R']) learn(p, s);
+    const unread = () => false;
+    expect(isUnlocked({ drill: 'orient.find', key: 'C', hand: 'L' }, p, NOW, undefined, unread)).toBe(true);
+    expect(nodeOf(buildSkillTree(p, NOW, { lessonDone: unread }), 'orient.find').next).toBe('orient.find.G.R');
+    expect(planSession(p, { now: NOW, lessonDone: unread }).filter((i) => i.reason === 'new').map((i) => i.skill)).toContain('orient.find.G.R');
   });
 });

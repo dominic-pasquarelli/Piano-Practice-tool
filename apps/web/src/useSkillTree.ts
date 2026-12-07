@@ -4,15 +4,18 @@ import { localDay } from '@ppt/progress';
 import { type SkillTreeModel, buildSkillTree, treeHealth } from '@ppt/session';
 import { useProgressVersion } from './hooks';
 import { healthLog, progress } from './services';
+import { doneIn, useLessonBook } from './useLessons';
 import { useGateBook } from './useStageTest';
 
-/** The skill tree as it stands now, rebuilt when progress or the stage tests change. */
+/** The skill tree as it stands now, rebuilt when progress, the stage tests or the lessons done change. */
 export function useSkillTree(): SkillTreeModel {
-  const version = useProgressVersion(), book = useGateBook();
+  const version = useProgressVersion(), book = useGateBook(), read = useLessonBook();
   return useMemo(
-    () => buildSkillTree(progress, Date.now(), { stageOpen: (n) => stageOpen(n, book), pieceOpen: (p) => stagePassed(p.stage, book), log: healthLog.days }),
+    () => buildSkillTree(progress, Date.now(), {
+      stageOpen: (n) => stageOpen(n, book), lessonDone: doneIn(read), pieceOpen: (p) => stagePassed(p.stage, book), log: healthLog.days,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [version, book],
+    [version, book, read],
   );
 }
 

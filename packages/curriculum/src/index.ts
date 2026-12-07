@@ -9,3 +9,4 @@ export * from './sightReading';
 export * from './touchDrills';
 export * from './pieces';
 export * from './pieceCatalog';
+export * from './lessons';
