@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 test.describe('Jam', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.screen('Jam');
-    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster' }).click();   // 160 bpm: a chord every 1.5 s
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster', exact: true }).click();   // 160 bpm: a chord every 1.5 s
     await expect(page.locator('.tempo output')).toHaveText('160 bpm');
   });
 
@@ -39,7 +39,7 @@ test.describe('Jam', () => {
 test.describe('Jam in minor and call and response', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.screen('Jam');
-    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster' }).click();
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster', exact: true }).click();
   });
 
   test('a minor progression plays in the parallel minor with minor scales', async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe('Jam in minor and call and response', () => {
 test.describe('Jam stats', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.screen('Jam');
-    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster' }).click();
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Faster', exact: true }).click();
   });
 
   test('saves time played, dots-off time and calls, per progression and key', async ({ app, page }) => {

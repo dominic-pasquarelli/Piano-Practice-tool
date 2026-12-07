@@ -4,6 +4,7 @@ import { CHORD_NAME, intervalOf } from '@ppt/theory';
 import { seeded } from '@ppt/gates';
 import { expect, test } from './fixtures';
 import { fakeMidi, sendMidi, tapAt } from './midi';
+import { recordSound, started } from './sound';
 
 /** Computer keys for the C position from middle C (the keyboard's base for these drills). */
 const LETTER: Record<number, string> = { 60: 'a', 62: 's', 64: 'd', 65: 'f', 67: 'g' };
@@ -361,5 +362,36 @@ test.describe('Hearing how a tune is played', () => {
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
-});
 
+  test('stage 6: one of those, then the tempo, which the timing of the notes bears out', async ({ app, page }) => {
+    await recordSound(page);
+    await app.screen('Practice');
+    await app.drill('Getting slower or faster? (by ear)').click();
+    await expect(page.locator('.ear-heading')).toHaveText('How was it played?');
+    const tempo = page.getByRole('group', { name: 'Tempo: how fast' }), loudness = page.getByRole('group', { name: 'Dynamics: how loud' });
+    /** When each note of the question starts, on the audio clock, from the notes started since `from`. */
+    const starts = async (from: number): Promise<number[]> => {
+      const notes = (await started(page)).filter((s) => s.kind === 'note').slice(from);
+      return [...new Set(notes.map((n) => n.when.toFixed(4)))].map(Number).sort((a, b) => a - b);
+    };
+    const heard: string[] = [];
+    let from = 0;
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    for (let i = 0; i < 6; i++) {
+      await expect.poll(async () => (await starts(from)).length).toBe(8);   // all scheduled at once
+      const at = await starts(from), gaps = at.slice(1).map((t, k) => t - at[k]);
+      expect(gaps[1]).toBeCloseTo(gaps[0], 3);                               // the first notes set the beat
+      const change = gaps[6] / gaps[0];
+      heard.push(change > 1.2 ? 'Getting slower' : change < 0.8 ? 'Getting faster' : 'Steady');
+      await expect(tempo.getByRole('button')).toHaveText(['Getting slower', 'Steady', 'Getting faster']);
+      const first = (await loudness.count()) ? loudness : page.getByRole('group', { name: 'Articulation: how the notes join' });
+      await first.getByRole('button').first().click();
+      await tempo.getByRole('button', { name: heard[i] }).click();
+      await expect(tempo.locator('.btn.right')).toHaveText(heard[i]);           // what was heard is what is marked right
+      from = (await started(page)).filter((s) => s.kind === 'note').length;
+      await page.getByRole('button', { name: i < 5 ? 'Next question' : 'Finish' }).click();
+    }
+    expect(heard.sort()).toEqual(['Getting faster', 'Getting faster', 'Getting slower', 'Getting slower', 'Steady', 'Steady']);
+    await expect(page.getByRole('heading', { name: 'Round complete' })).toBeVisible();
+  });
+});

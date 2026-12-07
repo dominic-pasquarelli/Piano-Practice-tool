@@ -5,6 +5,7 @@ import {
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
   soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound, playedInterval,
   type ChordQualityQuestion, chordQualityQuestion, chordQualityRound, evenly, HEARD_DYNAMICS, touchQuestion, touchRound,
+  type HeardDynamics, type TouchPlaying, heardSpeed,
 } from './index';
 import { noteName, parseNote } from '@ppt/theory';
 
@@ -19,7 +20,7 @@ describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
     expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual([
       'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.touch1', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.touch2', 'hear.cadence',
-      'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.chords7', 'hear.mcadence', 'hear.mchords4',
+      'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.touch3', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.chords7', 'hear.mcadence', 'hear.mchords4',
     ]);
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
@@ -473,6 +474,10 @@ describe('naming chords by their kind', () => {
 });
 
 describe('hearing how a tune is played', () => {
+  /** How a tune is played: loud, smooth and steady unless said, asking about its dynamics. */
+  const how = (p: Partial<TouchPlaying>): TouchPlaying =>
+    ({ asked: ['dynamics'], dynamics: 'loud', articulation: 'smooth', tempo: 'same', dynamicsChoices: HEARD_DYNAMICS[2], ...p });
+
   it('asks one thing a question at stage 2, dynamics as often as articulation, each answer as often as the other', () => {
     const qs = touchRound(1, 'C', rng(3));
     expect(qs).toHaveLength(ROUND_SIZE.touch);
@@ -491,12 +496,46 @@ describe('hearing how a tune is played', () => {
     expect(qs.filter((q) => q.articulation === 'detached')).toHaveLength(3);
   });
 
+  it('keeps one tempo until stage 6, then asks dynamics or articulation, and the tempo, each tempo twice a round', () => {
+    expect([1, 2].flatMap((l) => touchRound(l as 1 | 2, 'C', rng(l)).map((q) => q.tempo))).toEqual(Array(12).fill('same'));
+    const qs = touchRound(3, 'C', rng(9));
+    expect(qs.every((q) => q.asked.length === 2 && q.asked[1] === 'tempo')).toBe(true);
+    expect(qs.filter((q) => q.asked[0] === 'dynamics')).toHaveLength(3);
+    expect(qs.filter((q) => q.asked[0] === 'articulation')).toHaveLength(3);
+    expect(qs.map((q) => q.tempo).sort()).toEqual(['faster', 'faster', 'same', 'same', 'slower', 'slower']);
+    expect(qs.every((q) => q.dynamicsChoices.length === 6)).toBe(true);        // Grade 1's changes too
+  });
+
+  it('keeps the beat for three notes, then slows or speeds up evenly to the last', () => {
+    expect(heardSpeed('slower', 2, 8)).toBe(1);
+    expect(heardSpeed('slower', 7, 8)).toBeCloseTo(0.6);
+    expect(heardSpeed('faster', 7, 8)).toBeCloseTo(1 / 0.6);
+    expect(heardSpeed('same', 7, 8)).toBe(1);
+    const degrees = [0, 1, 2, 3, 4, 3, 2, 0];
+    const gaps = (tempo: 'slower' | 'faster') => {
+      const ns = touchQuestion('C', how({ tempo }), degrees).notes;
+      return ns.slice(1).map((n, i) => n.beat - ns[i].beat);
+    };
+    const slower = gaps('slower'), faster = gaps('faster');
+    expect(slower.slice(0, 3)).toEqual([1, 1, 1]);                             // four notes a beat apart
+    expect(faster.slice(0, 3)).toEqual([1, 1, 1]);
+    for (let i = 3; i < 7; i++) {
+      expect(slower[i]).toBeGreaterThan(slower[i - 1]);                        // each beat longer
+      expect(faster[i]).toBeLessThan(faster[i - 1]);                           // each beat shorter
+    }
+    const last = touchQuestion('C', how({ tempo: 'slower', articulation: 'detached' }), degrees).notes.at(-1)!;
+    expect(last.beats).toBeCloseTo(0.4 / 0.6);                               // let go early, at its own tempo
+    const held = touchQuestion('C', how({ tempo: 'faster' }), degrees).notes.at(-1)!;
+    expect(held.beats).toBeCloseTo(2 * 0.6);                                   // a half note at the fastest
+  });
+
   it('plays a tune in the five-finger position: struck as the dynamics say, held or let go early', () => {
     const degrees = [0, 1, 2, 3, 4, 3, 2, 0];
-    const play = (d: Parameters<typeof touchQuestion>[2], a: 'smooth' | 'detached') => touchQuestion('G', ['dynamics'], d, a, HEARD_DYNAMICS[2], degrees).notes;
+    const play = (d: HeardDynamics, a: 'smooth' | 'detached') => touchQuestion('G', how({ dynamics: d, articulation: a }), degrees).notes;
     const smooth = play('loud', 'smooth');
     expect(smooth.map((n) => n.midi)).toEqual([67, 69, 71, 72, 74, 72, 71, 67]);
     expect(smooth.map((n) => n.beats)).toEqual([1, 1, 1, 1, 1, 1, 1, 2]);
+    expect(smooth.map((n) => n.beat)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);            // steady
     expect(smooth.every((n) => n.velocity === 0.9)).toBe(true);
     expect(play('soft', 'detached').map((n) => [n.beats, n.velocity])).toEqual(degrees.map(() => [0.4, 0.3]));
     const louder = play('louder', 'smooth').map((n) => n.velocity!);
@@ -508,12 +547,12 @@ describe('hearing how a tune is played', () => {
   });
 
   it('marks each thing asked, and plays the tune once', () => {
-    const q = touchQuestion('C', ['dynamics', 'articulation'], 'softer', 'detached', HEARD_DYNAMICS[2], [0, 2, 4, 2, 0]);
+    const q = touchQuestion('C', how({ asked: ['dynamics', 'articulation'], dynamics: 'softer', articulation: 'detached' }), [0, 2, 4, 2, 0]);
     expect(earSound(q)).toEqual(q.notes);
     expect(earMarks(q, ['softer', 'detached'])).toEqual({ right: 2, total: 2 });
     expect(earMarks(q, ['soft', 'detached'])).toEqual({ right: 1, total: 2 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 2 });
-    const one = touchQuestion('C', ['articulation'], 'loud', 'smooth', HEARD_DYNAMICS[1], [0, 2, 4, 2, 0]);
+    const one = touchQuestion('C', how({ asked: ['articulation'], dynamics: 'loud', articulation: 'smooth', dynamicsChoices: HEARD_DYNAMICS[1] }), [0, 2, 4, 2, 0]);
     expect(earMarks(one, ['smooth'])).toEqual({ right: 1, total: 1 });     // the loudness was not asked
     expect(notesToAnswer(one)).toBe(0);
   });
@@ -526,5 +565,14 @@ describe('hearing how a tune is played', () => {
     expect(prerequisites({ drill: 'hear.touch1', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.five', key: 'C', hand: 'R' }, { drill: 'scale.up', key: 'C', hand: 'R' }]);
     expect(prerequisites({ drill: 'hear.touch2', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.touch1', key: 'C', hand: 'R' }, { drill: 'diatonic', key: 'C', hand: 'R' }]);
     expect(earRound(get('hear.touch2'), 'C', 'R', rng(1)).every((q) => q.kind === 'touch')).toBe(true);
+  });
+
+  it('asks about the tempo at stage 6, as ABRSM Grade 2 does, and marks it like the rest', () => {
+    expect(get('hear.touch3').stage).toBe(6);
+    expect(skillTitle('hear.touch3.C.R')).toBe('Getting slower or faster?');
+    expect(prerequisites({ drill: 'hear.touch3', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.touch2', key: 'C', hand: 'R' }, { drill: 'bass.1451', key: 'C', hand: 'B' }]);
+    const q = touchQuestion('C', how({ asked: ['articulation', 'tempo'], articulation: 'detached', tempo: 'slower' }), [0, 2, 4, 2, 0]);
+    expect(earMarks(q, ['detached', 'slower'])).toEqual({ right: 2, total: 2 });
+    expect(earMarks(q, ['detached', 'same'])).toEqual({ right: 1, total: 2 });
   });
 });

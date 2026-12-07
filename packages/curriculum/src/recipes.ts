@@ -13,6 +13,9 @@ export type HandChoice = 'L' | 'R' | 'B';
 export const HAND_LABEL: Record<HandChoice, string> = { L: 'Left hand', R: 'Right hand', B: 'Both hands' };
 
 /** A compact, key-agnostic description of a drill. `expand` turns it into concrete steps. */
+/** The levels of the hearing drill "How was it played?": ABRSM's aural test D at Initial, Grade 1 and Grade 2. */
+export type TouchLevel = 1 | 2 | 3;
+
 export type Recipe =
   /** Orientation: the five-finger position played in a mixed order, prompted by finger number. */
   | { kind: 'fingerNumbers' }
@@ -73,7 +76,7 @@ export type Recipe =
    * level 1 asks one thing (loud or soft, or smooth or detached), level 2 both (with gradual and sudden changes of
    * loudness). The questions are built by `touchRound` (listening.ts).
    */
-  | { kind: 'hearTouch'; level: 1 | 2 };
+  | { kind: 'hearTouch'; level: TouchLevel };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -223,6 +226,13 @@ const SHELL_START = 57, SHELL_TENTH_START = 61;
 /** Octave name of a midi note, e.g. 60 → 4. */
 const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 
+/** The hearing drill "How was it played?" at each level. */
+const HEAR_TOUCH: Record<TouchLevel, { title: string; what: string }> = {
+  1: { title: 'Loud or soft? Smooth or detached?', what: 'say one thing about how a tune was played' },
+  2: { title: 'How loud, and smooth or detached?', what: 'say how loud a tune was, or how its loudness changed, and how its notes joined' },
+  3: { title: 'Getting slower or faster?', what: 'say how loud a tune was or how its notes joined, then whether it got slower or faster' },
+};
+
 /**
  * A drill's title and subtitle (`what`) in a key. Every drill's title differs from every other's in the same key, so a
  * skill is told apart by its title alone, as the stats, the skill map and a stage test's items from memory show it.
@@ -291,9 +301,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         kind: 'sequence',
       };
     }
-    case 'hearTouch': return recipe.level === 1
-      ? { title: 'Loud or soft? Smooth or detached?', what: 'say one thing about how a tune was played', kind: 'sequence' }
-      : { title: 'How loud, and smooth or detached?', what: 'say how loud a tune was, or how its loudness changed, and how its notes joined', kind: 'sequence' };
+    case 'hearTouch': return { ...HEAR_TOUCH[recipe.level], kind: 'sequence' };
     case 'sightRead': return { title: `Sight-reading in ${k} ${mode}: ${SIGHT_NAME[recipe.level]}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
   }
 }

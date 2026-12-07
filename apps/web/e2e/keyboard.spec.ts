@@ -30,7 +30,7 @@ test.describe('Keyboard navigation', () => {
 
   test('Space presses a focused button instead of the screen shortcut', async ({ app: _app, page }) => {
     await page.keyboard.press('5');                                             // Jam
-    const faster = page.getByRole('button', { name: 'Faster' });
+    const faster = page.getByRole('button', { name: 'Faster', exact: true });
     await faster.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('.tempo output')).toHaveText('90 bpm');

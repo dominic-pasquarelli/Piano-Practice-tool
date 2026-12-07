@@ -115,6 +115,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'hear.int6', stage: 6, title: 'Intervals with 2nds, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [1, 2, 3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int5', 'bass.1451'] },
   { id: 'sight.eight', stage: 6, title: 'Sight-reading: eight bars, hands together', recipe: { kind: 'sightRead', level: 6 }, hands: ['B'], requires: ['sight.together', 'bass.1451'] },
   { id: 'hear.chords4', stage: 6, title: 'Which chords? Four chords (by ear)', recipe: { kind: 'hearChords', chords: 4 }, hands: ['R'], requires: ['hear.cadence', 'bass.1451'] },
+  // ABRSM Grade 2's aural test D: one of dynamics or articulation, then the tempo.
+  { id: 'hear.touch3', stage: 6, title: 'Getting slower or faster? (by ear)', recipe: { kind: 'hearTouch', level: 3 }, hands: ['R'], keys: ['C'], requires: ['hear.touch2', 'bass.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
   { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
   { id: 'touch.broken', stage: 6, title: 'Broken chords, roots accented: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'broken' }, hands: ['L'], keys: TOUCH_KEYS, touch: 'brokenChords', requires: ['lh.broken.1451', 'touch.accent4'] },

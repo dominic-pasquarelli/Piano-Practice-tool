@@ -142,7 +142,7 @@ test.describe('Practice screen', () => {
     await expect(page.getByRole('button', { name: 'Speed up' })).toBeVisible();
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(app.overlay).toHaveText(/^[1-4]$/);
-    await page.getByRole('button', { name: 'Faster' }).click();
+    await page.getByRole('button', { name: 'Faster', exact: true }).click();
     await expect(page.locator('.tempo output')).toHaveText('70 bpm');
     await expect(app.overlay).not.toHaveText('Press Start or Space');
     await expect(page.getByRole('button', { name: 'Restart' })).toBeVisible();

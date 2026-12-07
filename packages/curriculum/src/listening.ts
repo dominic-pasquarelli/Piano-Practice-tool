@@ -15,7 +15,7 @@ import {
 import { countRhythm, rhythmScore } from '@ppt/exercise-engine';
 import { pick, shuffle } from './random';
 import { SIGHT_LEVELS, sightRhythm } from './sightReading';
-import { type DrillTemplate, HEARD_CHORDS, type HandChoice, type Mode, minorTonic } from './recipes';
+import { type DrillTemplate, HEARD_CHORDS, type HandChoice, type Mode, type TouchLevel, minorTonic } from './recipes';
 
 /** A note the app plays: its start and length in beats, its pitch, and how hard it is struck (0 to 1; else a default). */
 export interface HeardNote {
@@ -114,8 +114,12 @@ export interface ChordQualityQuestion {
 export type HeardDynamics = 'loud' | 'soft' | 'louder' | 'softer' | 'suddenlySoft' | 'suddenlyLoud';
 /** How a tune's notes joined: each held into the next, or let go early. */
 export type HeardArticulation = 'smooth' | 'detached';
-/** What a touch question asks about, in ABRSM's words. */
-export type TouchFeature = 'dynamics' | 'articulation';
+/** How a tune's speed changed: little by little slower or faster, or staying the same. */
+export type HeardTempo = 'slower' | 'same' | 'faster';
+/** Any answer to a touch question. */
+export type HeardAnswer = HeardDynamics | HeardArticulation | HeardTempo;
+/** What a touch question asks about, in ABRSM's words. Each is also the name of the question's answer for it. */
+export type TouchFeature = 'dynamics' | 'articulation' | 'tempo';
 
 /** Say how a tune was played: how loud, how its notes joined, or both (ABRSM's aural test D). */
 export interface TouchQuestion {
@@ -124,6 +128,7 @@ export interface TouchQuestion {
   asked: TouchFeature[];
   dynamics: HeardDynamics;
   articulation: HeardArticulation;
+  tempo: HeardTempo;
   /** The dynamics to choose from: loud and soft, then the changes too. */
   dynamicsChoices: HeardDynamics[];
   /** The tune, from beat 0. */
@@ -331,18 +336,26 @@ export function chordQualityRound(qualities: ChordQuality[], rand: () => number)
     chordQualityQuestion(pick(LOWER_NOTES.filter((r) => buildChord(r, q).tones.every(plain)), rand), q, qualities));
 }
 
-/** The dynamics a touch question offers at each level: loud or soft, then (ABRSM Grade 1) sudden and gradual changes. */
-export const HEARD_DYNAMICS: Record<1 | 2, HeardDynamics[]> = { 1: ['loud', 'soft'], 2: ['loud', 'soft', 'louder', 'softer', 'suddenlySoft', 'suddenlyLoud'] };
+const CHANGES: HeardDynamics[] = ['loud', 'soft', 'louder', 'softer', 'suddenlySoft', 'suddenlyLoud'];
+/** The dynamics a touch question offers at each level: loud or soft, then (ABRSM Grade 1 on) sudden and gradual changes. */
+export const HEARD_DYNAMICS: Record<TouchLevel, HeardDynamics[]> = { 1: ['loud', 'soft'], 2: CHANGES, 3: CHANGES };
 export const HEARD_ARTICULATIONS: HeardArticulation[] = ['smooth', 'detached'];
+export const HEARD_TEMPOS: HeardTempo[] = ['slower', 'same', 'faster'];
 /** Each answer in words, for buttons and feedback. */
-export const HEARD_WORD: Record<HeardDynamics | HeardArticulation, string> = {
+export const HEARD_WORD: Record<HeardAnswer, string> = {
   loud: 'loud', soft: 'soft', louder: 'getting louder', softer: 'getting softer', suddenlySoft: 'loud, then suddenly soft', suddenlyLoud: 'soft, then suddenly loud',
   smooth: 'smooth', detached: 'detached',
+  slower: 'getting slower', same: 'steady', faster: 'getting faster',
 };
 /** Key speeds for loud and soft: far enough apart to hear at any volume, as each voice is brighter as well as louder when struck harder. */
 const LOUD = 0.9, SOFT = 0.3;
 /** Notes in a touch question's tune; a detached note sounds for this share of a beat. */
 const TOUCH_NOTES = 8, DETACHED = 0.4;
+/**
+ * A tune that changes speed keeps the starting tempo for its first notes, so the pulse is heard, then reaches
+ * this share of it by the last note: 0.6 (80 bpm down to 48) getting slower, and 1 / 0.6 (up to 133) getting faster.
+ */
+const STEADY_NOTES = 3, SLOWEST = 0.6;
 
 /** How hard note `i` of `n` is struck for a dynamic: a change little by little runs from the first note to the last; a sudden one comes half way. */
 export function heardVelocity(d: HeardDynamics, i: number, n: number): number {
@@ -357,45 +370,68 @@ export function heardVelocity(d: HeardDynamics, i: number, n: number): number {
   }
 }
 
+/**
+ * How fast note `i` of `n` goes, against the starting tempo: steady for the first notes, then little by little
+ * slower or faster, evenly to the last.
+ */
+export function heardSpeed(t: HeardTempo, i: number, n: number): number {
+  if (t === 'same' || i < STEADY_NOTES) return 1;
+  const end = t === 'slower' ? SLOWEST : 1 / SLOWEST;
+  return 1 + (end - 1) * (i - STEADY_NOTES + 1) / (n - STEADY_NOTES);
+}
+
 /** The answers to choose from for one thing a touch question asks. */
-export const touchChoices = (q: TouchQuestion, f: TouchFeature): (HeardDynamics | HeardArticulation)[] =>
-  f === 'dynamics' ? q.dynamicsChoices : HEARD_ARTICULATIONS;
+export const touchChoices = (q: TouchQuestion, f: TouchFeature): HeardAnswer[] =>
+  f === 'dynamics' ? q.dynamicsChoices : f === 'articulation' ? HEARD_ARTICULATIONS : HEARD_TEMPOS;
 /** The right answer for one thing a touch question asks. */
-export const touchAnswer = (q: TouchQuestion, f: TouchFeature): HeardDynamics | HeardArticulation => (f === 'dynamics' ? q.dynamics : q.articulation);
+export const touchAnswer = (q: TouchQuestion, f: TouchFeature): HeardAnswer => q[f];
+
+/** How a touch question's tune is played, and what is asked about it. */
+export type TouchPlaying = Omit<TouchQuestion, 'kind' | 'notes'>;
 
 /**
- * A tune in the key's five-finger position (`degrees`, all quarter notes but the last, a half note), played with
- * `dynamics` and `articulation`: smooth notes last their whole length, detached ones less than half a beat.
+ * A tune in the key's five-finger position (`degrees`, all quarter notes but the last, a half note), played as
+ * `how` says: struck as its dynamics say, smooth notes lasting their whole length and detached ones less than half
+ * a beat, each beat longer or shorter as its tempo says.
  */
-export function touchQuestion(
-  key: string, asked: TouchFeature[], dynamics: HeardDynamics, articulation: HeardArticulation, dynamicsChoices: HeardDynamics[], degrees: number[],
-): TouchQuestion {
+export function touchQuestion(key: string, how: TouchPlaying, degrees: number[]): TouchQuestion {
   const midis = scaleMidi(key, 'major', OCTAVE.R, 5), n = degrees.length;
+  let beat = 0;
   const notes = degrees.map((d, i) => {
-    const dur = i === n - 1 ? 2 : 1;
-    return { midi: midis[d], beat: i, beats: articulation === 'smooth' ? dur : DETACHED, velocity: heardVelocity(dynamics, i, n) };
+    const speed = heardSpeed(how.tempo, i, n), length = (i === n - 1 ? 2 : 1) / speed;
+    const note = { midi: midis[d], beat, beats: how.articulation === 'smooth' ? length : DETACHED / speed, velocity: heardVelocity(how.dynamics, i, n) };
+    beat += length;
+    return note;
   });
-  return { kind: 'touch', asked, dynamics, articulation, dynamicsChoices, notes };
+  return { kind: 'touch', ...how, notes };
+}
+
+/** What each question of a round asks at each level. */
+function touchAsks(level: TouchLevel, n: number, rand: () => number): TouchFeature[][] {
+  if (level === 2) return Array.from({ length: n }, () => ['dynamics', 'articulation']);
+  const first = evenly<TouchFeature>(['dynamics', 'articulation'], n, rand);
+  return level === 1 ? first.map((f) => [f]) : first.map((f) => [f, 'tempo']);
 }
 
 /**
  * A round of touch questions. Level 1 asks one thing a question, dynamics or articulation, as often as each other;
- * level 2 asks both. Each answer asked about comes as often as the others, so no one answer is a safe guess; what
- * is not asked is played at random, as a piece has both.
+ * level 2 asks both; level 3 asks one of them, as often as each other, then the tempo (ABRSM Grade 2). Each answer
+ * asked about comes as often as the others, so no one answer is a safe guess. Dynamics and articulation that are not
+ * asked are played at random, as a piece has both; a tempo not asked stays the same.
  */
-export function touchRound(level: 1 | 2, key: string, rand: () => number): TouchQuestion[] {
-  const n = ROUND_SIZE.touch, choices = HEARD_DYNAMICS[level];
-  const asked: TouchFeature[][] = level === 1
-    ? evenly<TouchFeature>(['dynamics', 'articulation'], n, rand).map((f) => [f])
-    : Array.from({ length: n }, () => ['dynamics', 'articulation']);
-  const count = (f: TouchFeature): number => asked.filter((a) => a.includes(f)).length;
-  const ds = evenly(choices, count('dynamics'), rand), as = evenly(HEARD_ARTICULATIONS, count('articulation'), rand);
-  let d = 0, a = 0;
-  return asked.map((ask) => touchQuestion(
-    key, ask,
-    ask.includes('dynamics') ? ds[d++] : pick(choices, rand),
-    ask.includes('articulation') ? as[a++] : pick(HEARD_ARTICULATIONS, rand),
-    choices, tuneDegrees(TOUCH_NOTES, rand),
+export function touchRound(level: TouchLevel, key: string, rand: () => number): TouchQuestion[] {
+  const n = ROUND_SIZE.touch, dynamicsChoices = HEARD_DYNAMICS[level], asked = touchAsks(level, n, rand);
+  /** Each question's answer for `f`: spread evenly over `choices` where it is asked, `other()` where not. */
+  const answers = <T>(f: TouchFeature, choices: T[], other: () => T): T[] => {
+    const right = evenly(choices, asked.filter((a) => a.includes(f)).length, rand);
+    let k = 0;
+    return asked.map((a) => (a.includes(f) ? right[k++] : other()));
+  };
+  const dynamics = answers('dynamics', dynamicsChoices, () => pick(dynamicsChoices, rand));
+  const articulation = answers('articulation', HEARD_ARTICULATIONS, () => pick(HEARD_ARTICULATIONS, rand));
+  const tempo = answers<HeardTempo>('tempo', HEARD_TEMPOS, () => 'same');
+  return asked.map((a, i) => touchQuestion(
+    key, { asked: a, dynamics: dynamics[i], articulation: articulation[i], tempo: tempo[i], dynamicsChoices }, tuneDegrees(TOUCH_NOTES, rand),
   ));
 }
 
