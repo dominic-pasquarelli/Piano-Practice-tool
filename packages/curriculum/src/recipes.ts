@@ -377,6 +377,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   let steps: Step[];
   let time: TimeSignature | undefined;
   let expression: Expression | undefined;
+  let target: number | undefined;
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -581,6 +582,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = stepsFromVoices(voices, Math.max(...played.map((h) => parts[h]?.beats ?? 0)));
       time = parseTime(p.time);
       expression = partsExpression(parts, played, steps);
+      target = p.bpm;
       break;
     }
   }
@@ -596,5 +598,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     steps,
     ...(time ? { time } : {}),
     ...(expression ? { expression } : {}),
+    ...(target ? { target } : {}),
   };
 }

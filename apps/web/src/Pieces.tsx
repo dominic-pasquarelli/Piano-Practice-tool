@@ -1,12 +1,15 @@
 import type { ReactElement } from 'react';
 import { type HandChoice, PIECES, type Piece, STAGES, drillById, pieceDrillId, pieceHands, skillOf } from '@ppt/curriculum';
 import { stagePassed } from '@ppt/gates';
+import type { Mastery } from '@ppt/progress';
 import { noteName, parseNote } from '@ppt/theory';
 import { useProgressVersion } from './hooks';
 import { progress } from './services';
 import { useGateBook } from './useStageTest';
 
 const HAND_NAME: Record<HandChoice, string> = { R: 'Right hand', L: 'Left hand', B: 'Hands together' };
+/** A piece is learned, not solid: played cleanly at its marked tempo on two days. */
+const STATE: Record<Mastery, string> = { new: 'new', learning: 'learning', solid: 'learned', stale: 'learned, not played lately' };
 
 /** "D major", "A minor". */
 const keyText = (p: Piece): string => `${noteName(parseNote(p.key))} ${p.mode}`;
@@ -25,7 +28,8 @@ export function Pieces({ onOpen }: { onOpen: (skill: string) => void }): ReactEl
         <h2>Pieces</h2>
         <p className="muted">
           Real music to learn, opened each time you pass a stage test. Learn each hand alone, then together; start slowly,
-          and work up to the tempo marked. Pieces are yours to play when you like: they are never part of a session or a test.
+          and work up to the tempo marked. A piece counts as learned once you play it cleanly in Tempo mode at that tempo on
+          two different days. Pieces are yours to play when you like: they are never part of a session or a test.
         </p>
       </section>
       {stages.map((s) => {
@@ -67,7 +71,7 @@ function PieceRow({ piece: p, open, onOpen, now }: { piece: Piece; open: boolean
           {pieceHands(p).map((h) => {
             const skill = skillOf({ drill: pieceDrillId(p.id), key: p.key, hand: h }), m = progress.mastery(skill, now);
             return (
-              <button key={h} className="btn" aria-label={`${HAND_NAME[h]}, ${m}`} title={m} onClick={() => onOpen(skill)}>
+              <button key={h} className="btn" aria-label={`${HAND_NAME[h]}, ${STATE[m]}`} title={STATE[m]} onClick={() => onOpen(skill)}>
                 <span className={`mastery ${m}`} aria-hidden="true" />{HAND_NAME[h]}
               </button>
             );

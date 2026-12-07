@@ -32,6 +32,33 @@ describe('progress', () => {
     expect(s.mastery('x', day(1, 9))).toBe('solid');
     expect(solidAfterAnotherDay(s.get('x'))).toBe(false);
   });
+  it('with a target tempo, is solid after good tempo runs at that tempo or faster on two days', () => {
+    const day = (d: number, hour: number): number => new Date(2026, 0, 5 + d, hour).getTime();   // local time
+    const s = new ProgressStore(mem()), at100 = { mode: 'tempo' as const, bpm: 100, target: 100 };
+    for (const h of [18, 19, 20]) s.record('p', { accuracy: 1, mode: 'wait', at: day(0, h), target: 100 });
+    s.record('p', { accuracy: 1, mode: 'tempo', bpm: 80, at: day(1, 9), target: 100 });        // good, but slower
+    expect(s.mastery('p', day(1, 10))).toBe('learning');                                         // the drill rule would say solid
+    expect(solidAfterAnotherDay(s.get('p'))).toBe(false);
+    s.record('p', { ...at100, accuracy: 0.95, at: day(1, 11) });
+    expect(s.mastery('p', day(1, 12))).toBe('learning');
+    expect(solidAfterAnotherDay(s.get('p'))).toBe(true);                                         // once more, on another day
+    s.record('p', { accuracy: 0.4, mode: 'tempo', bpm: 60, at: day(1, 13), target: 100 });       // a poor slow run is only practice
+    s.record('p', { ...at100, bpm: 110, accuracy: 1, at: day(2, 9) });
+    expect(s.mastery('p', day(2, 10))).toBe('solid');
+    expect(s.get('p')).toMatchObject({ target: 100, targetFrom: day(1, 11), targetTo: day(2, 9) });
+  });
+  it('with a target tempo, a poor run at that tempo starts the two days again, and so does a new target', () => {
+    const day = (d: number): number => new Date(2026, 0, 5 + d, 18).getTime();
+    let r = applyAttempt(undefined, 'p', { accuracy: 1, mode: 'tempo', bpm: 100, target: 100, at: day(0) });
+    r = applyAttempt(r, 'p', { accuracy: 0.5, mode: 'tempo', bpm: 100, target: 100, at: day(1) });
+    r = applyAttempt(r, 'p', { accuracy: 1, mode: 'tempo', bpm: 100, target: 100, at: day(2) });
+    expect(masteryOf(r, day(2) + 1)).toBe('learning');
+    r = applyAttempt(r, 'p', { accuracy: 1, mode: 'tempo', bpm: 100, at: day(3) });              // the target is kept
+    expect(masteryOf(r, day(3) + 1)).toBe('solid');
+    r = applyAttempt(r, 'p', { accuracy: 1, mode: 'tempo', bpm: 120, target: 120, at: day(4) });
+    expect(masteryOf(r, day(4) + 1)).toBe('learning');
+    expect(r).toMatchObject({ target: 120, targetFrom: day(4), targetTo: day(4) });
+  });
   it('remembers when a skill was last practised with help on the keys, from whole runs and parts', () => {
     let r = applyAttempt(undefined, 'x', { accuracy: 1, mode: 'wait', at: 100, guided: true });
     r = applyAttempt(r, 'x', { accuracy: 1, mode: 'recall', at: 200 });

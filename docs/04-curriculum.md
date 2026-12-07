@@ -39,6 +39,7 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
 - **From stage 4: real short pieces as written** (the plan: Türk, Czerny, Gurlitt, Beyer, Schumann op. 68,
   Minuet in G, Clementi op. 36 no. 1), from public-domain or CC BY editions such as the Mutopia Project.
+- **Learned** once played cleanly in Tempo mode at its marked tempo or faster on two different days (the owner's rule).
 - **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
   `pieceProblems` refuses a CC BY piece without both.
 

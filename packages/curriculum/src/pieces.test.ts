@@ -75,6 +75,7 @@ describe('the pieces', () => {
     expect(right.title).toBe('Ode to Joy');
     expect(right.subtitle).toBe('Right hand · Ludwig van Beethoven, theme, with a left hand added · 100 bpm');
     expect(right.time).toEqual({ top: 4, bottom: 4 });
+    expect(right.target).toBe(100);                                               // learned at its marked tempo
     expect(right.steps.slice(0, 4).map((s) => [s.label, s.expect[0].finger, s.detail])).toEqual([['E', 3, 'Bar 1'], ['E', 3, 'Bar 1'], ['F', 4, 'Bar 1'], ['G', 5, 'Bar 1']]);
     expect(right.expression?.dynamics).toEqual([{ step: 0, mark: 'mf' }]);
     const both = expand(ode, 'C', 'B');

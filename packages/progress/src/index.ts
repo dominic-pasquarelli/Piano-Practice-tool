@@ -26,6 +26,11 @@ export interface SkillRecord {
   lastPart?: number;
   /** When it was last practised with help on the keys (lit keys, waterfall): stage tests wait a while after it. */
   lastGuided?: number;
+  /** The tempo the skill counts as learned at (a piece's marked tempo), from its latest attempt. See `Attempt.target`. */
+  target?: number;
+  /** The first and the latest good tempo-mode run at `target` or faster since the last poor one there. */
+  targetFrom?: number;
+  targetTo?: number;
 }
 
 export interface Attempt {
@@ -42,6 +47,12 @@ export interface Attempt {
   weight?: number;
   /** Played with help on the keys (lit keys, waterfall), not from the staff or from memory. */
   guided?: boolean;
+  /**
+   * A tempo the skill counts as learned at (a piece's marked tempo). With one, the skill is solid only after good
+   * tempo-mode runs at this tempo or faster on two different days, with no poor run at that tempo in between; slower
+   * runs count as practice and never undo it.
+   */
+  target?: number;
 }
 
 export const PART_WEIGHT_MAX = 0.5;
@@ -92,15 +103,30 @@ const onTwoDays = (r: SkillRecord, dayOf: (ms: number) => number): boolean => {
   return days.some((d) => d !== days[0]);
 };
 
+/** A skill with a target tempo: its good runs there span two days. */
+const atTarget = (r: SkillRecord, dayOf: (ms: number) => number): boolean =>
+  r.targetFrom != null && r.targetTo != null && dayOf(r.targetFrom) !== dayOf(r.targetTo);
+
 export function masteryOf(r: SkillRecord | undefined, now: number, dayOf: (ms: number) => number = localDay): Mastery {
   if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
-  if (!goodRun(r) || !onTwoDays(r, dayOf)) return 'learning';
+  if (r.target != null ? !atTarget(r, dayOf) : !goodRun(r) || !onTwoDays(r, dayOf)) return 'learning';
   return now > Math.max(r.lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS) ? 'stale' : 'solid';
 }
 
-/** Good enough to be solid, but every good run was on one day: play it again on another day. */
+/** Good enough to be solid, but every good run was on one day (at its target tempo, if it has one): play it again on another day. */
 export function solidAfterAnotherDay(r: SkillRecord | undefined, dayOf: (ms: number) => number = localDay): boolean {
-  return !!r && goodRun(r) && !onTwoDays(r, dayOf);
+  if (!r) return false;
+  return r.target != null ? r.targetFrom != null && !atTarget(r, dayOf) : goodRun(r) && !onTwoDays(r, dayOf);
+}
+
+/** The run of good tempo-mode runs at the target tempo, after this attempt: a poor one there ends it, a slower one leaves it. */
+function targetRun(r: Partial<SkillRecord>, a: Attempt): Pick<SkillRecord, 'target' | 'targetFrom' | 'targetTo'> {
+  const target = a.target ?? r.target;
+  if (target == null) return {};
+  // A new target tempo starts the run again.
+  const kept = r.target === target && r.targetFrom != null ? { targetFrom: r.targetFrom, targetTo: r.targetTo } : {};
+  if (a.mode !== 'tempo' || a.bpm == null || a.bpm < target) return { target, ...kept };
+  return a.accuracy >= SOLID_ACCURACY ? { target, targetFrom: kept.targetFrom ?? a.at, targetTo: a.at } : { target };
 }
 
 export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: Attempt): SkillRecord {
@@ -121,6 +147,7 @@ export function applyAttempt(prev: SkillRecord | undefined, skill: string, a: At
     due: a.at + REVIEW_DAYS[step] * DAY_MS,
     ...(r.partPractice ? { partPractice: r.partPractice, lastPart: r.lastPart } : {}),
     ...guidedAt(r, a),
+    ...targetRun(r, a),
   };
 }
 

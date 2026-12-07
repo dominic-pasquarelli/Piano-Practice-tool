@@ -2,9 +2,10 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { DRILLS, type HandChoice, drillById, expand, freshSeed, isListening, isSightReading, keyFor } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
-import { type Sight, partWeight, solidAfterAnotherDay, solidCount } from '@ppt/progress';
+import { type Sight, partWeight, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
 import { HandDiagram, KeepCase, type KeyMark, Keyboard, Staff, TouchSummary, Waterfall, type WaterfallHandle, keyNamer, marksKey } from '@ppt/ui';
+import { LearnedNote } from './LearnedNote';
 import { ListeningPractice } from './ListeningPractice';
 import { PracticeAside } from './PracticeAside';
 import { SessionNext } from './SessionNext';
@@ -113,7 +114,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
     // A looped part is saved as practice at a lower weight; it cannot make the skill solid or count for the session.
     const weight = partial ? partWeight(played, exercise.steps.length) : 1;
     const attemptMode = mode === 'tempo' ? 'tempo' : recall ? 'recall' : 'wait';
-    progress.record(exercise.skill, { accuracy, mode: attemptMode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight, guided });
+    progress.record(exercise.skill, { accuracy, mode: attemptMode, bpm: mode === 'tempo' ? bpm : undefined, at: Date.now(), weight, guided, target: exercise.target });
     if (partial) return;
     const see: Sight = recall ? 'memory' : reading ? 'staff' : 'keys';
     practiceLog.run(Date.now(), { skill: exercise.skill, accuracy, timing: mode, see, bpm: mode === 'tempo' ? bpm : undefined, solid: solidCount(progress, Date.now()) });
@@ -277,9 +278,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
               <h2>Drill complete</h2>
               <p>{summary}</p>
               {touch ? <TouchSummary report={touch} /> : null}
-              {solidAfterAnotherDay(progress.get(exercise.skill))
-                ? <p className="another-day">Three good runs in a row. Play it well once more on another day and it counts as solid: skills stick better with a night in between.</p>
-                : null}
+              <LearnedNote record={progress.get(exercise.skill)} target={exercise.target} now={Date.now()} />
               <button className="btn" onClick={again}>{fresh ? 'Again, a new tune' : 'Again'}</button>
               {active ? (
                 <SessionNext upNext={sessionNext} onNext={onSessionNext} onKeepGoing={onKeepGoing} />

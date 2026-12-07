@@ -38,6 +38,8 @@ export interface Exercise {
   time?: TimeSignature;
   /** How to play it, marked on the staff: loud or soft, smooth or short, growing or fading, accented (sight-reading from stage 2). */
   expression?: Expression;
+  /** The tempo it counts as learned at, in Tempo mode (a piece's marked tempo). Without one, any tempo will do. */
+  target?: number;
 }
 
 /** How loud: piano (soft), mezzo piano, mezzo forte, forte (loud). */

@@ -39,6 +39,8 @@ test.describe('Pieces', () => {
     await playPages(page, false);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
 
+    await expect(page.locator('.another-day')).toHaveText(/learned after clean runs in Tempo mode at 90 bpm or faster, on two different days/);
+
     await app.screen('Pieces');
     await expect(buns.getByRole('button', { name: 'Left hand, learning' })).toBeVisible();
     const ode = page.getByRole('group', { name: 'Practise Ode to Joy' });
@@ -51,6 +53,23 @@ test.describe('Pieces', () => {
     await expect(page.locator('.touch')).toBeVisible();                        // how it was played, as marked
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
     expect(Object.keys(saved).sort()).toEqual(['piece.hot-cross-buns.C.L', 'piece.ode-to-joy.C.B']);
+  });
+
+  test('a piece is learned once played cleanly at its marked tempo on two days', async ({ app, page }) => {
+    const now = Date.now(), day = 24 * 3600 * 1000;
+    const record = (skill: string, from: number | undefined) => ({
+      skill, attempts: 2, recent: [1, 1], recentAt: [now - day, now], best: 1, bestBpm: 90, lastPlayed: now, target: 90,
+      ...(from ? { targetFrom: from, targetTo: now } : {}),
+    });
+    await page.evaluate(([book, saved]) => { localStorage.setItem('ppt.gates.v1', book); localStorage.setItem('ppt.progress.v1', saved); }, [
+      passed([0]),
+      JSON.stringify({ 'piece.hot-cross-buns.C.R': record('piece.hot-cross-buns.C.R', now - day), 'piece.hot-cross-buns.C.L': record('piece.hot-cross-buns.C.L', undefined) }),
+    ]);
+    await page.reload();
+    await app.screen('Pieces');
+    const buns = page.getByRole('group', { name: 'Practise Hot Cross Buns' });
+    await expect(buns.getByRole('button', { name: 'Right hand, learned' })).toBeVisible();
+    await expect(buns.getByRole('button', { name: 'Left hand, learning' })).toBeVisible();     // good runs, but never at 90 bpm
   });
 
   test("a chord's fingers stack, the top note's on top, as printed music writes them", async ({ app, page }) => {
