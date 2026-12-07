@@ -26,7 +26,7 @@ export const TRACKS: Track[] = [
 const BY_KIND: Record<Recipe['kind'], TrackId | null> = {
   fingerNumbers: 'technique', findNotes: 'technique', octaves: 'technique', fiveFinger: 'technique', scale: 'technique',
   bassLine: 'technique', bassAndTones: 'technique',
-  triadInversions: 'theory', chordKinds: 'theory', diatonic: 'theory', progression: 'theory',
+  triadInversions: 'theory', brokenTriad: 'theory', chordKinds: 'theory', diatonic: 'theory', progression: 'theory',
   hearQuality: 'listening', playBack: 'listening', hearChords: 'listening', hearInterval: 'listening', hearChordQuality: 'listening',
   clapBack: 'rhythm',
   hearTouch: 'touch',

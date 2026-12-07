@@ -29,12 +29,15 @@ export type Recipe =
   | { kind: 'fiveFinger'; quality: 'major' | 'minor'; direction: 'up' | 'upDown' }
   | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
+  /** A triad broken: its lowest, middle, top and middle notes, in root position, then each inversion, then root position an octave up. */
+  | { kind: 'brokenTriad'; numeral: string }
   /**
    * Several kinds of chord on the key note, in root position, in the order given: each a half step lower in one note
    * than the last (C+ C Cm C°), so the kinds are learnt by how they differ.
    */
-  | { kind: 'chordKinds'; qualities: ChordQuality[] }
-  | { kind: 'diatonic'; sevenths?: boolean }
+  | { kind: 'chordKinds'; qualities: ChordQuality[]; back?: boolean }
+  /** The chords of the key, I to vii° and I again an octave up; in root position, or all in one inversion. */
+  | { kind: 'diatonic'; sevenths?: boolean; inversion?: 1 | 2 }
   /** Chords by numeral, with closest voicings. */
   | { kind: 'progression'; numerals: string[]; bass?: boolean; mode?: Mode }
   /**
@@ -192,6 +195,10 @@ function lineSteps(
   });
 }
 
+/** The kinds a chordKinds drill plays, in order: with `back`, back up through them to the first. */
+const chordKindsOrder = (r: Extract<Recipe, { kind: 'chordKinds' }>): ChordQuality[] =>
+  (r.back ? [...r.qualities, ...r.qualities.slice(0, -1).reverse()] : r.qualities);
+
 /** Spelling context for a chord's notes: its own tones first, so borrowed chords (V in minor) are spelled as the chord. */
 const chordContext = (chord: DiatonicChord, ctx: Spelled[]): Spelled[] => [...chord.tones, ...ctx];
 
@@ -263,14 +270,19 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         : { title: `${name}, ${way}`, what: 'one octave', kind: 'sequence' };
     }
     case 'chordKinds': return {
-      title: recipe.qualities.map((q) => chordSymbol(buildChord(parseNote(key), q))).join(' – '),
-      what: 'one note a half step lower each time, root position',
+      title: chordKindsOrder(recipe).map((q) => chordSymbol(buildChord(parseNote(key), q))).join(' – '),
+      what: recipe.back ? 'one note a half step lower, then back, root position' : 'one note a half step lower each time, root position',
       kind: 'chords',
     };
     case 'triadInversions': return { title: `${chordSymbol(chordFromNumeral(key, recipe.numeral))} triad inversions`, what: 'root position, first, second, root', kind: 'chords' };
+    case 'brokenTriad': return {
+      title: `${chordSymbol(chordFromNumeral(key, recipe.numeral))} broken triad`, what: 'low, middle, top, middle: root position, first, second, root', kind: 'sequence',
+    };
     case 'diatonic': return recipe.sevenths
       ? { title: `Seventh chords of ${k} major`, what: 'Imaj7 to viiø7 in root position, then Imaj7', kind: 'chords' }
-      : { title: `Chords of ${k} major`, what: 'I to vii° in root position', kind: 'chords' };
+      : recipe.inversion
+        ? { title: `Chords of ${k} major in ${INVERSION_LABEL[recipe.inversion]}`, what: `I to vii° and I again, each in ${INVERSION_LABEL[recipe.inversion]}`, kind: 'chords' }
+        : { title: `Chords of ${k} major`, what: 'I to vii° in root position', kind: 'chords' };
     case 'progression': return recipe.bass
       ? { title: `${prog(recipe.numerals)}, with bass`, what: 'bass note + closest voicings', kind: 'chords' }
       : { title: prog(recipe.numerals), what: 'closest voicings', kind: 'chords' };
@@ -427,7 +439,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     // Each kind on the key note, root position, around the hand's centre (C4 for the right hand, C3 for the left).
     case 'chordKinds': {
       const root = parseNote(tonic);
-      steps = recipe.qualities.map((quality): Step => {
+      steps = chordKindsOrder(recipe).map((quality): Step => {
         const chord = buildChord(root, quality), spell = [...chord.tones, ...ctx];
         const perHand = handsOf(hand).map((h) => {
           const floor = CENTRE[h] - 12, low = floor + mod(pcOf(root) - floor, 12);
@@ -452,15 +464,36 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       });
       break;
     }
+    case 'brokenTriad': {
+      // The positions of triadInversions, each broken into low, middle, top, middle; ending on the low note, held.
+      const chord = chordFromNumeral(key, recipe.numeral);
+      const pcs = chord.tones.map(pcOf), spell = chordContext(chord, ctx);
+      const lines = handsOf(hand).map((h) => {
+        const floor = CENTRE[h] - 12, root = floor + mod(pcs[0] - floor, 12);
+        return [0, 1, 2, 3].flatMap((n) => {
+          const v = closeVoicing(pcs, n % 3, root + (n === 3 ? 12 : 0)), f = chordFingering(h, n % 3);
+          return [0, 1, 2, 1].map((i) => ({ n, note: note(v.midis[i], h, f[i], spell) }));
+        });
+      });
+      const last = lines.map((l) => l[l.length - 4]);                  // the low note of root position, an octave up
+      steps = [...lines[0].map((_, i) => lines.map((l) => l[i])), last].map((at, i, all) => ({
+        expect: at.map((x) => x.note), dur: i === all.length - 1 ? 2 : 1, label: noteName(at[0].note.spelling), detail: `${chordSymbol(chord, at[0].n % 3)} · ${INVERSION_LABEL[at[0].n % 3]}`,
+      }));
+      break;
+    }
     case 'diatonic': {
       // Triads end on I an octave up; sevenths return to the first I, since an octave up would leave the 49-key range.
+      // In an inversion, the first chord's lowest note is in the octave where root position's root would be, so the
+      // chords climb no higher than root position's do.
       const chords = diatonicChords(key, 'major', !!recipe.sevenths);
-      const lift = recipe.sevenths ? 0 : 12;
+      const lift = recipe.sevenths ? 0 : 12, inversion = recipe.inversion ?? 0;
       steps = [...chords, chords[0]].map((chord, n) => {
         const perHand = handsOf(hand).map((h) => {
           const floor = CENTRE[h] - 12;
           const tonicMidi = floor + mod(pcOf(chords[0].root) - floor, 12);
-          return chordStep(chord, closeVoicing(chord.tones.map(pcOf), 0, tonicMidi + mod(pcOf(chord.root) - tonicMidi, 12) + (n === 7 ? lift : 0)), h, ctx);
+          const first = chords[0].tones.map(pcOf), shift = closeVoicing(first, inversion, floor).midis[0] - closeVoicing(first, inversion, tonicMidi).midis[0];
+          const v = closeVoicing(chord.tones.map(pcOf), inversion, tonicMidi + mod(pcOf(chord.root) - tonicMidi, 12) + (n === 7 ? lift : 0));
+          return chordStep(chord, { ...v, midis: v.midis.map((m) => m + shift) }, h, ctx);
         });
         return { ...perHand[0], expect: perHand.flatMap((s) => s.expect) };
       });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { noteName } from '@ppt/theory';
-import { drillById, expand } from './index';
+import { drillById, expand, lessonsOpening, prerequisites } from './index';
 
 const ex = (id: string, key: string, hand: 'L' | 'R' | 'B') => expand(drillById(id)!, key, hand);
 const labels = (id: string, key: string, hand: 'L' | 'R' | 'B') => ex(id, key, hand).steps.map((s) => s.label).join(' ');
@@ -217,5 +217,43 @@ describe('drills from the research', () => {
     expect(e.steps.map((s) => s.detail)).toEqual(['ii7 · root and seventh', 'V7 · root and tenth', 'Imaj7 · root and seventh']);
     expect(e.steps.map((s) => s.expect.map((n) => n.midi))).toEqual([[50, 60], [43, 59], [48, 59]]);  // D3+C4, G2+B3, C3+B3
     expect(fingers('lh.shell10.251', 'C', 'L')).toBe('51 51 51');
+  });
+});
+
+describe('triads (docs/09-tracks.md)', () => {
+  it('plays major and minor on the key note, the third a half step lower, then back', () => {
+    expect(labels('triad.mm', 'D', 'R')).toBe('D Dm D');
+    expect(midis('triad.mm', 'D', 'R')[1]).toEqual([62, 65, 69]);
+    expect(ex('triad.mm', 'D', 'R').title).toBe('D – Dm – D');
+  });
+
+  it('breaks the triad low, middle, top, middle in each position, fingered as the block chord, ending on the root', () => {
+    const notes = ex('triad.broken', 'C', 'R').steps.map((s) => s.expect[0]);
+    expect(notes.map((n) => n.midi)).toEqual([60, 64, 67, 64, 64, 67, 72, 67, 67, 72, 76, 72, 72, 76, 79, 76, 72]);
+    expect(notes.map((n) => n.finger).join('')).toBe('13531252135313531');
+    expect(fingers('triad.broken', 'G', 'L').split(' ').slice(0, 12).join('')).toBe('531353135212');
+    expect(ex('triad.broken', 'C', 'B').steps[0].expect.map((n) => n.hand)).toEqual(['L', 'R']);
+    expect(ex('triad.broken', 'C', 'R').steps.at(-1)!.dur).toBe(2);
+  });
+
+  it('walks the chords of the key in one inversion, no higher than root position climbs', () => {
+    expect(labels('diatonic.inv1', 'C', 'R')).toBe('C/E Dm/F Em/G F/A G/B Am/C B°/D C/E');
+    expect(midis('diatonic.inv1', 'C', 'R')[0]).toEqual([52, 55, 60]);
+    expect(midis('diatonic.inv2', 'C', 'R')[7]).toEqual([67, 72, 76]);
+    expect(fingers('diatonic.inv1', 'C', 'R').split(' ')[0]).toBe('125');
+    expect(fingers('diatonic.inv2', 'C', 'L').split(' ')[0]).toBe('521');
+    expect(ex('diatonic.inv2', 'F', 'R').title).toBe('Chords of F major in second inversion');
+    expect(midis('diatonic', 'C', 'R')[0]).toEqual([60, 64, 67]);            // root position as it was
+  });
+
+  it('opens from the triads lesson and the inversions lesson, in order, with all four kinds by the chords of the key', () => {
+    const first = (drill: string) => prerequisites({ drill, key: 'C', hand: drillById(drill)!.hands[0] }).map((r) => r.drill);
+    expect(first('triad.I')).toEqual(['triad.mm']);
+    expect(first('triad.broken')).toEqual(['triad.I']);
+    expect(first('diatonic')).toEqual(['triad.vi']);
+    expect([first('diatonic.inv1'), first('diatonic.inv2'), first('kinds.triads'), first('prog.1451')]).toEqual([['diatonic'], ['diatonic.inv1'], ['diatonic'], ['diatonic']]);
+    expect(drillById('kinds.triads')!.stage).toBe(4);
+    expect(lessonsOpening('triad.mm').map((l) => l.id)).toEqual(['lesson.triads']);
+    expect(lessonsOpening('triad.broken').map((l) => l.id)).toEqual(['lesson.inversions']);
   });
 });

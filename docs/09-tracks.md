@@ -257,8 +257,8 @@ lesson is done when the last one is.
 | Note lengths and the beat | Rhythm | 1 | clap.1 |
 | Half steps, whole steps, and intervals | Theory | 1 | five.minor, hear.int1 |
 | Key signatures | Reading | 2 | sight.rhythm |
-| Triads: root, third and fifth | Theory | 3 | the new triad drills, hear.triad |
-| Inversions | Theory | 3 | triad.I |
+| Triads: root, third and fifth | Theory | 3 | triad.mm, hear.triad |
+| Inversions | Theory | 3 | triad.I, triad.broken |
 
 Later lessons:
 
@@ -273,15 +273,22 @@ Later lessons:
 
 ## More triad drills
 
-All are in the Theory track, from stage 3, and every one works in all 12 keys.
+All work in all 12 keys. Built so far:
 
-| Drill | Stage | What it is |
-|---|---|---|
-| Major and minor triads | 3 | The existing `chordKinds` recipe with major and minor: the third moves a half step. |
-| Broken triads | 3 | Root, third, fifth, third, in each inversion. |
-| Arpeggios | 4 | One octave, then two. Fingering comes from published arpeggio fingerings, researched as the scales' were. |
-| Triads up the scale | 4 | Up the scale in each inversion. The `diatonic` recipe gains `inversion`. |
-| All four kinds | 4 | Augmented, major, minor and diminished (`kinds.triads`), moved to stage 4 from stage 8, beside the chords of a key, where the diminished vii° first appears. |
+| Drill | Stage | Track | What it is |
+|---|---|---|---|
+| `triad.mm` Major and minor triads | 3 | Theory | `chordKinds` with `back`: C, Cm, C. The third moves a half step down and back. Opened by the triads lesson. |
+| `triad.broken` Broken triads in each position (I) | 3 | Theory | `brokenTriad`: low, middle, top, middle, in root position, first and second inversion and root position an octave up, then the root held; fingered as the block chords. Opened by the inversions lesson, after `triad.I`. |
+| `diatonic.inv1`, `diatonic.inv2` Chords of the key in first / second inversion | 4 | Theory | `diatonic` with `inversion`: I to vii° and I again, all in one inversion. The first chord's lowest note sits where root position's root does, so they climb no higher than root position. |
+| `kinds.triads` Augmented, major, minor, diminished | 4 | Theory | Moved from stage 8, after `diatonic`, where the diminished vii° first appears. `kinds.sevenths` (stage 8) now needs `seventh.diatonic` and it. |
+
+Order on the playing line: `triad.mm` → `triad.I` → `triad.vi` → `diatonic` → `diatonic.inv1` → `diatonic.inv2`;
+`triad.broken` branches from `triad.I`, `kinds.triads` from `diatonic`, and `prog.1451` still follows `diatonic`.
+The stage tests are unchanged.
+
+Still to come: **arpeggios** (stage 4, one octave then two, major and minor), in the **Technique** track beside the
+scales rather than Theory, since they are played like scales. Fingering comes from published arpeggio fingerings,
+checked as the scales' were (docs/06-research.md).
 
 ## Order of work
 
@@ -291,5 +298,5 @@ All are in the Theory track, from stage 3, and every one works in all 12 keys.
 4. `treeLayout` and `SkillTree` (ui), with tests. Done.
 5. Wiring, e2e and screenshots. Done.
 6. Lessons: the first seven. Done.
-7. Triad drills.
+7. Triad drills. Done, but for arpeggios.
 8. `Piece.needs`.

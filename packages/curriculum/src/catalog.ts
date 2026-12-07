@@ -42,8 +42,8 @@ const LRB: HandChoice[] = ['R', 'L', 'B'];
 const TOUCH_KEYS = ['C', 'G', 'F'];
 const SCALE_UPDOWN = { kind: 'scale', direction: 'upDown' } as const;
 const FIVE_UPDOWN = { kind: 'fiveFinger', quality: 'major', direction: 'upDown' } as const;
-const prog = (id: string, numerals: string[]): DrillTemplate[] => [
-  { id: `prog.${id}`, stage: 5, title: numerals.join(' – '), recipe: { kind: 'progression', numerals }, hands: ['R', 'L'] },
+const prog = (id: string, numerals: string[], requires?: string[]): DrillTemplate[] => [
+  { id: `prog.${id}`, stage: 5, title: numerals.join(' – '), recipe: { kind: 'progression', numerals }, hands: ['R', 'L'], ...(requires ? { requires } : {}) },
   { id: `bass.${id}`, stage: 6, title: `${numerals.join(' – ')} with bass`, recipe: { kind: 'progression', numerals, bass: true }, hands: ['B'], requires: [`prog.${id}`, 'lh.root.1451'] },
 ];
 
@@ -82,14 +82,21 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'touch.five.terrace', stage: 2, title: 'Five-finger pattern: forte up, piano down', recipe: FIVE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'terrace' },
   { id: 'touch.legato', stage: 2, title: 'Scale: legato up, staccato down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'legatoStaccato', requires: ['scale.updown', 'touch.five.terrace'] },
   { id: 'touch.accent3', stage: 2, title: 'Scale in threes, accented', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'accents3' },
+  // Triads (docs/09-tracks.md): major and minor on the key note, then inversions, then broken in each position.
+  { id: 'triad.mm', stage: 3, title: 'Major and minor triads', recipe: { kind: 'chordKinds', qualities: ['major', 'minor'], back: true }, hands: ['R', 'L'] },
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
+  { id: 'triad.broken', stage: 3, title: 'Broken triads in each position (I)', recipe: { kind: 'brokenTriad', numeral: 'I' }, hands: LRB, requires: ['triad.I'] },
   { id: 'hear.triad', stage: 3, title: 'Major or minor triad? (by ear)', recipe: { kind: 'hearQuality', of: 'triad' }, hands: ['R'], requires: ['triad.vi', 'hear.five'] },
   // Sight-reading grows as the RCM's piano sight-reading tests do: the tune passed between the hands (Level 1), past
   // the five-finger position (Level 2), hands together for four bars (Levels 3 and 4), then eight (Level 5).
   { id: 'sight.divided', stage: 3, title: 'Sight-reading: tunes between the hands', recipe: { kind: 'sightRead', level: 3 }, hands: ['B'], requires: ['sight.rhythm', 'five.major'] },
   { id: 'hear.int3', stage: 3, title: 'Intervals: 3rds, 4th and 5th (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7] }, hands: ['R'], keys: ['C'], requires: ['hear.int2', 'triad.I'] },
-  { id: 'diatonic', stage: 4, title: 'All seven chords of the key', recipe: { kind: 'diatonic' }, hands: LRB },
+  { id: 'diatonic', stage: 4, title: 'All seven chords of the key', recipe: { kind: 'diatonic' }, hands: LRB, requires: ['triad.vi'] },
+  { id: 'diatonic.inv1', stage: 4, title: 'Chords of the key in first inversion', recipe: { kind: 'diatonic', inversion: 1 }, hands: LRB },
+  { id: 'diatonic.inv2', stage: 4, title: 'Chords of the key in second inversion', recipe: { kind: 'diatonic', inversion: 2 }, hands: LRB },
+  // All four kinds of triad, beside the chords of the key, where the diminished vii° first appears.
+  { id: 'kinds.triads', stage: 4, title: 'Augmented, major, minor, diminished', recipe: { kind: 'chordKinds', qualities: ['augmented', 'major', 'minor', 'diminished'] }, hands: ['R', 'L'], requires: ['diatonic'] },
   { id: 'echo.5', stage: 4, title: 'Play it back: 5 notes', recipe: { kind: 'playBack', notes: 5 }, hands: ['R', 'L'], requires: ['echo.4', 'diatonic'] },
   { id: 'sight.wider', stage: 4, title: 'Sight-reading: wider tunes between the hands', recipe: { kind: 'sightRead', level: 4 }, hands: ['B'], requires: ['sight.divided', 'scale.updown'] },
   { id: 'hear.int4', stage: 4, title: 'Intervals up to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 12] }, hands: ['R'], keys: ['C'], requires: ['hear.int3', 'diatonic'] },
@@ -101,7 +108,7 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'lh.fifth.1564', stage: 6, title: 'Root and fifth: I – V – vi – IV', recipe: { kind: 'bassLine', numerals: ['I', 'V', 'vi', 'IV'], pattern: 'rootFifth' }, hands: ['L'] },
   { id: 'lh.octave.6415', stage: 6, title: 'Root and octave: vi – IV – I – V', recipe: { kind: 'bassLine', numerals: ['vi', 'IV', 'I', 'V'], pattern: 'octave' }, hands: ['L'] },
   { id: 'lh.broken.1451', stage: 6, title: 'Broken chords: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'broken' }, hands: ['L'] },
-  ...prog('1451', ['I', 'IV', 'V', 'I']),
+  ...prog('1451', ['I', 'IV', 'V', 'I'], ['diatonic']),
   ...prog('1564', ['I', 'V', 'vi', 'IV']),
   ...prog('6415', ['vi', 'IV', 'I', 'V']),
   ...prog('251', ['ii', 'V', 'I']),
@@ -131,8 +138,7 @@ export const DRILLS: DrillTemplate[] = [
   // The seventh chords stage 8 plays, named by ear. Our own step past the RCM's Level 5 test, so not in the stage 8 test.
   // Every kind of chord the RCM's ear tests ask by Level 8 (augmented, diminished 7th), played before it is named by ear:
   // on one root, each a half step lower in one note than the last.
-  { id: 'kinds.triads', stage: 8, title: 'Augmented, major, minor, diminished', recipe: { kind: 'chordKinds', qualities: ['augmented', 'major', 'minor', 'diminished'] }, hands: ['R', 'L'], requires: ['seventh.diatonic'] },
-  { id: 'kinds.sevenths', stage: 8, title: 'Major 7th down to diminished 7th', recipe: { kind: 'chordKinds', qualities: ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'] }, hands: ['R', 'L'], requires: ['kinds.triads'] },
+  { id: 'kinds.sevenths', stage: 8, title: 'Major 7th down to diminished 7th', recipe: { kind: 'chordKinds', qualities: ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'] }, hands: ['R', 'L'], requires: ['seventh.diatonic', 'kinds.triads'] },
   { id: 'hear.sevenths', stage: 8, title: 'Which seventh chord? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['maj7', 'min7', 'dom7', 'm7b5'] }, hands: ['R'], keys: ['C'], requires: ['hear.dom7', 'seventh.diatonic'] },
   // RCM Levels 7 and 8: major, minor and augmented triads, dominant 7th and diminished 7th, in the stage 8 test.
   { id: 'hear.chords7', stage: 8, title: 'Which kind of chord? (by ear)', recipe: { kind: 'hearChordQuality', qualities: ['major', 'minor', 'augmented', 'dom7', 'dim7'] }, hands: ['R'], keys: ['C'], requires: ['hear.dom7', 'kinds.sevenths'] },

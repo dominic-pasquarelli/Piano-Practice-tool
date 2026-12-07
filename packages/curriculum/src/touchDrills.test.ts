@@ -84,7 +84,7 @@ describe('touch drills', () => {
     // The plain drills are as they were, and the next playing drill still follows them.
     expect(expand(get('scale.updown'), 'C', 'R').expression).toBeUndefined();
     expect(expand(get('five.major'), 'C', 'R').expression).toBeUndefined();
-    expect(prerequisites({ drill: 'triad.I', key: 'C', hand: 'R' })).toEqual([{ drill: 'scale.updown', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'triad.mm', key: 'C', hand: 'R' })).toEqual([{ drill: 'scale.updown', key: 'C', hand: 'R' }]);
   });
 
   it('are named apart from the plain drill, wherever a skill is listed', () => {

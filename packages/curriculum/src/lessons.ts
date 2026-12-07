@@ -204,7 +204,7 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
-    id: 'lesson.triads', track: 'theory', stage: 3, title: 'Triads: root, third and fifth', requires: ['lesson.steps'], opens: ['hear.triad'],
+    id: 'lesson.triads', track: 'theory', stage: 3, title: 'Triads: root, third and fifth', requires: ['lesson.steps'], opens: ['triad.mm', 'hear.triad'],
     page: [
       { kind: 'text', text: 'A triad is three notes stacked in thirds: a root, the third above it, and the fifth above the root. From C, play every other white key: C, E, G.' },
       { kind: 'keys', notes: ['C4', 'E4', 'G4'], caption: 'C major triad: C (the root), E (the third), G (the fifth).' },
@@ -220,7 +220,7 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
-    id: 'lesson.inversions', track: 'theory', stage: 3, title: 'Inversions', requires: ['lesson.triads'], opens: ['triad.I'],
+    id: 'lesson.inversions', track: 'theory', stage: 3, title: 'Inversions', requires: ['lesson.triads'], opens: ['triad.I', 'triad.broken'],
     page: [
       { kind: 'text', text: 'A triad\'s notes can be stacked in any order and it is still the same chord. With the root at the bottom it is in root position. Move the root up an octave and the third is at the bottom: the first inversion. Move the third up too and the fifth is at the bottom: the second inversion.' },
       { kind: 'keys', notes: ['C4', 'E4', 'G4'], caption: 'Root position: C at the bottom.' },
