@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { lyLanguage, lyVariable, readLy, writePart } from './index';
+import { type LyLanguage, lyLanguage, lyVariable, readLy, writePart } from './index';
 
-const notes = (ly: string, language?: 'english'): string => writePart(readLy(ly, language)).notes;
+const notes = (ly: string, language?: LyLanguage): string => writePart(readLy(ly, language)).notes;
 const changes = (ly: string): string[] => writePart(readLy(ly)).changes;
 
 describe('reading LilyPond', () => {
@@ -17,6 +17,19 @@ describe('reading LilyPond', () => {
     expect(lyLanguage('\\include "english.ly"\nupper = {}')).toBe('english');
     expect(lyLanguage('\\language "english"')).toBe('english');
     expect(lyLanguage('upper = { fis }')).toBe('nederlands');
+  });
+
+  it('reads German note names: h is B, b is B flat, and \\relative and \\key take them too', () => {
+    // As Czerny's op. 840 is typeset: \relative from h, then b, his, as.
+    const m = readLy("\\relative h { \\key b \\major h4 b c his as es }", 'deutsch');
+    expect(writePart(m).notes).toBe('B3:4 Bb3 C4 B#3 | Ab3 Eb3 |');
+    expect(m.key).toBe('B♭ major');
+    expect(lyLanguage('\\language "deutsch"\nRH = {}')).toBe('deutsch');
+  });
+
+  it('reads fingers above or below chord notes, a fermata inside a chord, and a tie only when every note has one', () => {
+    expect(notes("\\relative c' { \\time 2/4 <c^1 e_3 g-5\\fermata>4 <c~ e~>4 | <c e>2 }")).toBe('<C4-1 E4-3 G4-5>:4 <C4 E4>~ | <C4 E4>:2 |');
+    expect(notes("\\relative c' { \\time 2/4 <c~ e>2 | <c e>2 }")).toBe('<C4 E4>:2 | <C4 E4> |');
   });
 
   it('reads chords low to high; the next note is placed from the chord\'s first note', () => {

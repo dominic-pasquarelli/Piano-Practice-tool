@@ -36,15 +36,18 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
 | 3 | Au clair de la lune | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position |
 | 4 | Minuet in G major (Christian Petzold) | The G major scale, thumb under and fingers over; the key's own chords (G, C, D) |
 | 5 | Minuet in G minor (Christian Petzold) | The minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home) |
-| 6 | Musette in D major (anonymous) | Root and octave in the left hand (the drone); the scale |
-| 8 | Minuet in A minor (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
+| 6 | Musette in D major (anonymous); Polonaise in G minor (anonymous) | Musette: root and octave in the left hand (the drone); the scale. Polonaise: a left-hand bass line under the tune, from G minor to its relative major, B flat |
+| 8 | Minuet in A minor (anonymous); Minuet in B flat major (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. B flat: a key from the widened set, the left hand walking in eighths. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
 
 - **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
 - **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
   Project's public-domain editions), fingering added. What is played differently is listed with each piece: ornaments
-  and grace notes left out, repeats played once, a few bars of two voices in one hand played as one line, and any note
-  moved to fit 49 keys. Still planned: Türk, Czerny, Gurlitt, Beyer, Schumann op. 68.
+  and grace notes left out, and repeats played once. A hand's two voices are played as written, stems up and down. A
+  piece wider than 49 keys is played as written on a keyboard that has the keys, and says which bars move on a smaller
+  one. Türk, Gurlitt and Beyer have no public-domain or CC BY edition that can be read in (only scans), and Schumann's
+  op. 68 on the Mutopia Project is CC BY-SA, so the pieces so far are from the Notebook for Anna Magdalena Bach and
+  Clementi. More of the Notebook's pieces need triplets, which the notation cannot write yet.
 - **Learned** once played cleanly in Tempo mode at its marked tempo or faster on two different days (the owner's rule).
 - **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
   `pieceProblems` refuses a CC BY piece without both.

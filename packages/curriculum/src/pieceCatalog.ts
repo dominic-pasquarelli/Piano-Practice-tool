@@ -212,6 +212,34 @@ export const PIECES: Piece[] = [
     changes: ['The return to the start is written out: bars 21 to 28 are the first eight bars again, ending at the pause.', 'Each part is played once, not repeated.'],
   },
 
+  // Stage 6: a bass line under a tune, travelling from G minor to its relative major, B flat, and home through D major.
+  {
+    id: 'polonaise-g-minor', title: 'Polonaise in G minor', composer: 'Anonymous', stage: 6, key: 'G', mode: 'minor', time: '3/4', bpm: 84,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: 'G4:8. A4:16 Bb4:4 C5 | A4:8 A4:16 Bb4 C5:2 | Bb4:8-1 Bb4:16 C5 D5:8 G5-5 C5 G5 | Bb4-3 A4:16 Bb4 G4:2 |'
+          + ' Bb4:8.-1 C5:16 D5:4 F5 | D5:8-4 C5:16 Bb4 A4 Bb4 C5 A4-2 F4:4-1 | F5:8-4 D5 Bb4-1 F5-4 G5:16 F5 Eb5 D5 | Eb5:8-4 C5 A4-1 Eb5-4 F5:16 Eb5 D5 C5 |'
+          + ' D5:8 C5:16 D5 Eb5:8 D5 C5 Bb4 | A4:16-1 Bb4 C5 A4 Bb4:4 Bb3-1 | D5-4-. Eb5-. G4-4-. | F#4:8 F#4:16 G4 A4:8 D4 F#4 A4 |'
+          + ' D5:4-4-. Eb5-. G4-4-. | F#4:8 F#4:16 G4 A4:8 D4 F#4 A4 | D5-2 D5:16 Eb5 D5:8 D5:16 Eb5 D5:8 G5 | Bb4-3 A4:16 Bb4 G4:4 G3-1 |',
+      },
+      L: {
+        thumb: 'G3',
+        notes: 'G3:4 G3 G3 | G3 F#3:8 E3 F#3 D3 | G3:4 G2-5 C3 | D3 G3:8-1 G2-5 Bb2 D3 |'
+          + ' G3:8.-3 A3:16 Bb3:4 A3 | Bb3 F3 F3:8 Eb3 | D3:4-5 F3 Eb3 | C3-5 F3 D3 |'
+          + ' Bb2-5 G3-1 Eb3 | F3:8 Eb3 D3 Eb3 D3 C3 | Bb2:4-5 C3 Eb3 | D3 D3 C3 |'
+          + ' Bb2 C3 Eb3 | D3:2 C3:4 | Bb2-3 G2 Bb2 | D3 G2:2 |',
+      },
+    },
+    together: true, uses: ['five.minor', 'lh.root.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 119, from the Bach-Gesellschaft edition (vol. 43, 1894) as typeset for the Mutopia Project by Steven McDougall and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh119/BWV-119/BWV-119.ly', licence: 'Public domain',
+    },
+    about: 'A polonaise is a stately Polish dance in three, its dotted rhythms on the first beat. The left hand walks a bass line under the tune. The second half moves to B flat major, the key that shares G minor\'s notes, then the F sharps lead home through D major.',
+    changes: ['Each half is played once, not repeated.', 'The wedges in bars 11 and 13 (a sharper staccato) are played as staccato.'],
+  },
+
   // Stage 8: minor keys. The left hand answers the right, then walks down by half steps.
   {
     id: 'minuet-a-minor', title: 'Minuet in A minor', composer: 'Anonymous', stage: 8, key: 'A', mode: 'minor', time: '3/4', pickup: '4', bpm: 100,
@@ -238,6 +266,42 @@ export const PIECES: Piece[] = [
     },
     about: 'The left hand answers the right a bar later with the same tune, then walks down by half steps from A to D while the right hand climbs over it. The G sharp is the harmonic minor\'s raised seventh: it pulls up to A.',
     changes: ['The trills (right hand bars 21, 23 and 27, left hand bars 22 and 24) are left out; the left hand\'s trill endings, written in 32nd notes, are played as sixteenths.', 'Each half is played once, not repeated.'],
+  },
+
+  // Stage 8: B flat major, a key from the widened set; the left hand walks in eighths under the tune.
+  {
+    id: 'minuet-b-flat', title: 'Minuet in B flat major', composer: 'Anonymous', stage: 8, key: 'Bb', mode: 'major', time: '3/4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'F4',
+        notes: 'Bb4:4-4 Bb4 F4:8. G4:16 | Eb4:2-3 D4:4 | C4 C5:4.-1( D5:16 Eb5) | A4:2-1 Bb4:4 |'
+          + ' C5 F4-1 Eb5-5 | D5:8 C5 Bb4 A4 Bb4:4 | Eb5:16-3( F5 G5:8) F5 Eb5 D5 Eb5 | C5:2. |'
+          + ' A4:4-3 A4:8. Bb4:16 Bb4:8( A4:16 Bb4) | C5:4 Bb4:8 A4 G4 F4 | Bb4:4 A4:8 G4 A4 F4 | G4 F4 E4-3 D4 E4 C4 |'
+          + ' C4 D4 E4 F4-1 G4 A4 | Bb4:4-1 E5-3 E5:16( F5 G5:8) | C5:4 Bb4:8-3 A4 G4 A4 | F4:2.-1 |'
+          + ' F4:4-1 Bb4-3 Bb4:16( C5 D5:8) | F4:4-1 C5-3 C5:16( D5 Eb5:8) | D5-3 F5 Eb5 D5 C5 Bb4 | A4:4-3 G4:8 A4 F4:4 |'
+          + ' Bb4 Bb4 A4 | G4 F4:8 Eb4-3 D4:4 | Eb5-4 D5 C5 | Bb4:2. |',
+      },
+      L: {
+        thumb: 'D3',
+        notes: 'Bb2:8 C3 D3 C3 D3 Bb2 | C3 Bb2 C3 F2-5 Bb2:4 | Eb2:8-5 G3-1 F3 Eb3 D3 C3 | F3-1 C3 Eb3 D3 C3 Bb2 |'
+          + ' A2-3 C3 Bb2 A2 G2 F2 | Bb2:4-3 C3 D3 | G2 A2 Bb2 | F2-5 A2 C3 |'
+          + ' F3:8-1 Eb3 D3 C3 D3 Bb2 | F3 F2-5 G2 A2 Bb2 C3 | D3:4-3 E3 F3 | C3-5 C4-1 Bb3 |'
+          + ' A3 G3 F3 | E3:8-1 D3 C3 Bb2-1 A2 G2 | A2:4 Bb2 C3-3 | F2:8-5 C3-2 F3-1 D3 Eb3 C3 |'
+          + ' D3 F3 Eb3 D3 C3 Bb2 | A2-3 C3 Bb2 A2 G2 F2 | Bb2:4-1 G2 Eb2 | F2:8-5 F3-1 Eb3 D3 Eb3 C3 |'
+          + ' D3 C3 D3 Bb2 C3 D3 | Eb3 F3 G3-3 A3 Bb3 A3 | G3:4 Eb3 F3 | Bb2:2.-5 |',
+      },
+    },
+    together: true, uses: ['scale2.updown', 'prog.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 118, from the Bach-Gesellschaft edition (vol. 43, 1894) as typeset for the Mutopia Project by Steven McDougall and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh118/BWV-118/BWV-118.ly', licence: 'Public domain',
+    },
+    about: 'Two flats: B flat and E flat. The left hand keeps moving in eighths, often walking the scale, while the right hand sings over it. The first half ends in F major, the key a fifth up; the second climbs a C major scale (the E natural leading to F) and comes home.',
+    changes: [
+      'The grace notes before the half notes in bars 2 and 4 (F before E flat, B flat before A) are left out.',
+      'The trill at the start of the second half is left out, and the two 32nd notes after it are played as sixteenths.',
+      'Each half is played once, not repeated; of the two endings of the first half, the second is played.',
+    ],
   },
 
   // Stage 8: a sonatina: scales and broken chords in both hands, the theme coming back an octave lower.

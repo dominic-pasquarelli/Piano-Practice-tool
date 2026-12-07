@@ -70,8 +70,9 @@ See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and wha
 - MIDI-thru to an external synth or DAW.
 - Bass clef and grand staff for two-hand drills.
 - Custom drills and progressions authored in the app.
-- More real pieces (Türk, Czerny, Gurlitt, Beyer, Schumann op. 68); five are in, from Minuet in G to Clementi op. 36
-  no. 1. Two voices in one hand are left for later.
+- More real pieces: seven are in, from Minuet in G to Clementi op. 36 no. 1, with two voices in a hand where printed
+  and pieces wider than 49 keys as written on bigger keyboards. Next: triplets (four more Notebook pieces), or Türk,
+  Gurlitt or Beyer typed in from public-domain scans.
 
 ## Testing approach
 - `theory`, `fingering`, `exercise-engine`: table-driven unit tests; these are pure and should be near fully covered.

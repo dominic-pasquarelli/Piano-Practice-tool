@@ -4,8 +4,8 @@
  * cannot keep (grace notes, ornaments, a hand's third voice, repeats) is noted, with where, so a person can check
  * the result against the printed page.
  *
- * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`);
- * lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
+ * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`), and
+ * English and German ones when the file says so; lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
  * staccato, accents, fingering, dynamics and hairpins; `\partial`; `\repeat` (played through once, or unfolded);
  * `\grace` and its kin; `<< >>` voices; tuplets, scaled; and commands that only change how the page looks.
  */
@@ -62,13 +62,26 @@ export interface LyMusic {
 
 const EPS = 1e-9;
 const LETTERS = 'cdefgab';
-/** Note names: Dutch, LilyPond's default (`fis`, `bes`, `es`), or English (`fs`, `bf`), as a file's `\language` says. */
-export type LyLanguage = 'nederlands' | 'english';
-const NAMES: Record<LyLanguage, { re: RegExp; alter: Record<string, number> }> = {
-  nederlands: { re: /^([a-g])(isis|eses|ases|is|es|s)?(?![a-zA-Z])([',]*)[!?]?/, alter: { isis: 2, is: 1, es: -1, s: -1, eses: -2, ases: -2 } },
-  english: {
-    re: /^([a-g])(-sharpsharp|-flatflat|-sharp|-flat|sharpsharp|flatflat|ss|x|ff|s|f)?(?![a-zA-Z])([',]*)[!?]?/,
-    alter: { '-sharpsharp': 2, '-flatflat': -2, '-sharp': 1, '-flat': -1, sharpsharp: 2, flatflat: -2, ss: 2, x: 2, ff: -2, s: 1, f: -1 },
+/**
+ * Note names, as a file's `\language` says: Dutch, LilyPond's default (`fis`, `bes`, `es`); English (`fs`, `bf`); or German,
+ * Dutch but with `h` for B and `b` for B flat.
+ */
+export type LyLanguage = 'nederlands' | 'english' | 'deutsch';
+interface Names { re: RegExp; spell: (m: RegExpMatchArray) => { letter: number; alter: number } }
+/** Names that are a letter and a suffix that sharpens or flattens it. */
+const suffixed = (re: RegExp, alter: Record<string, number>): Names => ({ re, spell: (m) => ({ letter: LETTERS.indexOf(m[1]), alter: alter[m[2] ?? ''] ?? 0 }) });
+const DUTCH: Record<string, number> = { isis: 2, is: 1, es: -1, s: -1, eses: -2, ases: -2 };
+const NAMES: Record<LyLanguage, Names> = {
+  nederlands: suffixed(/^([a-g])(isis|eses|ases|is|es|s)?(?![a-zA-Z])([',]*)[!?]?/, DUTCH),
+  english: suffixed(
+    /^([a-g])(-sharpsharp|-flatflat|-sharp|-flat|sharpsharp|flatflat|ss|x|ff|s|f)?(?![a-zA-Z])([',]*)[!?]?/,
+    { '-sharpsharp': 2, '-flatflat': -2, '-sharp': 1, '-flat': -1, sharpsharp: 2, flatflat: -2, ss: 2, x: 2, ff: -2, s: 1, f: -1 },
+  ),
+  deutsch: {
+    re: /^([a-h])(isis|eses|ases|is|es|s)?(?![a-zA-Z])([',]*)[!?]?/,
+    spell: (m) => m[1] === 'h' || m[1] === 'b'
+      ? { letter: 6, alter: (m[1] === 'b' ? -1 : 0) + (DUTCH[m[2] ?? ''] ?? 0) }
+      : { letter: LETTERS.indexOf(m[1]), alter: DUTCH[m[2] ?? ''] ?? 0 },
   },
 };
 const DURATION = /^(\d+)(\.*)(?:\*(\d+)(?:\/(\d+))?)?/;
@@ -154,7 +167,7 @@ class Scanner {
 }
 
 interface State {
-  names: (typeof NAMES)[LyLanguage];
+  names: Names;
   /** The reference note in `\relative`, as a staff step (octave × 7 + letter); null when pitches are absolute. */
   ref: number | null;
   /** The length a note takes when none is written. */
@@ -191,8 +204,7 @@ function pitch(st: State, letter: number, alter: number, marks: string): LyPitch
 function readNote(sc: Scanner, st: State): LyPitch | null {
   const m = sc.take(st.names.re);
   if (!m) return null;
-  const alter = st.names.alter[m[2] ?? ''] ?? 0;
-  const letter = LETTERS.indexOf(m[1]);
+  const { letter, alter } = st.names.spell(m);
   const p = pitch(st, letter, alter, m[3]);
   if (st.ref !== null) st.ref = stepOf(p);
   return p;
@@ -260,7 +272,7 @@ function command(sc: Scanner, st: State, name: string): void {
       const p = sc.at('{') ? null : sc.take(st.names.re);
       if (p) {
         const up = p[3].split("'").length - 1, down = p[3].split(',').length - 1;
-        st.ref = (3 + up - down) * 7 + LETTERS.indexOf(p[1]);
+        st.ref = (3 + up - down) * 7 + st.names.spell(p).letter;
       }
       item(sc, st);
       return;
@@ -270,8 +282,8 @@ function command(sc: Scanner, st: State, name: string): void {
     case 'key': {
       const k = sc.take(st.names.re), mode = sc.take(/^\\([a-z]+)/);
       if (k && !st.music.key) {
-        const alter = st.names.alter[k[2] ?? ''] ?? 0;
-        st.music.key = `${k[1].toUpperCase()}${alter > 0 ? '♯' : alter < 0 ? '♭' : ''} ${mode?.[1] ?? 'major'}`;
+        const { letter, alter } = st.names.spell(k);
+        st.music.key = `${LETTERS[letter].toUpperCase()}${alter > 0 ? '♯' : alter < 0 ? '♭' : ''} ${mode?.[1] ?? 'major'}`;
       }
       return;
     }
@@ -474,21 +486,25 @@ function simultaneous(sc: Scanner, st: State): void {
 function chord(sc: Scanner, st: State): void {
   sc.i++;
   const pitches: LyPitch[] = [];
-  let first: number | null = null;
+  let first: number | null = null, tied = 0;
   while (!sc.at('>')) {
     if (!sc.space()) throw new Error('An unclosed <');
     const p = readNote(sc, st);
     if (!p) throw new Error(`Cannot read a chord note, ${sc.here()}`);
     if (first === null) first = st.ref;
-    const f = sc.take(/^-(\d)/);
-    if (f) p.finger = Number(f[1]);
-    while (sc.take(/^[-^_][.>^!_+-]/));                                       // articulations inside a chord, as on the chord
+    // What may follow a note inside a chord: a finger above, below or either side; articulations and other marks, as on
+    // the whole chord (a fermata only changes the page); a tie, kept when every note of the chord has one.
+    for (let m; (m = sc.take(/^[-^_](\d)|^[-^_][.>^!_+-]|^\\fermata|^[-^_]?~/));) {
+      if (m[1]) p.finger = Number(m[1]);
+      else if (m[0].endsWith('~')) tied++;
+    }
     pitches.push(p);
   }
   sc.i++;
   if (st.ref !== null && first !== null) st.ref = first;                       // after a chord, its first note is the reference
   st.lastChord = pitches;
   emit(st, pitches, readLength(sc, st));
+  if (tied && tied === pitches.length && st.last) st.last.tie = true;
 }
 
 /** One item of music: a block, a note, a command and what it takes, or a mark on the last note. False at a closing bracket. */
@@ -574,7 +590,8 @@ export function readLy(text: string, language: LyLanguage = 'nederlands'): LyMus
 
 /** The note names a .ly file is written in: `\language "english"`, or `\include "english.ly"` as older files have it. */
 export function lyLanguage(file: string): LyLanguage {
-  return /\\(?:language\s+"english"|include\s+"english\.ly")/.test(file) ? 'english' : 'nederlands';
+  const m = /\\(?:language\s+"(english|deutsch)"|include\s+"(english|deutsch)\.ly")/.exec(file);
+  return (m?.[1] ?? m?.[2] ?? 'nederlands') as LyLanguage;
 }
 
 /** The music a .ly file names `name` (`upper = \relative c'' { … }`), from just after its `=`. */
