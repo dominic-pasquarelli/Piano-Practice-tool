@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pitchName } from '@ppt/theory';
-import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, ornamentText, pieceMusic, pieceProblems, skillTitle, smallerText, spareKeys, withBars } from './index';
+import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, ornamentText, pieceMusic, pieceProblems, skillTitle, smallerText, spareKeys, withBars, writtenParts } from './index';
 
 const names = (text: string, hand: 'R' | 'L' = 'R', thumb = 'C4', bar = 4) =>
   parsePart(text, hand, thumb, bar).notes.map((n) => `${n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join(' ')}@${n.at}+${n.beats}`);
@@ -182,6 +182,19 @@ describe('the pieces', () => {
       expect(STAGES.some((s) => s.n === p.stage)).toBe(true);
       for (const use of p.uses) expect([p.id, use, (drillById(use)?.stage ?? 99) <= p.stage]).toEqual([p.id, use, true]);
     }
+  });
+
+  it('set a composer\'s music before stage 4 only arranged, and say how; the tune stays as the edition has it', () => {
+    for (const p of PIECES.filter((x) => x.stage < 4 && !x.composer.startsWith('Traditional'))) expect([p.id, !!p.arranged]).toEqual([p.id, true]);
+    const tune = (id: string, n: number): string =>
+      writtenParts(pieceById(id)!).R!.notes.slice(0, n).map((w) => w.notes.map((x) => pitchName(x.pitch)).join('+')).join(' ');
+    expect(tune('fur-elise', 12)).toBe('E5 D♯5 E5 D♯5 E5 B4 D5 C5 A4 C4 E4 A4');
+    expect(tune('mountain-king', 13)).toBe('A4 B4 C5 D5 E5 C5 E5 D♯5 B4 D♯5 D5 B♭4 D5');      // Grieg's B minor, a step lower
+    expect(tune('gymnopedie', 9)).toBe('F♯5 A5 G5 F♯5 C♯5 B4 C♯5 D5 A4');
+    expect(tune('prelude-c', 6)).toBe('G4 C5 E5 G4 C5 E5');
+    // The prelude's left hand: two notes, the second an eighth later, both held to the bar's end.
+    const left = writtenParts(pieceById('prelude-c')!).L!.notes.slice(0, 2);
+    expect(left.map((w) => `${pitchName(w.notes[0].pitch)}@${w.at}+${w.beats}`)).toEqual(['C4@0+4', 'E4@0.5+3.5']);
   });
 
   it('are drills of their own, found by id, in their key alone, each hand and then together', () => {

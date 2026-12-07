@@ -32,15 +32,19 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
 | --- | --- | --- |
 | 0 | Hot Cross Buns, Mary Had a Little Lamb | Finger numbers and the C position, each hand alone |
 | 1 | Ode to Joy (theme), Lightly Row, Jingle Bells (chorus) | Five-finger patterns in C and G; a held left hand under the tune |
-| 2 | Twinkle, Twinkle, Little Star (in D), Joy to the World | A key signature, a stretch out of position, the C major scale coming down |
-| 3 | Au clair de la lune | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position |
-| 4 | Minuet in G major (Christian Petzold); Minuet in F major, BWV Anh. 113 (anonymous) | G major: the scale, thumb under and fingers over; the key's own chords (G, C, D). F major: the key's chords broken in the right hand, a turn written out in triplets, a visit to D minor |
-| 5 | Minuet in G minor (Christian Petzold); Minuet in G major, BWV Anh. 116 (anonymous) | G minor: the minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home). G major: the I chord leapt through in both hands, I – IV – V – I, a visit to E minor |
+| 2 | Twinkle, Twinkle, Little Star (in D), Joy to the World; In the Hall of the Mountain King (Grieg, the theme in A minor) | A key signature, a stretch out of position, the C major scale coming down. Grieg: the minor five-finger pattern, staccato and accents, louder each time |
+| 3 | Au clair de la lune; Für Elise (Beethoven, the opening) | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position. Beethoven: A minor and E major broken in the left hand, the hands taking turns |
+| 4 | Minuet in G major (Christian Petzold); Minuet in F major, BWV Anh. 113 (anonymous) | G major: the scale, thumb under and fingers over; the key's own chords (G, C, D). F major: the key's chords broken in the right hand, a turn written out in triplets, a visit to D minor. Also Prelude in C major (Bach, bars 1 to 19, arranged): one chord a bar, broken; the key's chords and their inversions |
+| 5 | Minuet in G minor (Christian Petzold); Minuet in G major, BWV Anh. 116 (anonymous) | G minor: the minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home). G major: the I chord leapt through in both hands, I – IV – V – I, a visit to E minor. Also Gymnopédie No. 1 (Satie, the opening, arranged): a slow tune over two chords, the left hand leaping from bass to chord |
 | 6 | Musette in D major (anonymous); Polonaise in G minor (anonymous) | Musette: root and octave in the left hand (the drone); the scale. Polonaise: a left-hand bass line under the tune, from G minor to its relative major, B flat |
 | 8 | Minuet in A minor (anonymous); Minuet in B flat major (anonymous); Minuet in C minor, BWV Anh. 121 (anonymous); March in E flat major, BWV Anh. 127 (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. B flat: a key from the widened set, the left hand walking in eighths. C minor: three flats, the raised seventh, half steps up in one hand over half steps down in the other. E flat: a key from the widened set, cut time, triplets, thirds as chords over a marching bass. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
 
 - **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
+- **Famous openings, arranged, early** (the owner's rule: easy now, the real piece later): Grieg's Mountain King (stage
+  2), Für Elise (3), Bach's Prelude in C (4) and Satie's Gymnopédie No. 1 (5). Each is taken note for note from a
+  public-domain Mutopia edition, then set: note values doubled, a key moved, or chords lowered, as its `arranged` says.
+  A unit test checks the tune still starts as the edition has it. The pieces as written come past stage 8.
 - **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
   Project's public-domain editions), fingering added. What is played differently is listed with each piece: repeats
   played once, and the few notes changed. Ornaments and grace notes are shown but not judged: playing them, or only

@@ -102,6 +102,33 @@ export const PIECES: Piece[] = [
     about: 'It opens with the C major scale coming down, fingered as the scale is: 5 4 3 2 1, then 3 crosses over the thumb.',
   },
 
+  // Stage 2: a famous theme, arranged: a minor tune, played detached, growing louder.
+  {
+    id: 'mountain-king', title: 'In the Hall of the Mountain King', composer: 'Edvard Grieg', arranged: 'the theme, in A minor, with a left hand and a last bar added', stage: 2, key: 'A', mode: 'minor', time: '4/4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'A4',
+        notes: 'A4:8-.\\p B4-. C5-. D5-. E5-.-> C5-. E5:4-. | D#5:8-.-> B4-. D#5:4-. D5:8-.-> Bb4-. D5:4-. | A4:8-. B4-. C5-1-. D5-. E5-.-> C5-. E5-2-. A5-. | G5-. E5-. C5-1-. E5-. G5:2-> |'
+          + ' E4:8-1-.\\mp F#4-. G#4-. A4-. B4-.-> G#4-. B4:4-. | C5:8-5-.-> G#4-. C5:4-. B4:8-.-> G#4-. B4:4-. | E4:8-1-. F#4-. G#4-. A4-. B4-.-> G#4-. B4:4-. | C5:8-5-.-> G#4-. C5:4-. B4:2-> |'
+          + ' A4:8-1-.\\mf B4-. C5-. D5-. E5-.-> C5-. E5:4-. | D#5:8-.-> B4-. D#5:4-. D5:8-.-> Bb4-. D5:4-. | A4:8-. B4-. C5-1-. D5-. E5-.-> C5-. E5-2-. A5-. | G5-. E5-. C5-1-. E5-. G5:2-> |'
+          + ' A4:2-1->\\f r:2 |',
+      },
+      L: {
+        thumb: 'E3',
+        notes: 'A2:4-. E3-. A2-. E3-. | A2-. E3-. A2-. E3-. | A2-. E3-. A2-. E3-. | C3-5-. G3-. C3-. G3-. |'
+          + ' E2-5-. B2-. E2-. B2-. | C2-5-. G#2-. E2-5-. B2-. | E2-. B2-. E2-. B2-. | C2-5-. G#2-. E2-5-. B2-. |'
+          + ' A2-5-. E3-. A2-. E3-. | A2-. E3-. A2-. E3-. | A2-. E3-. A2-. E3-. | C3-5-. G3-. C3-. G3-. |'
+          + ' <A2-5 E3-1>:2 r:2 |',
+      },
+    },
+    together: true, uses: ['five.minor', 'scale.up', 'touch.five.legato'],
+    source: {
+      from: "Grieg's own piano version of the music for Peer Gynt, Op. 46 No. 4 (1888), from the University Society edition of 1918, as typeset for the Mutopia Project by Coyau and placed in the public domain; set for this app",
+      url: 'https://www.mutopiaproject.org/ftp/GriegE/O46/Dans_l_antre_du_roi_de_la_montagne/Dans_l_antre_du_roi_de_la_montagne.ly', licence: 'Public domain',
+    },
+    about: 'Every note short and detached (staccato), the first of each group leaned on. The tune creeps up the A minor five-finger pattern, then the same tune climbs from E with G sharp. It starts soft and grows louder each time, as the whole piece does.',
+  },
+
   // Stage 3: the left hand plays triads, in root position and inverted so it hardly moves.
   {
     id: 'au-clair', title: 'Au clair de la lune', composer: 'Traditional (French)', stage: 3, key: 'C', mode: 'major', time: '4/4', bpm: 96,
@@ -124,7 +151,31 @@ export const PIECES: Piece[] = [
     about: 'The left hand plays C major (C E G) and G major with B at the bottom, its first inversion, so the hand barely moves. The middle line moves the right hand down to G.',
   },
 
+  // Stage 3: a famous opening, arranged: the right hand's tune and the left hand's broken chords take turns.
+  {
+    id: 'fur-elise', title: 'Für Elise', composer: 'Ludwig van Beethoven', arranged: 'the opening, in notes twice as long', stage: 3, key: 'A', mode: 'minor', time: '3/4', pickup: '4', bpm: 72,
+    parts: {
+      R: {
+        thumb: 'A4',
+        notes: 'E5:8\\p D#5 | E5 D#5 E5 B4 D5 C5 | A4:4 r:8 C4-1 E4-2 A4-4 | B4:4 r:8 E4 G#4-2 B4 | C5:4 r:8 E4-1 E5-5 D#5 |'
+          + ' E5:8 D#5 E5 B4 D5 C5 | A4:4-1 r:8 C4-1 E4-2 A4-4 | B4:4 r:8 E4 C5-5 B4 | A4:2 |',
+      },
+      L: {
+        thumb: 'A3',
+        notes: 'r:4 | r:2. | A2:8-5 E3-2 A3-1 r:4. | E2:8-5 E3-2 G#3-1 r:4. | A2:8-5 E3-2 A3-1 r:4. |'
+          + ' r:2. | A2:8-5 E3-2 A3-1 r:4. | E2:8-5 E3-2 G#3-1 r:4. | A2:8-5 E3-2 A3-1 r:8 |',
+      },
+    },
+    together: true, uses: ['five.minor', 'triad.mm', 'triad.broken'],
+    source: {
+      from: "Beethoven, Bagatelle in A minor, WoO 59 (1810), from the Breitkopf & Härtel edition of 1888, as typeset for the Mutopia Project by Stelios Samelis and placed in the public domain; set for this app",
+      url: 'https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly', licence: 'Public domain',
+    },
+    about: 'The tune rocks between E and D sharp, fingers 5 and 4, then falls to A. Between its phrases the left hand plays a broken chord, A minor or E major, and the right hand answers it from below. Let each hand finish before the other starts.',
+  },
+
   // From stage 4: real pieces, as their editions print them, with fingering added. What is played differently is said.
+  // A famous opening may come early, arranged and said so (`arranged`); the piece as written comes later.
 
   // Stage 4: a minuet whose harmony is the key's own chords; the right hand moves as in a scale.
   {
@@ -152,6 +203,35 @@ export const PIECES: Piece[] = [
     },
     about: 'Long thought to be by Bach, it was written by the Dresden organist Christian Petzold and copied into the notebook Bach gave his wife. Its chords are the key\'s own: G, C and D. The right hand moves like a scale, the thumb passing under and the fingers crossing over: play the fingers marked.',
     changes: ['Each half is played once, not repeated.'],
+  },
+
+  // Stage 4: a famous opening, arranged: one chord a bar, broken the same way each time.
+  {
+    id: 'prelude-c', title: 'Prelude in C major', composer: 'Johann Sebastian Bach', arranged: 'bars 1 to 19, each figure once, in notes twice as long', stage: 4, key: 'C', mode: 'major', time: '4/4', bpm: 80,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: 'r:4 G4:8-1 C5-3 E5-5 G4-1 C5-3 E5-5 | r:4 A4:8-1 D5-3 F5-5 A4-1 D5-3 F5-5 | r:4 G4:8-1 D5-3 F5-5 G4-1 D5-3 F5-5 | r:4 G4:8-1 C5-3 E5-5 G4-1 C5-3 E5-5 |'
+          + ' r:4 A4:8-1 E5-3 A5-5 A4-1 E5-3 A5-5 | r:4 F#4:8-1 A4-2 D5-5 F#4-1 A4-2 D5-5 | r:4 G4:8-1 D5-3 G5-5 G4-1 D5-3 G5-5 | r:4 E4:8-1 G4-2 C5-5 E4-1 G4-2 C5-5 |'
+          + ' r:4 E4:8-1 G4-2 C5-5 E4-1 G4-2 C5-5 | r:4 D4:8-1 F#4-2 C5-5 D4-1 F#4-2 C5-5 | r:4 D4:8-1 G4-3 B4-5 D4-1 G4-3 B4-5 | r:4 E4:8-1 G4-2 C#5-5 E4-1 G4-2 C#5-5 |'
+          + ' r:4 D4:8-1 A4-3 D5-5 D4-1 A4-3 D5-5 | r:4 D4:8-1 F4-2 B4-5 D4-1 F4-2 B4-5 | r:4 C4:8-1 G4-3 C5-5 C4-1 G4-3 C5-5 | r:4 A3:8-1 C4-2 F4-5 A3-1 C4-2 F4-5 |'
+          + ' r:4 A3:8-1 C4-2 F4-5 A3-1 C4-2 F4-5 | r:4 G3:8-1 B3-2 F4-5 G3-1 B3-2 F4-5 | r:4 G3:8-1 C4-3 E4-5 G3-1 C4-3 E4-5 |',
+      },
+      L: {
+        thumb: 'G4',
+        notes: '<< r:8 E4:4.-3~ E4:2 // C4:1-5 >> | << r:8 D4:4.-4~ D4:2 // C4:1-5 >> | << r:8 D4:4.-3~ D4:2 // B3:1-5 >> | << r:8 E4:4.-3~ E4:2 // C4:1-5 >> |'
+          + ' << r:8 E4:4.-3~ E4:2 // C4:1-5 >> | << r:8 D4:4.-4~ D4:2 // C4:1-5 >> | << r:8 D4:4.-3~ D4:2 // B3:1-5 >> | << r:8 C4:4.-4~ C4:2 // B3:1-5 >> |'
+          + ' << r:8 C4:4.-3~ C4:2 // A3:1-5 >> | << r:8 A3:4.-1~ A3:2 // D3:1-5 >> | << r:8 B3:4.-3~ B3:2 // G3:1-5 >> | << r:8 Bb3:4.-3~ Bb3:2 // G3:1-5 >> |'
+          + ' << r:8 A3:4.-3~ A3:2 // F3:1-5 >> | << r:8 Ab3:4.-3~ Ab3:2 // F3:1-5 >> | << r:8 G3:4.-3~ G3:2 // E3:1-5 >> | << r:8 F3:4.-4~ F3:2 // E3:1-5 >> |'
+          + ' << r:8 F3:4.-3~ F3:2 // D3:1-5 >> | << r:8 D3:4.-1~ D3:2 // G2:1-5 >> | << r:8 E3:4.-3~ E3:2 // C3:1-5 >> |',
+      },
+    },
+    together: true, uses: ['triad.broken', 'diatonic', 'diatonic.inv1'],
+    source: {
+      from: "Bach, The Well-Tempered Clavier, Book 1 (1722), Prelude 1, BWV 846, as typeset for the Mutopia Project by Tobias Erbsland and placed in the public domain; set for this app",
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.ly', licence: 'Public domain',
+    },
+    about: 'Each bar is one chord, spread out: the left hand plays two notes and holds them, the right hand plays the top three twice. Find each chord with both hands before you play it. Bach plays each bar\'s figure twice; here it is played once.',
   },
 
   // Stage 4: F major, a turn written out in triplets; the second half visits D minor.
@@ -259,6 +339,29 @@ export const PIECES: Piece[] = [
     },
     about: 'A second minuet in G from the same notebook. The right hand leaps up the G major chord and comes back down; the left hand answers with the same chord broken in eighths. Bars 15 and 23 close their phrases with a triplet. The second half goes to E minor (the D sharps), then comes home.',
     changes: ['Each half is played once, not repeated.'],
+  },
+
+  // Stage 5: a famous opening, arranged: a slow tune over two chords that rock back and forth.
+  {
+    id: 'gymnopedie', title: 'Gymnopédie No. 1', composer: 'Erik Satie', arranged: 'the opening, the chords an octave lower and the bass not held', stage: 5, key: 'D', mode: 'major', time: '3/4', bpm: 66,
+    parts: {
+      R: {
+        thumb: 'D5',
+        notes: 'r:2. | r:2. | r:2. | r:2. | r:4 F#5(\\p A5 | G5 F#5 C#5-2 | B4 C#5 D5 | A4:2.-1 | F#4-1)~ | F#4~ | F#4~ | F#4 |',
+      },
+      L: {
+        thumb: 'D3',
+        notes: 'G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |'
+          + ' G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |'
+          + ' G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |',
+      },
+    },
+    together: true, uses: ['diatonic', 'prog.1564'],
+    source: {
+      from: "Satie, Gymnopédie No. 1 (1888), from the Dover edition, as typeset for the Mutopia Project by Evin Robertson and placed in the public domain; set for this app",
+      url: 'https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/gymnopedie_1.ly', licence: 'Public domain',
+    },
+    about: 'Slow and sad ("lent et douloureux"). For four bars the left hand rocks alone: a low note, then a chord. Then the tune comes in, high and soft, and falls to a long F sharp. Count the long notes right through.',
   },
 
   // Stage 6: two hands, two jobs: the left hand's octaves are a drone under the tune.
