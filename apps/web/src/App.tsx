@@ -5,6 +5,7 @@ import { Explore } from './Explore';
 import { Home } from './Home';
 import { Jam } from './Jam';
 import { Practice } from './Practice';
+import { Pieces } from './Pieces';
 import { StreakPill } from './PracticeTime';
 import { Settings } from './Settings';
 import { Skills } from './Skills';
@@ -19,8 +20,8 @@ import { useStageTest } from './useStageTest';
 import { useKeepGoing } from './useKeepGoing';
 
 /** 'test' is a stage test or spot check: opened from Home or the skill map, not from the tabs. */
-type Screen = 'home' | 'practice' | 'skills' | 'explore' | 'jam' | 'stats' | 'settings' | 'test';
-const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['explore', 'Explore'], ['jam', 'Jam'], ['stats', 'Stats'], ['settings', 'Settings']];
+type Screen = 'home' | 'practice' | 'skills' | 'pieces' | 'explore' | 'jam' | 'stats' | 'settings' | 'test';
+const SCREENS: [Screen, string][] = [['home', 'Home'], ['practice', 'Practice'], ['skills', 'Skill map'], ['pieces', 'Pieces'], ['explore', 'Explore'], ['jam', 'Jam'], ['stats', 'Stats'], ['settings', 'Settings']];
 
 export function App(): ReactElement {
   const [screen, setScreen] = usePersistent<Screen>('ppt.screen', 'home');
@@ -47,7 +48,7 @@ export function App(): ReactElement {
     const release = releaseMouseFocus(), arrows = arrowsInGroups();
     return () => { detach(); release(); arrows(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
   }, []);
-  // Number keys 1 to 7 switch screens, in the order of the tabs.
+  // Number keys 1 to 8 switch screens, in the order of the tabs.
   useShortcuts(Object.fromEntries(SCREENS.map(([s], i) => [String(i + 1), () => setScreen(s)])));
   useEffect(() => { audio.muted = muted; }, [muted]);
   useEffect(() => { audio.levels = { ...DEFAULT_LEVELS, ...levels }; }, [levels]);
@@ -101,11 +102,12 @@ export function App(): ReactElement {
             session={session} onSessionNext={nextInSession} onSessionEnd={endSession} onKeepGoing={keepGoing} offsetMs={offsetMs} />
         )
         : screen === 'skills' ? <Skills session={session} current={currentSkill} onOpen={openSkill} tests={tests} onTest={() => setScreen('test')} />
+        : screen === 'pieces' ? <Pieces onOpen={openSkill} />
         : screen === 'test' ? <StageTest tests={tests} onLeave={() => setScreen('home')} offsetMs={offsetMs} />
         : screen === 'jam' ? <Jam keyName={key} onKey={setKey} />
         : screen === 'stats' ? <Stats onPractice={() => setScreen('practice')} />
         : screen === 'settings' ? (
-          <Settings muted={muted} onMuted={setMuted} levels={{ ...DEFAULT_LEVELS, ...levels }} onLevels={setLevels} theme={theme} onTheme={setTheme}
+          <Settings screens={SCREENS.length} muted={muted} onMuted={setMuted} levels={{ ...DEFAULT_LEVELS, ...levels }} onLevels={setLevels} theme={theme} onTheme={setTheme}
             status={status} onRescan={() => void midi.connect()} offsetMs={offsetMs} onOffset={setOffset} voice={voice} onVoice={setVoice} goalMin={goalMin} onGoal={setGoal} />
         )
         : <Explore keyName={key} onKey={setKey} />}

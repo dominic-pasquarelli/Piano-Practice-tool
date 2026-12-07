@@ -30,7 +30,7 @@ packages/
   theory/             notes, intervals, scales, chords, keys, Roman numerals, voicings   (pure)
   fingering/          finger assignment for scales, chords and transitions                (pure)
   exercise-engine/    exercise model, step sequencer, evaluator, scoring                  (pure)
-  curriculum/         lessons and exercises as data; unlock graph; stage tests and listening rounds as data  (pure data)
+  curriculum/         lessons and exercises as data; unlock graph; stage tests, listening rounds and pieces as data  (pure data)
   input/              NoteSource adapters: Web MIDI, computer keyboard, on-screen clicks; keyboard range; MIDI controls
   audio/              Instrument (sampler), metronome, audio clock
   progress/           per-skill mastery, review schedule, persistence

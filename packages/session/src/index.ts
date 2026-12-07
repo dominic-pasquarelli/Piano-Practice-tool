@@ -2,7 +2,7 @@
  * What to practise today. Combines the curriculum's unlock graph with the player's progress.
  * Pure: time and progress are passed in, nothing here touches storage or the UI.
  */
-import { type GateSection, SKILL_ORDER, type SkillRef, drillById, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
+import { type GateSection, SKILL_ORDER, type SkillRef, drillById, isPiece, parseSkill, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, type SkillRecord, dueAt, isDue, masteryOf } from '@ppt/progress';
 import { type StageOpen, isLearned } from './map';
 
@@ -52,9 +52,10 @@ export const SESSION_SIZE = 5;
  * 5. if still short, solid skills soonest due (an early review).
  */
 export function planSession(progress: ProgressView, { now, size = SESSION_SIZE, stageOpen = () => true, refresh = [], skip = [] }: PlanOptions): SessionItem[] {
+  // Pieces are rewards to learn when the player likes, so they never take a session's place.
   const known = progress.all()
     .map((r) => ({ r, ref: parseSkill(r.skill) }))
-    .filter((x): x is { r: SkillRecord; ref: SkillRef } => x.ref != null);
+    .filter((x): x is { r: SkillRecord; ref: SkillRef } => x.ref != null && !isPiece(drillById(x.ref.drill)!));
   const mastery = (skill: string): Mastery => masteryOf(progress.get(skill), now);
   const plan: SessionItem[] = [];
   const skipped = new Set(skip);

@@ -281,3 +281,15 @@ main:focus-visible { outline: none; }
 .milestones li.reached::before { content: '✓ ' / ''; }
 .milestones li.next { border-style: solid; color: var(--ink); }
 @media (max-width: 900px) { .stats-bests .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Pieces */
+.pieces h2, .pieces h3 { margin: 0 0 6px; }
+.piece-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
+.piece { border-top: 1px solid var(--line); padding-top: 10px; }
+.piece.locked .piece-title b { color: var(--muted); }
+.piece-facts { font-size: 13px; margin-top: 2px; }
+.piece-about { margin: 6px 0 0; font-size: 14px; }
+.piece-hands { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.piece-hands .btn { display: inline-flex; align-items: center; gap: 7px; }
+.credits { margin: 6px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.credits a { color: var(--rh-ink); }

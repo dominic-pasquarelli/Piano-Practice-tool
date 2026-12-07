@@ -1,0 +1,64 @@
+import AxeBuilder from '@axe-core/playwright';
+import { playPages } from './marks';
+import { expect, test } from './fixtures';
+import { fakeMidi } from './midi';
+
+/** Saved stage test results with these stages passed. */
+const passed = (stages: number[]) => JSON.stringify({
+  gates: Object.fromEntries(stages.map((stage) => [stage, { stage, passes: [], passed: true, passedAt: Date.now(), strikes: [], history: [] }])),
+  refresh: [],
+});
+
+test.describe('Pieces', () => {
+  test('are listed by stage, locked until its test is passed, with their sources and licences', async ({ app, page }) => {
+    await app.screen('Pieces');
+    await expect(page.getByRole('heading', { name: 'After stage 0: Orientation' })).toBeVisible();
+    await expect(page.getByText('Opens when you pass the stage 0 test.')).toBeVisible();
+    await expect(page.locator('.piece-hands')).toHaveCount(0);                  // nothing to practise yet
+    await expect(page.locator('.piece.locked').first()).toContainText('Hot Cross Buns');
+    const credits = page.locator('.credits');
+    await expect(credits).toContainText('Joy to the World: The hymn tune "Antioch" (1839), from the Mutopia Project edition');
+    await expect(credits.getByRole('link', { name: 'source' })).toHaveAttribute('href', /mutopiaproject\.org/);
+    const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
+  test('open when the test is passed: one hand, then hands together, played from the staff, progress shown', async ({ app, page }) => {
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([0, 1]));
+    await fakeMidi(page);
+    await app.screen('Pieces');
+    await expect(page.getByText('Opens when you pass the stage 2 test.')).toBeVisible();
+    await expect(page.getByText('Opens when you pass the stage 1 test.')).toHaveCount(0);
+    const buns = page.getByRole('group', { name: 'Practise Hot Cross Buns' });
+    await expect(buns.getByRole('button')).toHaveText(['Right hand', 'Left hand']);
+    await expect(buns.getByRole('button', { name: 'Right hand, new' })).toBeVisible();        // a tune for each hand alone
+    await buns.getByRole('button', { name: 'Left hand' }).click();
+
+    await expect(page.locator('.staff-wrap, .card').getByText('Hot Cross Buns', { exact: false }).first()).toBeVisible();
+    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /E 3, D 3, C 3/);
+    await playPages(page, false);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+
+    await app.screen('Pieces');
+    await expect(buns.getByRole('button', { name: 'Left hand, learning' })).toBeVisible();
+    const ode = page.getByRole('group', { name: 'Practise Ode to Joy' });
+    await expect(ode.getByRole('button')).toHaveText(['Right hand', 'Left hand', 'Hands together']);
+    await ode.getByRole('button', { name: 'Hands together' }).click();
+    const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /mezzo forte chord C 3 E 4/);
+    await playPages(page, true);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.locator('.touch')).toBeVisible();                        // how it was played, as marked
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(Object.keys(saved).sort()).toEqual(['piece.hot-cross-buns.C.L', 'piece.ode-to-joy.C.B']);
+  });
+
+  test("a chord's fingers stack, the top note's on top, as printed music writes them", async ({ app, page }) => {
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([3]));
+    await page.reload();
+    await app.screen('Pieces');
+    await page.getByRole('group', { name: 'Practise Au clair de la lune' }).getByRole('button', { name: 'Hands together' }).click();
+    await expect(page.locator('.staff .h-L text.lab').first().locator('tspan')).toHaveText(['1', '3', '5']);   // G, E, C
+    await expect(page.locator('.staff .h-R text.lab').first()).toHaveText('1');
+  });
+});

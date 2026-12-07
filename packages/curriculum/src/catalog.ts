@@ -1,5 +1,6 @@
 import type { JamTemplate } from './jam';
 import type { DrillTemplate, HandChoice } from './recipes';
+import { PIECE_DRILLS } from './pieceCatalog';
 
 export interface Stage {
   n: number;
@@ -165,7 +166,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'touch2.swell', stage: 8, title: 'Two-octave scale: crescendo up, diminuendo down', recipe: { ...SCALE_UPDOWN, octaves: 2 }, hands: LRB, keys: TOUCH_KEYS, touch: 'swell' },
 ];
 
-export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);
+/** A drill, or a piece's drill, by its id. */
+export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id) ?? PIECE_DRILLS.find((d) => d.id === id);
 
 const FIRST_KEYS = ['C', 'G', 'D', 'A', 'F'];
 const THREE_KEYS = ['C', 'G', 'F'];

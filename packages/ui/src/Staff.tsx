@@ -33,6 +33,7 @@ export function staffPage(n: number, current: number | null, pageSize: number): 
 }
 
 const GAP = 10;                       // distance between staff lines
+const LAB_DY = 10;                    // line height of a chord's stacked finger numbers
 const STEM = 29;                      // a stem's length past the farthest notehead
 const CLEF = {
   R: { glyph: '\u{1D11E}', bottomStep: 30, dy: 1 },   // treble: bottom line is E4
@@ -147,8 +148,10 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
   const lhBelow = labels === 'fingers' && hands.length === 2;
+  // Room for the tallest left-hand chord's stacked fingers there (the whole drill's, so pages keep one height).
+  const lhStack = lhBelow ? Math.max(...all.map((s) => s.expect.filter((n) => n.hand === 'L').length)) : 0;
   // Room for dynamics under a single staff.
-  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
+  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
   const out: ReactElement[] = [];
 
   if (current != null && current < steps.length) {
@@ -279,7 +282,14 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       if (beam?.to != null) hp.push(<line key={`${k0}beam`} className="beam" x1={sx} x2={mid(colOf(beam.to)) + (up ? 5.4 : -5.4)} y1={end} y2={end} />);
     }
     if (tiedFrom == null && labels === 'fingers' && (h === 'R' || lhBelow || hands.length === 1)) {
-      hp.push(<text key={`${k0}lab`} className="lab" x={x} y={h === 'L' && lhBelow ? height - 8 : 20}>{notes.map((n) => n.finger).join(' ')}</text>);
+      // A chord's fingers stack as printed music writes them, the top note's on top.
+      const fingers = ps.map((p, k) => ({ p, f: notes[k].finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
+      const ly = h === 'L' && lhBelow ? height - 8 - (fingers.length - 1) * LAB_DY : 20;
+      hp.push(
+        <text key={`${k0}lab`} className={`lab${fingers.length > 1 ? ' sm' : ''}`} x={x} y={ly}>
+          {fingers.length === 1 ? fingers[0] : fingers.map((f, k) => <tspan key={k} x={x} dy={k ? LAB_DY : 0}>{f}</tspan>)}
+        </text>,
+      );
     }
     return hp;
   };

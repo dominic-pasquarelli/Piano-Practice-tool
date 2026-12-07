@@ -3,7 +3,7 @@ import { GATES, type GateSpec, drillById, isListening, isSightReading } from '@p
 import { DAY_MS, type ProgressView, type SkillRecord, dayStart, localDay } from '@ppt/progress';
 import {
   CHECK_DAYS, CHECK_ITEMS, GUIDED_WAIT_MS, type GateBook, type ItemResult, SIGHT_TEST_BPM, type TestItem, applyResult, buildCheck, buildTest, clearRefresh,
-  emptyBook, fits, gateBefore, gateStatus, scoreItems, seeded, stageOpen, testSet, weightedPick,
+  emptyBook, fits, gateBefore, gateStatus, scoreItems, seeded, stageOpen, stagePassed, testSet, weightedPick,
 } from './index';
 
 /** Local times, so day boundaries match `localDay`. */
@@ -47,6 +47,9 @@ describe('test sets and the stages they open', () => {
     expect(set.filter((s) => s.drill === 'scale2.updown').map((s) => s.key)).toEqual(['D', 'D', 'Bb', 'Bb', 'Eb', 'Eb']);
     expect(stageOpen(8, emptyBook())).toBe(false);
     expect(stageOpen(8, passed(6))).toBe(true);
+    expect(stagePassed(6, passed(6))).toBe(true);                             // what opens the pieces after stage 6
+    expect(stagePassed(6, emptyBook())).toBe(false);
+    expect(stagePassed(5, passed(6))).toBe(false);
     const test = buildTest(spec(8), emptyBook(), progressWith(allOf(8)), at(3), seeded(4));
     expect(test).toHaveLength(9);
     expect(test.filter((i) => i.see === 'listening').map((i) => i.drill)).toEqual(['hear.chords7', 'hear.mchords4']);

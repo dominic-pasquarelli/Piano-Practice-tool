@@ -6,3 +6,5 @@ export * from './listening';
 export * from './random';
 export * from './sightReading';
 export * from './touchDrills';
+export * from './pieces';
+export * from './pieceCatalog';

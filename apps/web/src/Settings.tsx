@@ -9,6 +9,8 @@ import { KeyboardSize } from './KeyboardSize';
 import { MidiControls } from './MidiControls';
 
 export interface SettingsProps {
+  /** How many screens the number keys switch between. */
+  screens: number;
   muted: boolean;
   onMuted: (m: boolean) => void;
   levels: AudioLevels;
@@ -49,7 +51,7 @@ const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${M
 
 /** Settings: sound levels, theme, input check and the latency test. */
 export function Settings(props: SettingsProps): ReactElement {
-  const { muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal } = props;
+  const { screens, muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal } = props;
   const sampleStatus = useSampleStatus();
   const set = audio.sampleSet;
   const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
@@ -137,7 +139,7 @@ export function Settings(props: SettingsProps): ReactElement {
       <section className="card" aria-labelledby="set-keys">
         <h2 id="set-keys" className="eyebrow">Keyboard shortcuts</h2>
         <dl className="shortcuts">
-          <dt><kbd>1</kbd> to <kbd>6</kbd></dt><dd>Switch screen, in the order of the tabs</dd>
+          <dt><kbd>1</kbd> to <kbd>{screens}</kbd></dt><dd>Switch screen, in the order of the tabs</dd>
           <dt><kbd>A</kbd> to <kbd>K</kbd> · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd></dt><dd>Play the white keys · the black keys</dd>
           <dt><kbd>Space</kbd></dt><dd>Practice: restart, or start in Tempo mode. Listening: play, then next. Jam: start and stop</dd>
           <dt><kbd>L</kbd></dt><dd>Practice: loop on or off</dd>

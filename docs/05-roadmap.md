@@ -15,7 +15,8 @@ Since then: practice time with streaks, a calendar, a daily goal and personal be
 stage tests for stages 0 to 6 and 8 with two passes on two days, a two-strike send-back and spot checks ([07-gates.md](07-gates.md));
 what you see chosen apart from timing; individual and global practice mixes; listening drills (major or minor,
 play it back, clap back a rhythm, name intervals, major, minor or dominant 7th, the seventh chords, augmented and diminished 7th, name I, IV and V, and i, iv and V in minor, and say how a tune was played: loud or soft, getting louder or softer, smooth or detached, getting slower or faster) with a listening section in stage tests; sight-reading with a new tune each run, in major and minor keys, from one hand to passed between the hands to hands together, with dotted rhythms, 2/4 time and rests from stage 3, ties, 6/8 and tunes in the left hand later, and from stage 2 marked forte and piano, legato and staccato (from stage 4 also mezzo piano and mezzo forte, crescendo and diminuendo, and accents), judged from a MIDI keyboard's key speed and key releases, and touch drills on the five-finger pattern, the scale, left-hand broken chords and two-octave scales (legato and staccato, forte and piano, accents, crescendo and diminuendo); the player's keyboard size, with octave-button hints; and
-MIDI buttons and pads assignable to actions (phase "Later": Launchkey pads for navigation, without LED feedback).
+MIDI buttons and pads assignable to actions (phase "Later": Launchkey pads for navigation, without LED feedback);
+and pieces: folk tunes and famous themes set for stages 0 to 3, opened as a reward when a stage test is passed.
 Hardware checks in phase 0's exit are still open.
 See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and what comes next.
 
@@ -69,6 +70,8 @@ See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and wha
 - MIDI-thru to an external synth or DAW.
 - Bass clef and grand staff for two-hand drills.
 - Custom drills and progressions authored in the app.
+- Pieces from stage 4: real short pieces as written (Türk, Czerny, Gurlitt, Beyer, Schumann op. 68, Minuet in G,
+  Clementi op. 36 no. 1). Some need the staff to draw a pickup bar, sixteenths, or two voices in one hand.
 
 ## Testing approach
 - `theory`, `fingering`, `exercise-engine`: table-driven unit tests; these are pure and should be near fully covered.

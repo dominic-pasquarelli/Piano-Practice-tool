@@ -1,0 +1,296 @@
+import { type Dynamic, type Expression, type Step, type VoiceNote, barBeats, beatStarts, parseTime } from '@ppt/exercise-engine';
+import type { Finger, Hand } from '@ppt/fingering';
+import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
+
+/**
+ * Pieces: real music to learn, opened as a reward when a stage's test is passed. Each hand's part is written in a
+ * small text notation (`parsePart`), read into notes with their fingers, then into an exercise like any drill's, so
+ * Practice plays it with the staff, the waterfall, tempo, part loops and progress as they are.
+ */
+
+/** Where a piece's notes come from, and on what terms. */
+export interface PieceSource {
+  /** The edition the notes were taken from, or how the tune was set. */
+  from: string;
+  url?: string;
+  /** Public domain, or Creative Commons Attribution (the credit is shown with the piece). */
+  licence: 'Public domain' | 'CC BY 3.0' | 'CC BY 4.0';
+  /** Who to credit, for a CC BY edition. */
+  credit?: string;
+}
+
+/** One hand's part, in `parsePart`'s notation, and the note under its thumb at the start. */
+export interface PiecePart {
+  thumb: string;
+  notes: string;
+}
+
+export interface Piece {
+  id: string;
+  title: string;
+  /** Who wrote it: a composer, or "Traditional". */
+  composer: string;
+  /** How it was set for the app, when it was: "theme, with a left hand added". Said beside the composer. */
+  arranged?: string;
+  /** The stage whose test opens it. */
+  stage: number;
+  /** Its key note, as drills name keys ("A" with `mode: 'minor'` is A minor). */
+  key: string;
+  mode: 'major' | 'minor';
+  /** Its time signature: "4/4", "3/4", "6/8". */
+  time: string;
+  /** The tempo to work up to, in quarter beats a minute. */
+  bpm: number;
+  parts: Partial<Record<Hand, PiecePart>>;
+  /** Offered hands together too. False for a tune written out for each hand alone. */
+  together: boolean;
+  /** Drills whose skills it puts to use. */
+  uses: string[];
+  source: PieceSource;
+  /** What to listen for, or how to go about it. */
+  about?: string;
+}
+
+/** How one written note or chord is to be played. */
+export interface NoteMarks {
+  dynamic?: Dynamic;
+  slurStart?: boolean;
+  slurEnd?: boolean;
+  staccato?: boolean;
+  accent?: boolean;
+  hairpinStart?: 'cresc' | 'dim';
+  hairpinEnd?: boolean;
+}
+
+/** A note or chord of one hand's part, as written. */
+export interface WrittenNote {
+  /** When it starts and how long it is written, in quarter beats from the start (a tied note as one). */
+  at: number;
+  beats: number;
+  /** Its bar, from 0. */
+  bar: number;
+  /** Low to high. */
+  notes: { pitch: SpelledPitch; midi: number; finger: Finger }[];
+  marks: NoteMarks;
+}
+
+export interface WrittenPart {
+  notes: WrittenNote[];
+  /** Its length in quarter beats. */
+  beats: number;
+}
+
+const EPS = 1e-9;
+/** LilyPond's lengths: 1 a whole note, 4 a quarter, 16 a sixteenth; a dot after it adds half. */
+const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
+/** A token: a chord in angle brackets with what follows it, or anything up to a space. */
+const TOKEN = /<[^>]*>\S*|\S+/g;
+const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(1|2|4|8|16)(\.?))?(.*)$/;
+const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
+const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:pp|ff|mp|mf|p|f|<|>|!))/;
+const DYNAMICS: Dynamic[] = ['p', 'mp', 'mf', 'f'];
+
+function pitchOf(name: string, octave: string): SpelledPitch {
+  return { ...parseNote(name), octave: Number(octave) };
+}
+
+/**
+ * One hand's part from its notation: notes and chords in order, separated by spaces, with `|` at each bar line
+ * (checked against `barLength`, in quarter beats). A note is its name and octave, `C4` (middle C), `F#3`, `Bb4`;
+ * then, all optional, `:` and its length as LilyPond writes it (`:4` a quarter, `:8.` a dotted eighth; kept until
+ * the next length is given), `-` and a finger (`-3`), and its marks: `-.` staccato, `->` accented, `(` and `)` to
+ * start and end a slur, `~` tied to the next note, `\p` `\mp` `\mf` `\f`, and `\<` `\>` to start a crescendo or
+ * diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
+ * finger: `<C3-5 E3-3 G3-1>:2`. A rest is `r`, with its length.
+ *
+ * Fingers follow the hand's position, set by the note under its thumb (`thumb`, then each given finger): the
+ * right hand's fingers count up from the thumb by letter names, the left hand's down. A note outside the position
+ * must give its finger, which moves the position to it. Throws, naming the bar, on anything it cannot read.
+ */
+export function parsePart(text: string, hand: Hand, thumb: string, barLength: number): WrittenPart {
+  const t = PITCH.exec(thumb);
+  if (!t) throw new Error(`Not a note for the thumb: ${thumb}`);
+  let thumbStep = staffStep(pitchOf(t[1], t[2]));
+  let at = 0, length = 1, bar = 0, tied = false;
+  const out: WrittenNote[] = [];
+  const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, bar ${bar + 1}`;
+  const fingerAt = (step: number): number => (hand === 'R' ? 1 + step - thumbStep : 1 + thumbStep - step);
+  const moveTo = (step: number, finger: number): void => { thumbStep = hand === 'R' ? step - (finger - 1) : step + (finger - 1); };
+
+  for (const token of text.match(TOKEN) ?? []) {
+    if (token === '|') {
+      const inBar = at - bar * barLength;
+      if (Math.abs(inBar - barLength) > EPS) throw new Error(`${where()}: ${inBar} beats, not ${barLength}`);
+      bar++;
+      continue;
+    }
+    const m = HEAD.exec(token);
+    if (!m) throw new Error(`${where()}: cannot read "${token}"`);
+    const [, head, len, dot] = m;
+    let rest = m[4];
+    if (len) length = LENGTH[len] * (dot ? 1.5 : 1);
+    let finger: number | undefined, tie = false;
+    const marks: NoteMarks = {};
+    while (rest) {
+      const s = SUFFIX.exec(rest);
+      if (!s) throw new Error(`${where()}: cannot read "${rest}" in "${token}"`);
+      const x = s[0];
+      if (/^-[1-5]$/.test(x)) finger = Number(x[1]);
+      else if (x === '-.') marks.staccato = true;
+      else if (x === '->') marks.accent = true;
+      else if (x === '~') tie = true;
+      else if (x === '(') marks.slurStart = true;
+      else if (x === ')') marks.slurEnd = true;
+      else if (x === '\\<') marks.hairpinStart = 'cresc';
+      else if (x === '\\>') marks.hairpinStart = 'dim';
+      else if (x === '\\!') marks.hairpinEnd = true;
+      else {
+        const d = x.slice(1) as Dynamic;
+        if (!DYNAMICS.includes(d)) throw new Error(`${where()}: ${x} is not a dynamic the app judges (p, mp, mf, f)`);
+        marks.dynamic = d;
+      }
+      rest = rest.slice(x.length);
+    }
+    if (head === 'r') {
+      if (tied) throw new Error(`${where()}: a tie runs into a rest`);
+      if (finger || tie || Object.keys(marks).length) throw new Error(`${where()}: a rest takes no finger or marks`);
+      at += length;
+      continue;
+    }
+
+    const items = head.startsWith('<') ? head.slice(1, -1).trim().split(/\s+/) : [head + (finger ? `-${finger}` : '')];
+    if (head.startsWith('<') && finger) throw new Error(`${where()}: give each note of a chord its own finger`);
+    const read = items.map((item) => {
+      const p = PITCH.exec(item);
+      if (!p) throw new Error(`${where()}: cannot read the note "${item}"`);
+      const pitch = pitchOf(p[1], p[2]);
+      return { pitch, midi: midiOf(pitch, pitch.octave), step: staffStep(pitch), given: p[3] ? Number(p[3]) : undefined };
+    }).sort((a, b) => a.midi - b.midi);
+    // The position moves to a given finger: the thumb's, if one is given, else the first given.
+    const anchor = read.find((r) => r.given === 1) ?? read.find((r) => r.given);
+    if (anchor) moveTo(anchor.step, anchor.given!);
+    const notes = read.map((r) => {
+      const f = r.given ?? fingerAt(r.step);
+      if (f < 1 || f > 5) throw new Error(`${where()}: ${pitchName(r.pitch)} is outside the hand's position; give it a finger`);
+      return { pitch: r.pitch, midi: r.midi, finger: f as Finger };
+    });
+    const fingers = notes.map((n) => n.finger);
+    if (fingers.some((f, i) => i > 0 && (hand === 'R' ? f <= fingers[i - 1] : f >= fingers[i - 1]))) {
+      throw new Error(`${where()}: the fingers of ${items.join(' ')} do not run ${hand === 'R' ? 'up' : 'down'} with the notes`);
+    }
+
+    if (tied) {
+      const prev = out[out.length - 1];
+      if (prev.notes.map((n) => n.midi).join() !== notes.map((n) => n.midi).join()) throw new Error(`${where()}: a tie joins different notes`);
+      prev.beats += length;
+    } else {
+      out.push({ at, beats: length, bar, notes, marks });
+    }
+    tied = tie;
+    at += length;
+  }
+  if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
+  const inBar = at - bar * barLength;
+  if (inBar > EPS && Math.abs(inBar - barLength) > EPS) throw new Error(`${where()}: the last bar has ${inBar} beats, not ${barLength}`);
+  return { notes: out, beats: at };
+}
+
+/** The hands a piece is offered in: each part alone, then together. */
+export const pieceHands = (p: Piece): ('L' | 'R' | 'B')[] =>
+  [...(['R', 'L'] as const).filter((h) => p.parts[h]), ...(p.together ? ['B' as const] : [])];
+
+const read = new Map<Piece, Partial<Record<Hand, WrittenPart>>>();
+/** A piece's parts, read once. */
+export function writtenParts(p: Piece): Partial<Record<Hand, WrittenPart>> {
+  let parts = read.get(p);
+  if (!parts) {
+    const bar = barBeats(parseTime(p.time));
+    parts = Object.fromEntries((Object.entries(p.parts) as [Hand, PiecePart][]).map(([h, part]) => [h, parsePart(part.notes, h, part.thumb, bar)]));
+    read.set(p, parts);
+  }
+  return parts;
+}
+
+/** One hand's part as a voice: each note or chord a step to play, labelled with its names and its bar. */
+export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
+  return part.notes.map((n) => ({
+    at: n.at,
+    beats: n.beats,
+    step: {
+      expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch })),
+      dur: n.beats,
+      label: n.notes.map((x) => noteName(x.pitch)).join(' '),
+      detail: `Bar ${n.bar + 1}`,
+    },
+  }));
+}
+
+/**
+ * The marks of the hands played, by step: slurs, staccato, accents and hairpins of each hand as written. The
+ * dynamics are the piece's, from whichever hand they are written in, each from the step sounding when it comes.
+ */
+export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[]): Expression | undefined {
+  const starts = beatStarts(steps.map((s) => s.dur));
+  const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t + EPS) i++; return i; };
+  const e: Expression = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
+  for (const [hand, part] of Object.entries(parts) as [Hand, WrittenPart][]) {
+    for (const n of part.notes) {
+      const step = stepAt(n.at);
+      if (n.marks.dynamic && !e.dynamics.some((d) => d.step === step)) e.dynamics.push({ step, mark: n.marks.dynamic });
+    }
+    if (!played.includes(hand)) continue;
+    let slur: number | null = null, pin: { from: number; kind: 'cresc' | 'dim' } | null = null;
+    for (const n of part.notes) {
+      const step = stepAt(n.at), m = n.marks;
+      if (pin && (m.hairpinEnd || m.dynamic)) { e.hairpins.push({ hand, from: pin.from, to: step, kind: pin.kind }); pin = null; }
+      if (m.hairpinStart) pin = { from: step, kind: m.hairpinStart };
+      if (m.slurStart) slur = step;
+      if (m.slurEnd && slur != null) { e.slurs.push({ hand, from: slur, to: step }); slur = null; }
+      if (m.staccato) e.staccato.push({ hand, step });
+      if (m.accent) e.accents.push({ hand, step });
+    }
+  }
+  e.dynamics.sort((a, b) => a.step - b.step);
+  return Object.values(e).some((list) => list.length) ? e : undefined;
+}
+
+/** Keys on the smallest keyboard the app is made for (49), less one: the most a piece may span. */
+export const PIECE_SPAN = 48;
+
+/**
+ * What is wrong with a piece, if anything: parts it cannot read, parts of different lengths or of part bars, hands
+ * together with a part missing or both hands on one key at once, more than four octaves from its lowest note to
+ * its highest, slurs or hairpins left open, and a CC BY source with no one to credit.
+ */
+export function pieceProblems(p: Piece): string[] {
+  const problems: string[] = [];
+  let parts: Partial<Record<Hand, WrittenPart>>;
+  try { parts = writtenParts(p); } catch (err) { return [(err as Error).message]; }
+  const all = Object.values(parts) as WrittenPart[];
+  if (!all.length) problems.push('no parts');
+  if (all.some((w) => Math.abs(w.beats - all[0].beats) > EPS)) problems.push('the parts are of different lengths');
+  if (p.together && !(parts.R && parts.L)) problems.push('hands together needs both parts');
+  const midis = all.flatMap((w) => w.notes.flatMap((n) => n.notes.map((x) => x.midi)));
+  if (midis.length && Math.max(...midis) - Math.min(...midis) > PIECE_SPAN) problems.push('it spans more than four octaves');
+  if (p.together && parts.R && parts.L) {
+    for (const r of parts.R.notes) for (const l of parts.L.notes) {
+      const overlap = r.at < l.at + l.beats - EPS && l.at < r.at + r.beats - EPS;
+      const shared = r.notes.find((x) => l.notes.some((y) => y.midi === x.midi));
+      if (overlap && shared) problems.push(`both hands on ${pitchName(shared.pitch)} in bar ${r.bar + 1}`);
+    }
+  }
+  for (const [hand, w] of Object.entries(parts) as [Hand, WrittenPart][]) {
+    let slur = false, pin = false;
+    for (const n of w.notes) {
+      if (n.marks.slurStart && n.marks.slurEnd) problems.push(`${hand}: a slur starts and ends on one note in bar ${n.bar + 1}`);
+      if (n.marks.slurStart) slur = true;
+      if (n.marks.slurEnd) slur = false;
+      if (n.marks.hairpinEnd || n.marks.dynamic) pin = false;
+      if (n.marks.hairpinStart) pin = true;
+    }
+    if (slur) problems.push(`${hand}: a slur is never closed`);
+    if (pin) problems.push(`${hand}: a hairpin is never closed`);
+  }
+  if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a CC BY source needs a credit and a link');
+  return problems;
+}

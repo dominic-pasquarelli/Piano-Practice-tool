@@ -1,12 +1,13 @@
 # Piano Practice Tool
 
-A desktop/browser trainer for learning to play piano **freely** rather than learning songs:
+A desktop/browser trainer for learning to play piano **freely**, not just learning songs:
 finger position first, then scales, chords and chord progressions, built around a
-Novation Launchkey 49.
+Novation Launchkey 49. Pieces of real music open as a reward as each stage is passed.
 
 Status: **working first version**. Guided drills in all 12 keys; what you see (lit keys, staff only, memory)
 chosen apart from timing (Wait / Tempo); listening drills (major or minor, play it back, clap back a rhythm, name intervals, major, minor or dominant 7th, the seventh chords, augmented and diminished 7th, name I, IV and V, and i, iv and V in minor, and say how a tune was played: loud or soft, getting louder or softer, smooth or detached, getting slower or faster); sight-reading with a new tune every run, in major and minor keys, from one hand to passed between the hands to hands together, with dotted rhythms, 2/4 time and rests from stage 3, ties, 6/8 and tunes in the left hand later, and from stage 2 marked forte and piano, legato and staccato (from stage 4 also mezzo piano and mezzo forte, crescendo and diminuendo, and accents), judged from a MIDI keyboard's key speed and key releases, and touch drills on the five-finger pattern, the scale, left-hand broken chords and two-octave scales (legato and staccato, forte and piano, accents, crescendo and diminuendo); a daily session that lasts as long as you keep going, a skill map,
-stage tests (stages 0 to 6 and 8) that have to be passed on two days before the next stage opens, individual and global practice mixes,
+stage tests (stages 0 to 6 and 8) that have to be passed on two days before the next stage opens, pieces that each passed test opens
+(folk tunes and famous themes for stages 0 to 3, public domain), individual and global practice mixes,
 practice time with streaks, a calendar and personal bests, statistics, Explore and Jam screens, and Settings for your keyboard's size, its buttons and pads,
 and a latency test. Progress is saved locally. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
 
@@ -52,13 +53,13 @@ pnpm --filter @ppt/web exec playwright install chromium
 ## Layout
 
 ```
-apps/web           React app: Home, Practice, Skill map, Explore, Jam, Stats, Settings and the stage test screens
+apps/web           React app: Home, Practice, Skill map, Pieces, Explore, Jam, Stats, Settings and the stage test screens
 apps/web/e2e       Playwright smoke tests (keyboard and on-screen input, no hardware needed)
 apps/desktop       Electron shell around the web build
 packages/theory            notes, scales, chords, Roman numerals, voice leading   (pure)
 packages/fingering         fingering tables, hand-motion derivation               (pure)
 packages/exercise-engine   drill state machine, latency tap test, echo and rhythm scoring, look-ahead (pure)
-packages/curriculum        drill recipes, the catalogue, stage tests and listening rounds as data, Jam progressions (pure)
+packages/curriculum        drill recipes, the catalogue, stage tests and listening rounds as data, pieces, Jam progressions (pure)
 packages/input             Web MIDI, computer keyboard, on-screen keys; your keyboard's range; MIDI controls
 packages/audio             sampled and synthesised piano, metronome, scheduling on the audio clock
 packages/progress          per-skill mastery and review schedule, persisted locally

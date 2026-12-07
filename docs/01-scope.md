@@ -14,11 +14,15 @@ with fingering that does not have to be unlearned later.
 4. **Music theory**: keys, scale degrees, intervals, Roman numerals. Taught through the hands,
    not as a separate reading course.
 5. **Freestyle**: guided improvisation over a looping progression.
+6. **Pieces**: real music that uses what each stage taught, opened as a reward when its stage test is passed.
+   Optional: never part of a session or a test.
 
 ## Non-goals (for now)
 
-- Learning songs or a song library. (The waterfall display is used for drills, not songs.)
-- Sheet-music sight reading as a skill in its own right. Notation is shown alongside every prompt so it becomes familiar, but it is never the only prompt.
+- A large song library, or loading your own sheet music or MIDI files. Pieces are a small set, chosen for each stage and
+  checked against it (public domain, or CC BY with a credit).
+- Sight reading as a course of its own. Notation is shown alongside every prompt so it becomes familiar; the sight-reading
+  drills are short, made-up tunes at each stage's level, not graded reading exams.
 - Accounts, cloud sync, social features.
 - Mobile / tablet layouts.
 - Recording, DAW features, MIDI file export.

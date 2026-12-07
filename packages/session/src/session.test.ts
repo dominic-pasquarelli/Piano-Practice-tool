@@ -38,6 +38,13 @@ describe('planSession', () => {
     expect(twice.filter((i) => i.reason === 'refresh').map((i) => [i.skill, i.see])).toEqual([['five.major.C.R', 'memory'], ['five.minor.C.R', 'memory']]);
   });
 
+  it('leaves pieces out, however due or half-learned they are', () => {
+    const s = store([['piece.ode-to-joy.C.R', 1, 30], ['piece.lightly-row.C.B', 0.5, 1], ['five.major.C.R', 1, 30]]);
+    const p = planSession(s, { now: NOW, size: 12 });
+    expect(p.some((i) => i.drill.startsWith('piece.'))).toBe(false);
+    expect(p[0].skill).toBe('five.major.C.R');                    // the drill due as long is still reviewed
+  });
+
   it('fills a first session with new skills in curriculum order', () => {
     expect(plan(store([]))).toEqual([
       'new:orient.fingers.C.R', 'new:orient.fingers.C.L', 'new:orient.fingers.G.R', 'new:orient.find.C.R', 'new:orient.fingers.G.L',

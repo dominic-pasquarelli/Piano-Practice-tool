@@ -7,10 +7,13 @@ test.describe('Keyboard navigation', () => {
     const nav = page.getByRole('navigation', { name: 'Screen' });
     await page.keyboard.press('3');
     await expect(nav.getByRole('button', { name: 'Skill map' })).toHaveAttribute('aria-pressed', 'true');
-    await page.keyboard.press('6');
-    await expect(page.locator('.stats-screen')).toBeVisible();
+    await page.keyboard.press('4');
+    await expect(nav.getByRole('button', { name: 'Pieces' })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('7');
+    await expect(page.locator('.stats-screen')).toBeVisible();
+    await page.keyboard.press('8');
     await expect(page.locator('.settings')).toBeVisible();
+    await expect(page.locator('.shortcuts dt').first()).toHaveText('1 to 8');      // the list says so too
     await page.keyboard.press('1');
     await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -29,7 +32,7 @@ test.describe('Keyboard navigation', () => {
   });
 
   test('Space presses a focused button instead of the screen shortcut', async ({ app: _app, page }) => {
-    await page.keyboard.press('5');                                             // Jam
+    await page.keyboard.press('6');                                             // Jam
     const faster = page.getByRole('button', { name: 'Faster', exact: true });
     await faster.focus();
     await page.keyboard.press('Space');
@@ -38,7 +41,7 @@ test.describe('Keyboard navigation', () => {
   });
 
   test('after a mouse click, Space works as the shortcut at once', async ({ app: _app, page }) => {
-    await page.keyboard.press('5');
+    await page.keyboard.press('6');
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     await page.keyboard.press('Space');                                          // not a second click on the button
@@ -46,7 +49,7 @@ test.describe('Keyboard navigation', () => {
   });
 
   test('the computer keyboard still plays after a slider is used', async ({ app: _app, page }) => {
-    await page.keyboard.press('7');
+    await page.keyboard.press('8');
     await page.getByRole('slider').first().focus();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('a');
@@ -72,7 +75,7 @@ test.describe('Arrow keys in button groups', () => {
   });
 
   test('stay inside their own group', async ({ app: _app, page }) => {
-    await page.keyboard.press('7');
+    await page.keyboard.press('8');
     const theme = page.getByRole('group', { name: 'Theme' });
     const buttons = theme.getByRole('button');
     await buttons.last().focus();

@@ -1,4 +1,4 @@
-import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
@@ -7,6 +7,8 @@ import {
 import { seeded } from './random';
 import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTune } from './sightReading';
 import { TOUCH_TEXT, type TouchPattern, touchMarks } from './touchDrills';
+import { pieceById } from './pieceCatalog';
+import { partVoice, partsExpression, writtenParts } from './pieces';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -76,7 +78,9 @@ export type Recipe =
    * level 1 asks one thing (loud or soft, or smooth or detached), level 2 both (with gradual and sudden changes of
    * loudness). The questions are built by `touchRound` (listening.ts).
    */
-  | { kind: 'hearTouch'; level: TouchLevel };
+  | { kind: 'hearTouch'; level: TouchLevel }
+  /** A piece to learn (pieceCatalog.ts), opened when its stage's test is passed: never part of a session or a test. */
+  | { kind: 'piece'; piece: string; mode: Mode };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -122,6 +126,8 @@ const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChord
 export const isListening = (t: DrillTemplate): boolean => LISTENING_KINDS.includes(t.recipe.kind);
 /** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
 export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
+/** A piece to learn, not a drill: a reward, kept out of sessions and the skill map. */
+export const isPiece = (t: DrillTemplate): boolean => t.recipe.kind === 'piece';
 /**
  * Drills unlock along lines that run side by side: playing, listening, sight-reading and touch. A drill with no
  * `requires` follows the drill before it on its own line.
@@ -303,6 +309,11 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     }
     case 'hearTouch': return { ...HEAR_TOUCH[recipe.level], kind: 'sequence' };
     case 'sightRead': return { title: `Sight-reading in ${k} ${mode}: ${SIGHT_NAME[recipe.level]}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
+    case 'piece': {
+      const p = pieceById(recipe.piece);
+      if (!p) return { title: recipe.piece, what: 'a piece', kind: 'sequence' };
+      return { title: p.title, what: `${p.composer}${p.arranged ? `, ${p.arranged}` : ''} · ${p.bpm} bpm`, kind: 'sequence' };
+    }
   }
 }
 
@@ -559,6 +570,17 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = stepsFromVoices([melody, voice(tune.left, 'L'), voice(tune.right, 'R')], at);
       time = tune.time;
       if (tune.marks) expression = expressionOf(tune.marks, steps, melody.map((n) => n.at), (i) => tune.hands?.[i] ?? alone);
+      break;
+    }
+    // A piece: each hand's part a voice, as written, with its marks.
+    case 'piece': {
+      const p = pieceById(recipe.piece);
+      if (!p) throw new Error(`No piece ${recipe.piece}`);
+      const parts = writtenParts(p), played: Hand[] = hand === 'B' ? ['R', 'L'] : [hand];
+      const voices = played.flatMap((h) => (parts[h] ? [partVoice(parts[h], h)] : []));
+      steps = stepsFromVoices(voices, Math.max(...played.map((h) => parts[h]?.beats ?? 0)));
+      time = parseTime(p.time);
+      expression = partsExpression(parts, played, steps);
       break;
     }
   }

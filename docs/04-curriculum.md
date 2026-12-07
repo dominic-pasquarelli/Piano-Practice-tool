@@ -22,6 +22,30 @@ It should be reviewed by a piano teacher before much of it is built out.
 
 Stages overlap in practice: once stage 3 opens, sessions mix review from 1 and 2.
 
+## Pieces
+
+Each stage test, once passed, opens a few pieces that use what the stage taught (the Pieces screen). They are optional:
+never in a session, never in a test, never a prerequisite. They stay open if a later refresh sends the stage back.
+Each opens in Practice like a drill, with every hand it has: right, left, and hands together where both parts are written.
+
+| After stage | Pieces | What they use |
+| --- | --- | --- |
+| 0 | Hot Cross Buns, Mary Had a Little Lamb | Finger numbers and the C position, each hand alone |
+| 1 | Ode to Joy (theme), Lightly Row, Jingle Bells (chorus) | Five-finger patterns in C and G; a held left hand under the tune |
+| 2 | Twinkle, Twinkle, Little Star (in D), Joy to the World | A key signature, a stretch out of position, the C major scale coming down |
+| 3 | Au clair de la lune | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position |
+
+- **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
+  note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
+- **From stage 4: real short pieces as written** (the plan: Türk, Czerny, Gurlitt, Beyer, Schumann op. 68,
+  Minuet in G, Clementi op. 36 no. 1), from public-domain or CC BY editions such as the Mutopia Project.
+- **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
+  `pieceProblems` refuses a CC BY piece without both.
+
+Pieces are written as text in `packages/curriculum/src/pieceCatalog.ts`, one line per hand (the notation is in
+`pieces.ts` and HANDOFF). A unit test checks every piece: each bar adds up, the hands are the same length, no key is held
+by both hands at once, slurs and hairpins close, and the drills it says it uses exist.
+
 ## Fingering reference (seed data for `packages/fingering`)
 
 Finger 1 is the thumb on both hands.

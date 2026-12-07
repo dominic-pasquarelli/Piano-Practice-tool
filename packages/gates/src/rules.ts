@@ -88,6 +88,9 @@ export function testSet(spec: GateSpec): (SkillRef & { skill: string })[] {
 export const gateBefore = (stage: number, gates: GateSpec[] = GATES): GateSpec | undefined =>
   gates.filter((g) => g.stage < stage).sort((a, b) => b.stage - a.stage)[0];
 
+/** True once a stage's test has been passed, even if it was sent back since: what passing it opened stays open. */
+export const stagePassed = (stage: number, book: GateBook): boolean => book.gates[stage]?.passedAt != null;
+
 /** True once a stage's new skills may be offered: stage 0 always, later ones once the test before them was passed. */
 export function stageOpen(stage: number, book: GateBook, gates: GateSpec[] = GATES): boolean {
   const before = gateBefore(stage, gates);
