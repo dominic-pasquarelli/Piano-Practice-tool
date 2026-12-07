@@ -1,5 +1,5 @@
 import { type ReactElement, memo } from 'react';
-import type { ExpectedNote, Expression, Step, StepStatus, TimeSignature, Voice } from '@ppt/exercise-engine';
+import type { ExpectedNote, Expression, Ornament, Step, StepStatus, TimeSignature, Voice } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 import { type NoteValue, noteValue, restValue } from './rhythm';
@@ -23,7 +23,10 @@ export interface StaffProps {
   time?: TimeSignature;
   /** Beats before the first bar line, when the music starts with an upbeat (a pickup). */
   pickup?: number;
-  /** How to play it: dynamics and hairpins between the staves, slurs over a hand's notes, staccato dots and accents. */
+  /**
+   * How to play it: dynamics and hairpins between the staves, slurs over a hand's notes, staccato dots and accents;
+   * ornaments over a note and grace notes before it, small, with room made for them.
+   */
   expression?: Expression;
 }
 
@@ -164,6 +167,35 @@ export function voiceRestY(bottom: number, beats: number, voice: Voice | undefin
   return bottom + lift;
 }
 
+/**
+ * Where grace notes go, as distances left of their note's centre: the last a little clear of the note's left edge
+ * (`mainLeft` from its centre: its notehead, or its accidental), each before it further left, with room for its
+ * accidental (`accs`). `span`: how far left of the note's centre the first one's accidental, or head, reaches.
+ */
+export function graceOffsets(mainLeft: number, accs: boolean[]): { at: number[]; span: number } {
+  const at: number[] = [];
+  let cur = mainLeft + 6;
+  for (let k = accs.length - 1; k >= 0; k--) {
+    at[k] = cur;
+    cur += GRACE_DX + (accs[k] ? GRACE_ACC : 0);
+  }
+  return { at, span: (at[0] ?? 0) + 4 + (accs[0] ? GRACE_ACC + 1 : 0) };
+}
+/** Grace notes' spacing, the room an accidental before one takes, and their stems' length. */
+const GRACE_DX = 9, GRACE_ACC = 7, GRACE_STEM = 17;
+type Grace = NonNullable<Expression['graces']>[number];
+
+/**
+ * An ornament's sign, centred at `x`, `y`: a trill's "tr" is text (see `Staff`); a short trill a zigzag, a mordent
+ * the zigzag with a stroke through it, a turn an S on its side.
+ */
+export function ornamentPath(kind: Exclude<Ornament, 'trill'>, x: number, y: number): string {
+  const zig = `M${x - 7},${y + 2} l2.8,-4 l2.8,4 l2.8,-4 l2.8,4 l2.8,-4`;
+  if (kind === 'prall') return zig;
+  if (kind === 'mordent') return `${zig} M${x},${y - 5} L${x},${y + 5}`;
+  return `M${x - 8},${y + 1} C${x - 9},${y - 5} ${x - 3},${y - 5} ${x},${y} S${x + 9},${y + 5} ${x + 8},${y - 1}`;
+}
+
 /** A beamed note's stem: its direction and where it ends, and for the first of the group, the step whose stem the beam reaches. */
 interface Beam {
   up: boolean;
@@ -191,11 +223,32 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const slots = Math.max(c1 - c0, count);
   const sigCount = signatureLetters(signature).length;
   const timeX = sigCount ? SIG_X + sigCount * SIG_DX + 8 : 62;
-  const x0 = timeX + (time ? TIME_W : 0) - (sigCount ? 2 : 0), width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
-  /** The left edge and the centre of a column. */
-  const edge = (c: number): number => x0 + dx * (c - c0), mid = (c: number): number => edge(c) + dx / 2;
   const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - CLEF[h].bottomStep;   // 0 = bottom line
   const inLine = (s: Step, h: Hand, v: 0 | Voice): ExpectedNote[] => s.expect.filter((n) => n.hand === h && (n.voice ?? 0) === v);
+  const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
+  // Grace notes, before their note: how far left of its centre they go (clear of its accidental, or of the note's
+  // second, moved left), and the room each column on the page needs for them, past the bar line before it.
+  const graceAt = new Map((expression?.graces ?? []).map((g) => [markKey(g), g]));
+  const graceSpot = (g: Grace): { at: number[]; span: number } => {
+    const ns = inLine(all[g.step], g.hand, g.voice ?? 0), ps = ns.map((n) => posOf(n, g.hand));
+    const acc = ns.some((n) => writtenAccidental(n.spelling, signature) !== null), second = ps.some((p) => ps.includes(p + 1));
+    return graceOffsets((acc ? 18 : 6) + (second ? HEAD_W : 0), g.notes.map((n) => writtenAccidental(n, signature) !== null));
+  };
+  const pad = new Map<number, number>();
+  for (const g of graceAt.values()) {
+    if (g.step < first || g.step >= first + steps.length) continue;
+    const c = colOf(g.step);
+    pad.set(c, Math.max(pad.get(c) ?? 0, graceSpot(g).span - 12));
+  }
+  const padTotal = [...pad.values()].reduce((a, b) => a + b, 0);
+  const x0 = timeX + (time ? TIME_W : 0) - (sigCount ? 2 : 0), width = Math.max(460, x0 + slots * 30 + padTotal + 10), dx = (width - x0 - padTotal - 10) / slots;
+  /** The left edge and the centre of a column: each column as wide, and wider by the room its grace notes need. */
+  const edge = (c: number): number => {
+    let x = x0 + dx * (c - c0);
+    for (const [k, w] of pad) if (k >= c0 && k < c) x += w;
+    return x;
+  };
+  const mid = (c: number): number => edge(c) + (pad.get(c) ?? 0) + dx / 2;
   // A voice's rest, from its staff's bottom line: clear of the other voice's notes in its column.
   const restAt = new Map(layout.rests.map((r) => {
     const others = r.voice ? layout.parts.filter((q) => q.hand === r.hand && q.voice && q.voice !== r.voice && q.col === r.col)
@@ -219,7 +272,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
 
   if (current != null && current < steps.length) {
     const a = colOf(first + current), b = colOf(first + current + 1);
-    out.push(<rect key="cur" className="cur" x={edge(a) + 2} y={4} width={dx * (b - a) - 4} height={height - 8} rx={8} />);
+    out.push(<rect key="cur" className="cur" x={edge(a) + 2} y={4} width={edge(b) - edge(a) - 4} height={height - 8} rx={8} />);
   }
   for (const h of hands) {
     const bottom = bottoms[h]!;
@@ -301,7 +354,6 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const reach = up ? { top: mid3 - 7, bottom: -Infinity } : { top: Infinity, bottom: mid3 + 7 };
     for (const a of at) tupletReach.set(`${t.hand}${v}:${a.i}`, reach);
   }
-  const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
   const staccato = new Set(expression?.staccato.map(markKey));
   const accents = new Set(expression?.accents.map(markKey));
   /**
@@ -321,6 +373,8 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const off = markOffsets(key, up ? Math.min(...ps) : Math.max(...ps));
     return Math.max(0, accents.has(key) ? off.accent + 4 : 0, staccato.has(key) ? off.dot + 2 : 0);
   };
+  /** Ornaments on this page, where each goes: over its note, or under a lower voice's, outside the staff. */
+  const ornamentAt = new Map<string, { kind: Ornament; y: number }>();
   /**
    * How far a hand's notes at a step reach up (`top`) and down (`bottom`), in one voice (`v`) or all it has there:
    * the stem's end on its side, and on the notehead's side its staccato dot or accent, or at least `pad` past the head.
@@ -332,11 +386,48 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
       const reach = Math.max(pad, markReach(`${h}${v}:${step}`, ps, up)), tup = tupletReach.get(`${h}${v}:${step}`);
       const e = up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end };
+      const orn = ornamentAt.get(`${h}${v}:${step}`);
+      if (orn) { e.top = Math.min(e.top, orn.y - 8); e.bottom = Math.max(e.bottom, orn.y + 8); }
       return [tup ? { top: Math.min(e.top, tup.top), bottom: Math.max(e.bottom, tup.bottom) } : e];
     });
     return each.length ? { top: Math.min(...each.map((e) => e.top)), bottom: Math.max(...each.map((e) => e.bottom)) } : null;
   };
 
+  for (const o of expression?.ornaments ?? []) {
+    if (o.step < first || o.step >= first + steps.length) continue;
+    const v = o.voice ?? 0, e = extent(o.hand, o.step, 5, v), bottom = bottoms[o.hand];
+    if (!e || bottom == null) continue;
+    ornamentAt.set(markKey(o), { kind: o.kind, y: v === 2 ? Math.max(e.bottom + 10, bottom + 10) : Math.min(e.top - 9, bottom - 4 * GAP - 9) });
+  }
+  /**
+   * Grace notes before a note at `x`, small: stems up (down in a lower voice), one with a flag (and a stroke through
+   * it, for an acciaccatura), more beamed as sixteenths.
+   */
+  const graceNotes = (h: Hand, v: 0 | Voice, g: Grace, x: number, k0: string): ReactElement[] => {
+    const out: ReactElement[] = [], { at } = graceSpot(g), up = v !== 2, s = up ? -1 : 1;
+    const ps = g.notes.map((n) => staffStep(n) - CLEF[h].bottomStep), xs = at.map((d) => x - d), ys = ps.map((p) => yOf(p, h));
+    const one = g.notes.length === 1, end = up ? Math.min(...ys) - GRACE_STEM : Math.max(...ys) + GRACE_STEM;
+    g.notes.forEach((n, k) => {
+      const cx = xs[k], cy = ys[k], p = ps[k], sx = cx - s * 3.8;
+      for (let q = -2; q >= p; q -= 2) out.push(<line key={`${k0}ga${k}${q}`} className="ledger grace" x1={cx - 6} x2={cx + 6} y1={yOf(q, h)} y2={yOf(q, h)} />);
+      for (let q = 10; q <= p; q += 2) out.push(<line key={`${k0}gb${k}${q}`} className="ledger grace" x1={cx - 6} x2={cx + 6} y1={yOf(q, h)} y2={yOf(q, h)} />);
+      out.push(<ellipse key={`${k0}gh${k}`} className="head grace" cx={cx} cy={cy} rx={3.9} ry={2.9} transform={`rotate(-20 ${cx} ${cy})`} />);
+      const acc = writtenAccidental(n, signature);
+      if (acc !== null) out.push(<text key={`${k0}gx${k}`} className="acc grace" x={cx - 5} y={cy + 3.5}>{acc === 0 ? '♮' : accidentalSign(acc)}</text>);
+      const tip = one ? cy + s * GRACE_STEM : end;
+      out.push(<line key={`${k0}gs${k}`} className="stem grace" x1={sx} x2={sx} y1={cy} y2={tip} />);
+      if (one) {
+        out.push(<path key={`${k0}gf`} className="flag" d={up ? `M${sx},${tip} c1,4 6,5 5,11 c0,-4 -2,-6 -5,-7 z` : `M${sx},${tip} c1,-4 6,-5 5,-11 c0,4 -2,6 -5,7 z`} />);
+        if (g.slash) out.push(<line key={`${k0}gsl`} className="stem grace" x1={sx - 4} x2={sx + 6} y1={tip - s * 11} y2={tip - s * 3} />);
+      }
+    });
+    if (!one) {
+      const x1 = xs[0] - s * 3.8, x2 = xs[xs.length - 1] - s * 3.8;
+      out.push(<line key={`${k0}gb1`} className="beam grace" x1={x1} x2={x2} y1={end} y2={end} />,
+        <line key={`${k0}gb2`} className="beam grace" x1={x1} x2={x2} y1={end - s * 4} y2={end - s * 4} />);
+    }
+    return out;
+  };
   /**
    * One line's notes at a column (a hand's, or one of its voices'), written `beats` long. The first part of a note has
    * its accidentals (and a staccato dot or an accent, on the notehead's side); a part tied from an earlier one
@@ -356,6 +447,13 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
         const cy = y(p) + side * off.accent;
         hp.push(<path key={`${k0}acc`} className="accent" d={`M${x - 5},${cy - 3.5} L${x + 5},${cy} L${x - 5},${cy + 3.5}`} />);
       }
+      const orn = ornamentAt.get(key), grace = graceAt.get(key);
+      if (orn) {
+        hp.push(orn.kind === 'trill'
+          ? <text key={`${k0}orn`} className="orn" x={x} y={orn.y + 4.5}>tr</text>
+          : <path key={`${k0}orn`} className="orn" d={ornamentPath(orn.kind, x, orn.y)} />);
+      }
+      if (grace) hp.push(...graceNotes(h, v, grace, x, k0));
     }
     const shift = secondOffsets(ps, up);
     const anyLeft = shift.some((d) => d < 0);

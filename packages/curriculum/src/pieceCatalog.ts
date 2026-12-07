@@ -132,10 +132,10 @@ export const PIECES: Piece[] = [
     parts: {
       R: {
         thumb: 'G4',
-        notes: 'D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1 D5 E5 F#5 | G5:4 G4-1 G4 | C5 D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | F#4:4-2 G4:8-1 A4 B4 G4 | A4:2. |'
-          + ' D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1 D5 E5 F#5 | G5:4 G4-1 G4 | C5 D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | A4:4-3 B4:8 A4 G4 F#4 | G4:2. |'
+        notes: 'D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1\\mordent D5 E5 F#5 | G5:4 G4-1 G4 | C5\\mordent D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | F#4:4-2 G4:8-1 A4 B4 G4 | {B4}A4:2. |'
+          + ' D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1\\mordent D5 E5 F#5 | G5:4 G4-1 G4 | C5\\mordent D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | A4:4-3 B4:8 A4 G4 F#4 | G4:2. |'
           + ' B5:4-5 G5:8 A5 B5 G5 | A5:4 D5:8-1 E5 F#5 D5 | G5:4 E5:8 F#5 G5 D5 | C#5:4-3 B4:8 C#5 A4:4 | A4:8 B4 C#5 D5-1 E5 F#5 | G5:4 F#5 E5 | F#5 A4-1 C#5 | D5:2. |'
-          + ' D5:4-5 G4:8-2 F#4 G4:4 | E5-5 G4:8-2 F#4 G4:4 | D5-5 C5 B4 | A4:8-3 G4 F#4 G4 A4:4 | D4:8-1 E4 F#4 G4-1 A4 B4 | C5:4 B4 A4 | B4:8 D5 G4:4-2 F#4 | <B3-1 D4-2 G4-5>:2. |',
+          + ' D5:4-5 G4:8-2 F#4 G4:4 | E5-5 G4:8-2 F#4 G4:4 | D5-5 C5 B4 | A4:8-3 G4 F#4 G4 A4:4 | D4:8-1 E4 F#4 G4-1 A4 B4 | C5:4 B4\\prall A4 | B4:8 D5 G4:4-2 F#4 | <B3-1 D4-2 G4-5>:2. |',
       },
       L: {
         thumb: 'D4',
@@ -151,7 +151,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.ly', licence: 'Public domain',
     },
     about: 'Long thought to be by Bach, it was written by the Dresden organist Christian Petzold and copied into the notebook Bach gave his wife. Its chords are the key\'s own: G, C and D. The right hand moves like a scale, the thumb passing under and the fingers crossing over: play the fingers marked.',
-    changes: ['The ornaments (mordents in bars 3, 5, 11 and 13, a trill in bar 30) and the grace note in bar 8 are left out.', 'Each half is played once, not repeated.'],
+    changes: ['Each half is played once, not repeated.'],
   },
 
   // Stage 4: F major, a turn written out in triplets; the second half visits D minor.
@@ -160,14 +160,14 @@ export const PIECES: Piece[] = [
     parts: {
       R: {
         thumb: 'C5',
-        notes: 'C5:4 D5:16 E5 F5:8 E5:4 | F5:8t( E5 D5) C5:2 | D5:8t-3 Eb5 D5 C5 D5 C5 Bb4 C5 Bb4 | A4:2-3 G4:4 |'
+        notes: 'C5:4 D5:16 E5 F5:8 E5:4 | F5:8t( E5 D5) C5:2 | D5:8t-3 Eb5 D5 C5 D5 C5 Bb4 C5 Bb4 | {Bb4}A4:2-3 G4:4 |'
           + ' A4:8 C5 F4 C5 G4 C5 | A4 C5 Bb4 C5 G4 C5 | A4 C5 F4 C5 G4 C5 | A4 C5 Bb4 C5 G4 C5 |'
-          + ' A4-1 C5-2 D5 E5 F5 D5 | C5 B4 A4-3 G4 C5:16-4( D5 C5 B4) | C5:8-1 F5 E5:4 D5:16 C5 D5:8 | C5:2. |'
-          + ' G5:4 F5:8 E5 F5 D5 | E5-1 G5 Bb5:4 r | A5 G5:8 F5 E5 D5-2 | C#5:2. |'
+          + ' A4-1 C5-2 D5 E5 F5 D5 | C5 B4 A4-3 G4 C5:16-4( D5 C5 B4) | C5:8-1 F5 E5:4 D5:16\\trill C5 D5:8 | C5:2. |'
+          + ' G5:4 F5:8 E5 F5 D5 | E5-1 G5 Bb5:4 r | A5 G5:8 F5 E5 D5-2 | {D5}C#5:2. |'
           + ' C#5:8 D5 E5 C#5 D5 E5 | A4:4-1 A4 A4 | C#5:8 D5 E5 C#5 D5 E5 | G4:4-1 G4 G4 |'
           + ' C#5:8-3 D5 E5 C#5 D5 E5 | A4-2 D5 C5 Bb4 A4 G4 | F4:4-3 G4 E4 | D4:8 r r:2 |'
           + ' C5:8-1 F5 E5 F5 Eb5 F5 | A5-5 F5-4 D5 F5 C5 F5 | D5 G5 F#5 G5 F5 G5 | Bb5-5 G5-3 E5 G5 C5-3 Bb4 |'
-          + ' A4 F5-3 G5 A5 G5 F5 | Bb4-1 G5-3 A5 Bb5 A5 G5 | C5-1 C6-5 Bb5 A5 G5 A5 | F5:2. |',
+          + ' A4 F5-3 G5 A5 G5 F5 | Bb4-1 G5-3 A5 Bb5 A5 G5 | C5-1 C6-5 Bb5 A5 G5 A5 | {G5}F5:2. |',
       },
       L: {
         thumb: 'C4',
@@ -188,7 +188,6 @@ export const PIECES: Piece[] = [
     },
     about: 'In bars 2 and 3 the right hand plays triplets: three notes in the time of two, even across the beat, with a small 3 over them. In bars 5 to 8 it keeps coming back to C between the notes of each chord. The second half goes to D minor (the C sharps) before coming home to F.',
     changes: [
-      'The grace notes in bars 4, 16 and 32 (B flat before A, D before C sharp, G before F) and the trill in bar 11 are left out.',
       'In bar 24 the right hand lets go of its D after an eighth, for the left hand to play the same key; the edition holds it for the bar.',
       'Each half is played once, not repeated.',
     ],
@@ -200,10 +199,10 @@ export const PIECES: Piece[] = [
     parts: {
       R: {
         thumb: 'Eb5',
-        notes: 'Bb5:4 A5 G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | Eb5:4-4 F5:8 Eb5 D5 C5 | D5:4 Eb5:8 D5 C5 Bb4 | C5:4 D5:8 C5 Bb4 C5 | A4:2.-1 |'
-          + ' Bb5:4-5 A5 G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | F5:4-4 G5:8 F5 Eb5 D5 | Eb5:4 F5:8 Eb5 D5 C5 | D5:4 G5 C5 | <D4-1 F4-2 Bb4-5>:2. |'
-          + ' D5:4-3 Bb4:8 C5 D5 E5 | F5:4-1 G5 A5 | Bb5 G5:8 A5 Bb5 G5 | A5:4 G5:8 A5 F5:4 | F4:8-1 G4 A4 Bb4-1 C5 D5 | Eb5:4 D5 C5 | F5 Bb4-2 A4 | Bb4:2. |'
-          + ' G4:4-1 D5:8 C5 D5:4 | G4 Eb5:8-5 D5 Eb5:4 | G4:8-1 D5 F#4-1 C5 G4 Bb4 | A4:2 r:4 | D4:8-1 E4 F#4 G4-1 A4 Bb4 | C5:4 Bb4 A4 | Bb4:8 C5:16 D5 G4:4-2 F#4 | <Bb3-1 D4-2 G4-5>:2. |',
+        notes: 'Bb5:4 A5 G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | Eb5:4-4 F5:8 Eb5 D5 C5 | D5:4 Eb5:8 D5 C5 Bb4 | C5:4 D5:8 C5 Bb4 C5 | A4:2.-1\\prall |'
+          + ' Bb5:4-5 A5\\prall G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | F5:4-4\\mordent G5:8 F5 Eb5 D5 | Eb5:4 F5:8 Eb5 D5 C5 | D5:4 G5 C5\\prall | <D4-1 F4-2 Bb4-5>:2. |'
+          + ' D5:4-3 Bb4:8 C5 D5 E5 | F5:4-1 G5 A5 | Bb5 G5:8 A5 Bb5 G5 | A5:4 G5:8 A5 F5:4 | F4:8-1 G4 A4 Bb4-1 C5 D5 | Eb5:4 D5\\mordent C5 | F5 Bb4-2 A4 | Bb4:2. |'
+          + ' G4:4-1 D5:8 C5 D5:4 | G4 Eb5:8-5 D5 Eb5:4 | G4:8-1 D5 F#4-1 C5 G4 Bb4 | A4:2 r:4 | D4:8-1 E4 F#4 G4-1 A4 Bb4 | C5:4 Bb4 A4 | Bb4:8\\prall C5:16 D5 G4:4-2 F#4 | <Bb3-1 D4-2 G4-5>:2. |',
       },
       L: {
         thumb: 'G3',
@@ -219,7 +218,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh115/anna-magdalena-05/anna-magdalena-05.ly', licence: 'Public domain',
     },
     about: 'The partner of the Minuet in G, in G minor. The first half ends in B flat major, the key that shares its notes; the second comes home through C minor. Listen for the F sharp and E natural near the end: the minor scale rising.',
-    changes: ['The ornaments (short trills in bars 8, 9, 15 and 31, mordents in bars 13 and 22) are left out.', 'Each half is played once, not repeated.'],
+    changes: ['Each half is played once, not repeated.'],
   },
 
   // Stage 5: a second minuet in G, both hands leaping through the chord; the second half visits E minor.
@@ -329,14 +328,14 @@ export const PIECES: Piece[] = [
         notes: 'E4:4 | A4:8.-2 B4:16 C5:4 B4 | C5 A4 E5-5~ | E5 E5:8-4 D5 C5 B4 | C5:4 A4-1 F5-5~ | F5 E5 D#5 | E5 B4 E5~ | E5 D5 C#5 |'
           + ' D5 A4-1 D5~ | D5 C5 B4 | C5 G4-1 C5 | B4:8-2 C5 D5 B4 F5-5 A4-3 | G#4:2 G4:4-1 |'
           + ' C5:8.-2 D5:16 E5:4 D5 | E5 C5 G5-5~ | G5 G5:8-4 F5 E5 D5 | E5:4 C5-1 A5-5~ | A5 G5 F#5 | G5 D5 E5 | F5 D5:2 | C5-1 E5:4-1 |'
-          + ' F5 F#5:4.-3 E5:16 F#5 | G5:4 D5 F#5-2 | G5 G#5:4.-4 F#5:16 G#5 | A5:4 E5 A5 | F5 E5 D5 | E5 E4-1 A4-2 | D5 B4:2 | A4 |',
+          + ' F5 F#5:4.-3\\trill E5:16 F#5 | G5:4 D5 F#5-2 | G5 G#5:4.-4\\trill F#5:16 G#5 | A5:4 E5 A5 | F5 E5 D5 | E5 E4-1 A4-2 | D5 B4:2\\trill | A4 |',
       },
       L: {
         thumb: 'B3',
         notes: 'r:4 | r r E3-5 | A3:8.-4 B3:16 C4:4 B3 | C4 A3 E4-1~ | E4 E4:8 D4 C4 B3 | A3:4 A3 A3 | G#3-3 G#3 G#3 | G3 G3 G3 |'
           + ' F#3 F#3 F#3 | F3 F3 F3 | E3 E3 E3 | D3-5 D3 D3 | E3-1 E2-5 r |'
           + ' r r G3-5 | C4:8.-4 D4:16 E4:4 D4 | E4 C4 G4-1~ | G4 G4:8 F4 E4 D4 | C4:4 C4 C4 | B3-2 G3 C4 | A3 F3 G3 | C3-1 C2-5 r |'
-          + ' r r A2-4 | Bb2 B2:8-2 A2:16 B2 C3:4 | B2 E2-5 B2 | C3-3 C#3:8-2 B2:16 C#3 A2:4 | D3-3 E3 F3 | C3:2 F3:4 | D3-2 E3-1 E2-5 | A2:2 |',
+          + ' r r A2-4 | Bb2 B2:8-2\\trill A2:16 B2 C3:4 | B2 E2-5 B2 | C3-3 C#3:8-2\\trill B2:16 C#3 A2:4 | D3-3 E3 F3 | C3:2 F3:4 | D3-2 E3-1 E2-5 | A2:2 |',
       },
     },
     together: true, uses: ['minor.updown', 'mprog.1451'],
@@ -345,7 +344,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh120/BWV-120/BWV-120.ly', licence: 'Public domain',
     },
     about: 'The left hand answers the right a bar later with the same tune, then walks down by half steps from A to D while the right hand climbs over it. The G sharp is the harmonic minor\'s raised seventh: it pulls up to A.',
-    changes: ['The trills (right hand bars 21, 23 and 27, left hand bars 22 and 24) are left out; the left hand\'s trill endings, written in 32nd notes, are played as sixteenths.', 'Each half is played once, not repeated.'],
+    changes: ['The left hand\'s trill endings in bars 22 and 24, written in 32nd notes, are played as sixteenths.', 'Each half is played once, not repeated.'],
   },
 
   // Stage 8: B flat major, a key from the widened set; the left hand walks in eighths under the tune.
@@ -354,9 +353,9 @@ export const PIECES: Piece[] = [
     parts: {
       R: {
         thumb: 'F4',
-        notes: 'Bb4:4-4 Bb4 F4:8. G4:16 | Eb4:2-3 D4:4 | C4 C5:4.-1( D5:16 Eb5) | A4:2-1 Bb4:4 |'
+        notes: 'Bb4:4-4 Bb4 F4:8. G4:16 | {F4}Eb4:2-3 D4:4 | C4 C5:4.-1( D5:16 Eb5) | {Bb4}A4:2-1 Bb4:4 |'
           + ' C5 F4-1 Eb5-5 | D5:8 C5 Bb4 A4 Bb4:4 | Eb5:16-3( F5 G5:8) F5 Eb5 D5 Eb5 | C5:2. |'
-          + ' A4:4-3 A4:8. Bb4:16 Bb4:8( A4:16 Bb4) | C5:4 Bb4:8 A4 G4 F4 | Bb4:4 A4:8 G4 A4 F4 | G4 F4 E4-3 D4 E4 C4 |'
+          + ' A4:4-3 A4:8. Bb4:16 Bb4:8\\trill( A4:16 Bb4) | C5:4 Bb4:8 A4 G4 F4 | Bb4:4 A4:8 G4 A4 F4 | G4 F4 E4-3 D4 E4 C4 |'
           + ' C4 D4 E4 F4-1 G4 A4 | Bb4:4-1 E5-3 E5:16( F5 G5:8) | C5:4 Bb4:8-3 A4 G4 A4 | F4:2.-1 |'
           + ' F4:4-1 Bb4-3 Bb4:16( C5 D5:8) | F4:4-1 C5-3 C5:16( D5 Eb5:8) | D5-3 F5 Eb5 D5 C5 Bb4 | A4:4-3 G4:8 A4 F4:4 |'
           + ' Bb4 Bb4 A4 | G4 F4:8 Eb4-3 D4:4 | Eb5-4 D5 C5 | Bb4:2. |',
@@ -378,8 +377,7 @@ export const PIECES: Piece[] = [
     },
     about: 'Two flats: B flat and E flat. The left hand keeps moving in eighths, often walking the scale, while the right hand sings over it. The first half ends in F major, the key a fifth up; the second climbs a C major scale (the E natural leading to F) and comes home.',
     changes: [
-      'The grace notes before the half notes in bars 2 and 4 (F before E flat, B flat before A) are left out.',
-      'The trill at the start of the second half is left out, and the two 32nd notes after it are played as sixteenths.',
+      'The two 32nd notes after the trill at the start of the second half are played as sixteenths.',
       'Each half is played once, not repeated; of the two endings of the first half, the second is played.',
     ],
   },
@@ -390,7 +388,7 @@ export const PIECES: Piece[] = [
     parts: {
       R: {
         thumb: 'C5',
-        notes: 'C5:4 C5 D5 | Eb5-1 Eb5 F5 | G5 G5 Ab5 | F#5:2 G5:4~ |'
+        notes: 'C5:4 C5 D5 | Eb5-1 Eb5 F5 | G5 G5 Ab5 | F#5:2\\trill G5:4~ |'
           + ' G5:8 Ab5 F5 E5 F5:4~ | F5:8 G5 Eb5-2 D5 Eb5:4 | C5:8-2 B4 C5:4 D5 | G4:2.-1 |'
           + ' G4:4 G4 Ab4 | Bb4:8 Ab4 G4 Ab4 Bb4:4 | C4-1 E4-2 G4:8t-3 Ab4 Bb4 | Ab4:8 G4 F4:2 |'
           + ' F4:4 F4 G4 | Ab4:8 G4 F4 G4 Ab4:4 | Bb3-1 D4-2 F4:8t-3 G4 Ab4 | G4:8 F4 Eb4:2 |'
@@ -413,7 +411,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh121/BWV-121/BWV-121.ly', licence: 'Public domain',
     },
     about: 'Three flats: B flat, E flat and A flat, with B natural, the raised seventh, leading home to C. Under the opening the left hand walks down by half steps, from D to G. In the second half the right hand climbs by half steps from G to the G above, while the left hand walks down beneath it.',
-    changes: ['The trill in bar 4 is left out.', 'Each half is played once, not repeated.'],
+    changes: ['Each half is played once, not repeated.'],
   },
 
   // Stage 8: E flat major, a march in cut time: triplets, thirds played as chords, and a marching bass.
@@ -425,13 +423,13 @@ export const PIECES: Piece[] = [
         notes: 'Eb4:8 G4 | Bb4:4-1 C5:8 D5 Eb5 Bb4 G5:4-5 | G5:8 F5 Eb5 D5 Eb5:4 <Ab4-3 C5> | <Ab4 C5> <G4 Bb4>:2 <F4 Ab4>:4 |'
           + ' G4:8t-3 F4 Eb4 Eb4:2 G5:4-5 | F5:8t Eb5 D5 D5:8 D5 D5 F5 Eb5 D5 | Eb5:8t D5 C5 C5:8 C5 C5 Eb5 D5 C5 |'
           + ' D5:8t-1 Eb5 F5 <D5 F5>:8 <D5 F5> <D5 F5> <D5 F5> Bb5-5 D5-2 | C5:8t D5 Eb5 <C5 Eb5>:8 <C5 Eb5> <C5 Eb5> <C5 Eb5> C6-5 Eb5-2 |'
-          + ' D5:8t Bb5-5 A5 G5 F5 Eb5 D5-3 C5 Bb4 C5:4 | Bb4:2. Bb4:8 D5 | F5:4 Eb5:8 D5 C5 Bb4 Ab5:4-5 |'
-          + ' Ab5 G5:2 G4:4-1 | Eb5:8t-3 D5 C5 F5-3 Eb5 D5 G5-3 F5 Eb5 Ab5:8 C5-1 | C5:4-3 B4:2 G4:8-1 G4 | B4 G4 D5 G4 G4-2 F4 F4 F4 |'
-          + ' B4-3 G4 D5 F4-2 F4 Eb4 C5-1 Eb5 | G5 C5 F5:8t Eb5 D5 D5:2 | C5:2. Eb5:8 D5 | Eb5 Bb4-1 G5:2-5 Db5:4 |'
-          + ' Db5 C5:2 D5:4 | Eb5:8t-1 F5 G5 Ab5 G5 F5 G5 F5 Eb5 Bb5:8 Eb5 | D5:8t-3 C5 Bb4 Bb4:2 Ab4:4-2 |'
+          + ' D5:8t Bb5-5 A5 G5 F5 Eb5 D5-3 C5 Bb4 C5:4\\trill | Bb4:2. Bb4:8 D5 | F5:4 Eb5:8 D5 C5 Bb4 Ab5:4-5 |'
+          + ' Ab5\\trill G5:2 G4:4-1 | Eb5:8t-3 D5 C5 F5-3 Eb5 D5 G5-3 F5 Eb5 Ab5:8 C5-1 | C5:4-3\\trill B4:2 G4:8-1 G4 | B4 G4 D5 G4 G4-2 F4 F4 F4 |'
+          + ' B4-3 G4 D5 F4-2 F4 Eb4 C5-1 Eb5 | G5 C5 F5:8t Eb5 D5 D5:2\\trill | C5:2. Eb5:8 D5 | Eb5 Bb4-1 G5:2-5 Db5:4 |'
+          + ' Db5\\trill C5:2 D5:4 | Eb5:8t-1 F5 G5 Ab5 G5 F5 G5 F5 Eb5 Bb5:8 Eb5 | D5:8t-3 C5 Bb4 Bb4:2 Ab4:4-2 |'
           + ' G4:8t Ab4 Bb4 <G4 Bb4>:8 <G4 Bb4> <G4 Bb4> <G4 Bb4> Eb5-5 G4-2 | F4:8t G4 Ab4 <F4 Ab4>:8 <F4 Ab4> <F4 Ab4> <F4 Ab4> F5-5 Ab4-2 |'
           + ' G4:8t Ab4 Bb4 <G4 Bb4>:8 <G4 Bb4> G5-5 Bb4-4 Ab4 G4 | F4:8t G4 Ab4 <F4 Ab4>:8 <F4 Ab4> F5-5 Ab4-3 G4 F4 |'
-          + ' G4:8t-2 Eb5-5 D5 C5 Bb4 Ab4 G4-3 F4 Eb4 F4:4 | Eb4:2. |',
+          + ' G4:8t-2 Eb5-5 D5 C5 Bb4 Ab4 G4-3 F4 Eb4 F4:4\\trill | Eb4:2. |',
       },
       L: {
         thumb: 'Ab3',
@@ -453,7 +451,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh127/BWV-127/BWV-127.ly', licence: 'Public domain',
     },
     about: 'A march in cut time: count two half-note beats a bar. Many bars start with a triplet, three eighths in the time of two. The right hand plays thirds as chords and repeats them over a marching bass. The second half goes to C minor, then comes home to E flat.',
-    changes: ['The trills (bars 9, 12, 14, 17, 20 and 27) are left out.', 'Each half is played once, not repeated.'],
+    changes: ['Each half is played once, not repeated.'],
   },
 
   // Stage 8: a sonatina: scales and broken chords in both hands, the theme coming back an octave lower.

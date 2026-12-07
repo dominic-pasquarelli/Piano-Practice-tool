@@ -4,7 +4,8 @@ import type { LyEvent, LyMarks, LyMusic, LyNotice, LyPitch } from './read';
  * Writing read LilyPond in the app's piece notation (`parsePart` in @ppt/curriculum): one hand's part, bar by bar.
  * Notes that cross a bar line are split and tied, slurs and ties that do not close are dropped, dynamics the app
  * does not judge are brought to the nearest it does, and everything changed is listed with its bar, for the piece's
- * notes on how it was set. Two voices in the hand are written `<< upper // lower >>`.
+ * notes on how it was set. Two voices in the hand are written `<< upper // lower >>`; ornaments after their note
+ * (`\trill`), grace notes in braces before it (`{Bb4}A4:2`, `{/Bb4}` slashed).
  */
 
 export interface WrittenText {
@@ -54,7 +55,7 @@ export function barAt(music: LyMusic, at: number): number {
 
 type ChangeKind = LyNotice['kind'] | 'tie' | 'slur' | 'dynamic' | 'sforzando' | 'short';
 const KIND_TEXT: Record<ChangeKind, string> = {
-  ornament: 'ornaments left out', 'grace note': 'grace notes left out', voices: 'more than two voices played as one line',
+  ornament: 'ornaments other than trills, mordents and turns left out', 'grace note': 'grace notes with no note after them, or in chords, left out', voices: 'more than two voices played as one line',
   tuplet: 'tuplets other than triplets (not writable here)', repeat: 'repeats played once', 'bar check': 'bar checks that failed',
   'time change': 'time changes left out', partial: 'a mid-piece upbeat that does not fit', 'unknown command': 'commands not read',
   tie: 'ties to a different note dropped', slur: 'slurs that did not close dropped', dynamic: 'dynamics brought to p, mp, mf or f',
@@ -81,8 +82,9 @@ export function writePart(music: LyMusic): WrittenText {
 
   let length = 0;
   const token = (ev: LyEvent, beats: number, text: string, first: boolean, tie: boolean): string => {
-    let out = ev.pitches.length === 0 ? 'r' : ev.pitches.length === 1 ? pitchText(ev.pitches[0])
-      : `<${[...ev.pitches].sort((a, b) => a.octave * 7 + a.letter - (b.octave * 7 + b.letter) || a.alter - b.alter).map((p) => pitchText(p) + (p.finger ? `-${p.finger}` : '')).join(' ')}>`;
+    const graces = first && ev.graces ? `{${ev.graces.slash ? '/' : ''}${ev.graces.pitches.map(pitchText).join(' ')}}` : '';
+    let out = graces + (ev.pitches.length === 0 ? 'r' : ev.pitches.length === 1 ? pitchText(ev.pitches[0])
+      : `<${[...ev.pitches].sort((a, b) => a.octave * 7 + a.letter - (b.octave * 7 + b.letter) || a.alter - b.alter).map((p) => pitchText(p) + (p.finger ? `-${p.finger}` : '')).join(' ')}>`);
     if (Math.abs(beats - length) > EPS) { out += `:${text}`; length = beats; }
     if (first && ev.pitches.length) out += marksText(ev.pitches.length === 1 ? { finger: ev.pitches[0].finger, ...ev.marks } : { ...ev.marks, finger: undefined });
     if (tie) out += '~';
@@ -151,6 +153,7 @@ function marksText(m: LyMarks): string {
   let out = m.finger ? `-${m.finger}` : '';
   if (m.staccato) out += '-.';
   if (m.accent) out += '->';
+  if (m.ornament) out += `\\${m.ornament}`;
   if (m.slurStart) out += '(';
   if (m.slurEnd) out += ')';
   if (m.dynamic) out += `\\${m.dynamic}`;

@@ -79,10 +79,16 @@ describe('reading LilyPond', () => {
     expect(changes("\\relative c' { c4\\ff d\\sfz e\\pp f }")).toEqual(['dynamics brought to p, mp, mf or f: bar 1', 'sforzandos played as accents: bar 1']);
   });
 
-  it('leaves out grace notes and ornaments, saying where; a written-out trill ending is played in sixteenths', () => {
-    const ly = "\\relative c'' { \\time 3/4 c4\\trill \\grace d8 c2 | b8.\\prall a32 b c4 r | d2.\\mordent | c2. }";
-    expect(notes(ly)).toBe('C5:4 C5:2 | B4:8 A4:16 B4 C5:4 r | D5:2. | C5 |');
-    expect(changes(ly)).toEqual(['ornaments left out: bar 1, bar 2, bar 3', 'grace notes left out: bar 1', 'notes shorter than a sixteenth played as sixteenths: bar 2']);
+  it('keeps trills, mordents, turns and grace notes, and leaves out the rest, saying where; a written-out trill ending is played in sixteenths', () => {
+    const ly = "\\relative c'' { \\time 3/4 c4\\trill \\grace d8 c2 | b8.\\prall a32 b \\acciaccatura d8 c4 r | d2.\\mordent | \\grace <c e>8 c2.\\upprall | c4\\turn r \\grace d8 r4 }";
+    expect(notes(ly)).toBe('C5:4\\trill {D5}C5:2 | B4:8\\prall A4:16 B4 {/D5}C5:4 r | D5:2.\\mordent | C5 | C5:4\\turn r r |');
+    expect(changes(ly)).toEqual([
+      'ornaments other than trills, mordents and turns left out: bar 4',
+      'grace notes with no note after them, or in chords, left out: bar 4, bar 5',
+      'notes shorter than a sixteenth played as sixteenths: bar 2',
+    ]);
+    // Grace notes after a trill, before the next bar, go before the note after them; a trill with a wavy line is a trill.
+    expect(notes("\\relative c'' { \\time 2/4 g4\\startTrillSpan \\grace { f16[ g]\\stopTrillSpan } a4 | g2 }")).toBe('G4:4\\trill {F4 G4}A4 | G4:2 |');
   });
 
   it('reads past what only changes the page', () => {

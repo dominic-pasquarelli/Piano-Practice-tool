@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitMark, secondOffsets, signaturePositions, staffPage, tupletPart, wedgeOpen } from './Staff';
+import { fitMark, graceOffsets, ornamentPath, secondOffsets, signaturePositions, staffPage, tupletPart, wedgeOpen } from './Staff';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -68,5 +68,24 @@ describe('tupletPart', () => {
     expect(tupletPart([15, 16, 17], 0, 16)).toEqual({ on: [15], openStart: false, openEnd: true });
     expect(tupletPart([15, 16, 17], 16, 16)).toEqual({ on: [16, 17], openStart: true, openEnd: false });
     expect(tupletPart([3, 4, 5], 16, 16)).toBeNull();
+  });
+});
+
+describe('graceOffsets', () => {
+  it('puts grace notes left of their note, the last nearest, with room for each accidental', () => {
+    // A note with no accidental reaches 6 left of its centre; its grace note sits 6 further.
+    expect(graceOffsets(6, [false])).toEqual({ at: [12], span: 16 });
+    // Two, the first with a flat: the flat takes room before it.
+    expect(graceOffsets(6, [true, false])).toEqual({ at: [21, 12], span: 33 });
+    // Past the note's own accidental.
+    expect(graceOffsets(18, [false]).at).toEqual([24]);
+  });
+});
+
+describe('ornamentPath', () => {
+  it('draws a mordent as the short trill with a stroke through it, and a turn as one curve', () => {
+    expect(ornamentPath('mordent', 50, 20).startsWith(ornamentPath('prall', 50, 20))).toBe(true);
+    expect(ornamentPath('mordent', 50, 20)).toContain('M50,15 L50,25');
+    expect(ornamentPath('turn', 50, 20)).toMatch(/^M42,21 C/);
   });
 });

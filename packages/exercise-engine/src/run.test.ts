@@ -27,6 +27,18 @@ describe('wait mode', () => {
     r.noteOn(60, 0); r.noteOn(64, 0);
     expect([r.wrong, r.clean, r.results[0].clean]).toEqual([1, 0, false]);
   });
+  it('never counts an ornament\'s or grace note\'s keys wrong, at its step or just after it', () => {
+    // A grace note D before the E; a trill on the D (E and E flat above it, the D again).
+    const orn: Exercise = { ...ex, steps: [ex.steps[0], { ...ex.steps[1], spare: [62, 63, 64] }, { ...ex.steps[2], spare: [62] }] };
+    const r = new DrillRun(orn, { mode: 'wait', bpm: 60, loop: false });
+    r.noteOn(60, 0); r.noteOn(64, 0);
+    r.noteOff(60); r.noteOff(64);
+    expect(r.noteOn(64, 0)).toEqual([]);                       // the trill's upper note, before the D
+    expect(types(r.noteOn(62, 0))).toEqual(['step']);          // the D
+    expect(r.noteOn(63, 0)).toEqual([]);                       // the trill goes on while the E is due
+    expect(types(r.noteOn(61, 0))).toEqual(['wrong']);         // a key no ornament has
+    expect(r.results[0].clean).toBe(true);
+  });
   it('needs notes held together unless latched', () => {
     const r = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false });
     r.noteOn(60, 0); r.noteOff(60); r.noteOn(64, 0);

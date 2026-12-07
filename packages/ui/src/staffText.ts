@@ -1,4 +1,4 @@
-import { type Dynamic, type ExpectedNote, type Expression, type Step, type StepStatus, type TimeSignature, type Voice, timeName } from '@ppt/exercise-engine';
+import { type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { staffLayout } from './staffLayout';
@@ -16,13 +16,15 @@ export interface StaffText {
   time?: TimeSignature;
   /** Beats before the first bar line (an upbeat). */
   pickup?: number;
-  /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents. */
+  /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents, ornaments and grace notes. */
   expression?: Expression;
 }
 
 /** Dynamics and hairpins in words. */
 export const DYNAMIC_WORD: Record<Dynamic, string> = { p: 'piano', mp: 'mezzo piano', mf: 'mezzo forte', f: 'forte' };
 export const HAIRPIN_WORD = { cresc: 'crescendo', dim: 'diminuendo' } as const;
+/** Ornaments in words. */
+export const ORNAMENT_WORD: Record<Ornament, string> = { trill: 'trill', prall: 'short trill', mordent: 'mordent', turn: 'turn' };
 
 /** "a", "a and b", "a, b and c". */
 export function andList(words: string[]): string {
@@ -69,12 +71,12 @@ export function stepText(step: Step): string {
 }
 
 /**
- * A step's marks in words: a dynamic before its notes ("forte "), how they are touched after them (" staccato",
- * " accented", or with both hands playing " (right hand staccato)", " (both hands accented)"), and slurs and hairpins
- * beginning or ending there.
+ * A step's marks in words: a dynamic before its notes ("forte "), and grace notes ("grace note B flat 4 before "); how
+ * they are touched after them (" staccato", " accented", or with both hands playing " (right hand staccato)", " (both
+ * hands accented)"), ornaments (" (trill)", " (left hand mordent)"), and slurs and hairpins beginning or ending there.
  */
-function markWords(e: Expression | undefined, step: Step, i: number): { dynamic: string; touch: string; spans: string } {
-  if (!e) return { dynamic: '', touch: '', spans: '' };
+function markWords(e: Expression | undefined, step: Step, i: number): { dynamic: string; graces: string; touch: string; ornaments: string; spans: string } {
+  if (!e) return { dynamic: '', graces: '', touch: '', ornaments: '', spans: '' };
   const dyn = e.dynamics.find((d) => d.step === i), both = step.expect.some((n) => n.hand !== step.expect[0].hand);
   const onNote = (marks: { hand: Hand; step: number }[], word: string): string => {
     const hs = marks.filter((x) => x.step === i).map((x) => x.hand);
@@ -82,9 +84,13 @@ function markWords(e: Expression | undefined, step: Step, i: number): { dynamic:
     return !both ? ` ${word}` : hs.length > 1 ? ` (both hands ${word})` : ` (${handWord(hs[0])} hand ${word})`;
   };
   const span = (word: string, from: boolean, to: boolean): string => (from ? ` (${word} begins)` : '') + (to ? ` (${word} ends)` : '');
+  const whose = (h: Hand): string => (both ? `${handWord(h)} hand ` : '');
   return {
     dynamic: dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '',
+    graces: (e.graces ?? []).filter((g) => g.step === i)
+      .map((g) => `${whose(g.hand)}grace note${g.notes.length > 1 ? 's' : ''} ${g.notes.map(spokenPitchName).join(' ')} before `).join(''),
     touch: onNote(e.staccato, 'staccato') + onNote(e.accents, 'accented'),
+    ornaments: (e.ornaments ?? []).filter((o) => o.step === i).map((o) => ` (${whose(o.hand)}${ORNAMENT_WORD[o.kind]})`).join(''),
     spans: span('slur', e.slurs.some((x) => x.from === i), e.slurs.some((x) => x.to === i))
       + e.hairpins.map((h) => span(HAIRPIN_WORD[h.kind], h.from === i, h.to === i)).join(''),
   };
@@ -119,7 +125,7 @@ export function describeStaff({ steps, status, current, signature, first, count,
       const where = t.steps[0] === i ? 'begins' : t.steps[t.steps.length - 1] === i ? 'ends' : null;
       return where ? [` (${hands.length > 1 ? `${handWord(t.hand)} hand ` : ''}triplet ${where})`] : [];
     }).join('');
-    const note = m.dynamic + (groups.join(' and ') || 'rest') + m.touch + tied + triplet + m.spans + resting;
+    const note = m.dynamic + m.graces + (groups.join(' and ') || 'rest') + m.touch + m.ornaments + tied + triplet + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';

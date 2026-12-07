@@ -145,8 +145,26 @@ test.describe('Pieces', () => {
       for (const n of notes) await sendMidi(page, [0x90, n, 80]);
       for (const n of notes) await sendMidi(page, [0x80, n, 0]);
     }
-    await expect(staff).toHaveAttribute('aria-label', /Steps 17 to \d+ of \d+: C 5, B flat 4 \(triplet ends\), A 4/);
+    await expect(staff).toHaveAttribute('aria-label', /Steps 17 to \d+ of \d+: C 5, B flat 4 \(triplet ends\), grace note B flat 4 before A 4/);
     await expect(staff.locator('text.tuplet')).toHaveCount(1);
+    await expect(staff.locator('.head.grace')).toHaveCount(1);                    // bar 4's grace note, small, before its A
+  });
+
+  test('ornaments: shown over their notes and said in words, with the piece; playing them, or grace notes, is never wrong', async ({ app, page }) => {
+    await fakeMidi(page);
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([4]));
+    await page.reload();
+    await app.screen('Pieces');
+    const row = page.locator('.piece').filter({ has: page.locator('.piece-title b', { hasText: /^Minuet in G major$/ }) });
+    await row.locator('summary').click();
+    await expect(row.locator('.piece-changes')).toContainText('Its ornaments (a short trill, 4 mordents and a grace note) are shown on the staff but not checked');
+    await page.getByRole('group', { name: 'Practise Minuet in G major', exact: true }).getByRole('button', { name: 'Right hand' }).click();
+    const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /, C 5 \(mordent\), /);
+    await expect(staff.locator('path.orn')).toHaveCount(1);
+    await playPages(page, false);                                                // each grace note and ornament played as well
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.getByText(/126 of 126 steps clean · 0 wrong notes/)).toBeVisible();
   });
 
   test('a piece wider than 49 keys is played as written on a 61-key keyboard', async ({ app, page }) => {

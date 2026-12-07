@@ -96,3 +96,20 @@ describe('describeStaff with marks for how to play', () => {
     } })).toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (both hands staccato), F 4.');
   });
 });
+
+describe('ornaments and grace notes in words', () => {
+  const base: StaffText = { steps: cMajorUp, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 5 };
+  it('says grace notes before their note and an ornament after it, naming the hand when both play', () => {
+    const expression = {
+      dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [],
+      ornaments: [{ hand: 'R' as const, step: 1, kind: 'trill' as const }, { hand: 'R' as const, step: 3, kind: 'prall' as const }],
+      graces: [{ hand: 'R' as const, step: 2, notes: [{ ...parseNote('F'), octave: 4 }] }, { hand: 'R' as const, step: 4, notes: [{ ...parseNote('A'), octave: 4 }, { ...parseNote('Bb'), octave: 4 }] }],
+    };
+    expect(describeStaff({ ...base, expression })).toBe(
+      'Treble staff, no key signature. 5 steps: C 4, D 4 (trill), grace note F 4 before E 4, F 4 (short trill), grace notes A 4 B flat 4 before G 4.',
+    );
+    const together = [step(note(60, 'R', 1), note(48, 'L', 5))];
+    expect(describeStaff({ ...base, steps: together, count: 1, expression: { ...expression, ornaments: [{ hand: 'L', step: 0, kind: 'mordent' }], graces: [{ hand: 'R', step: 0, notes: [{ ...parseNote('D'), octave: 4 }] }] } }))
+      .toBe('Treble and bass staves, no key signature. 1 step: right hand grace note D 4 before chord C 3 C 4 (left hand mordent).');
+  });
+});

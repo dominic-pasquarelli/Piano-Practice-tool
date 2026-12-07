@@ -1,13 +1,14 @@
 /**
  * Reading the LilyPond that public-domain editions are typeset in (the Mutopia Project's .ly files), as far as a
- * piece for this app needs: one staff's music, read into timed notes, chords and rests with their marks. What it
- * cannot keep (grace notes, ornaments, a hand's third voice, repeats) is noted, with where, so a person can check
- * the result against the printed page.
+ * piece for this app needs: one staff's music, read into timed notes, chords and rests with their marks, ornaments
+ * and grace notes. What it cannot keep (grace notes it cannot place, ornaments other than trills, mordents and turns,
+ * a hand's third voice, repeats) is noted, with where, so a person can check the result against the printed page.
  *
  * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`), and
  * English and German ones when the file says so; lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
  * staccato, accents, fingering, dynamics and hairpins; `\partial`; `\repeat` (played through once, or unfolded);
- * `\grace` and its kin; `<< >>` voices; tuplets, scaled; and commands that only change how the page looks.
+ * `\grace` and its kin, put before the note after them; `\trill`, `\prall`, `\mordent` and `\turn`; `<< >>` voices;
+ * tuplets, scaled; and commands that only change how the page looks.
  */
 
 /** A note as written: its letter (0 is C), sharps (+) or flats (-), and octave (middle C is in octave 4). */
@@ -28,7 +29,11 @@ export interface LyMarks {
   hairpinStart?: 'cresc' | 'dim';
   hairpinEnd?: boolean;
   finger?: number;
+  /** A trill, a short trill (`\prall`), a mordent or a turn. */
+  ornament?: LyOrnament;
 }
+
+export type LyOrnament = 'trill' | 'prall' | 'mordent' | 'turn';
 
 /** A note, chord or rest (no pitches), at a time in quarter beats. Grace notes take no time. */
 export interface LyEvent {
@@ -38,7 +43,12 @@ export interface LyEvent {
   marks: LyMarks;
   tie?: boolean;
   spacer?: boolean;
+  /** A grace note, as read; put before the note after it (`graces`) once the music is read. */
   grace?: boolean;
+  /** A grace note written slashed (`\acciaccatura`, `\slashedGrace`). */
+  slash?: boolean;
+  /** Grace notes before it, one note each; `slash` when there is one and it is slashed. */
+  graces?: { pitches: LyPitch[]; slash?: boolean };
   /** In two voices of one hand, each with its own rhythm: 1 the upper, 2 the lower. A passage's events are together, the upper voice's first. */
   voice?: 1 | 2;
 }
@@ -86,8 +96,11 @@ const NAMES: Record<LyLanguage, Names> = {
 };
 const DURATION = /^(\d+)(\.*)(?:\*(\d+)(?:\/(\d+))?)?/;
 const DYNAMICS = new Set(['ppppp', 'pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'ffff', 'fp', 'sf', 'sff', 'sfz', 'sfp', 'fz', 'rfz', 'sp', 'spp']);
-const ORNAMENTS = new Set(['trill', 'prall', 'mordent', 'turn', 'reverseturn', 'prallprall', 'prallmordent', 'upprall', 'downprall', 'upmordent',
-  'downmordent', 'lineprall', 'pralldown', 'prallup', 'startTrillSpan', 'stopTrillSpan', 'arpeggio']);
+/** Ornaments kept, as the app writes them: a trill with a wavy line is a trill. */
+const SHOWN: Record<string, LyOrnament> = { trill: 'trill', startTrillSpan: 'trill', prall: 'prall', mordent: 'mordent', turn: 'turn' };
+/** Ornaments left out, and noted. */
+const ORNAMENTS = new Set(['reverseturn', 'prallprall', 'prallmordent', 'upprall', 'downprall', 'upmordent',
+  'downmordent', 'lineprall', 'pralldown', 'prallup', 'arpeggio']);
 const ARTICULATIONS: Record<string, keyof LyMarks | null> = {
   staccato: 'staccato', staccatissimo: 'staccato', accent: 'accent', marcato: 'accent', tenuto: null, portato: null, fermata: null,
 };
@@ -175,7 +188,8 @@ interface State {
   pos: number;
   /** Tuplets scale the lengths written inside them. */
   scale: number;
-  grace: boolean;
+  /** Reading grace notes: `slash` for slashed ones. */
+  grace: false | 'plain' | 'slash';
   events: LyEvent[];
   last?: LyEvent;
   lastNote?: LyEvent;
@@ -225,8 +239,7 @@ const notice = (st: State, kind: LyNotice['kind'], what?: string, at = st.pos): 
 
 function emit(st: State, pitches: LyPitch[], beats: number, spacer = false): void {
   if (st.grace) {
-    if (pitches.length) notice(st, 'grace note');
-    st.last = { at: st.pos, beats: 0, pitches, marks: {}, grace: true };
+    st.last = { at: st.pos, beats: 0, pitches, marks: {}, grace: true, ...(st.grace === 'slash' ? { slash: true } : {}) };
     st.events.push(st.last);
     return;
   }
@@ -260,7 +273,13 @@ function command(sc: Scanner, st: State, name: string): void {
     if (key) mark(st, key, true as never);
     return;
   }
+  if (name in SHOWN) {
+    if (st.grace || !st.last?.pitches.length) notice(st, 'ornament', name, st.last?.at ?? st.pos);
+    else mark(st, 'ornament', SHOWN[name]);
+    return;
+  }
   if (ORNAMENTS.has(name)) { if (!st.grace) notice(st, 'ornament', name, st.last?.at ?? st.pos); return; }    // on the note before it
+  if (name === 'stopTrillSpan') return;
   switch (name) {
     case '<': return mark(st, 'hairpinStart', 'cresc');
     case 'cresc': return mark(st, 'hairpinStart', 'cresc');
@@ -338,7 +357,7 @@ function command(sc: Scanner, st: State, name: string): void {
     }
     case 'grace': case 'acciaccatura': case 'appoggiatura': case 'slashedGrace': {
       const was = st.grace;
-      st.grace = true;
+      st.grace = name === 'acciaccatura' || name === 'slashedGrace' ? 'slash' : 'plain';
       item(sc, st);
       st.grace = was;
       return;
@@ -348,7 +367,7 @@ function command(sc: Scanner, st: State, name: string): void {
       sc.take(/^\d+\/\d+/);
       item(sc, st);
       const was = st.grace;
-      st.grace = true;
+      st.grace = 'plain';
       item(sc, st);
       st.grace = was;
       return;
@@ -404,6 +423,30 @@ function command(sc: Scanner, st: State, name: string): void {
 }
 
 /**
+ * Grace notes put before the note after them, and taken out of the events: one note each (a grace chord is noted and
+ * left out), and noted too when no note follows them (a rest, or the end).
+ */
+function placeGraces(st: State, events: LyEvent[]): LyEvent[] {
+  const out: LyEvent[] = [];
+  let run: LyEvent[] = [];
+  const drop = (): void => { if (run.length) notice(st, 'grace note', undefined, run[0].at); run = []; };
+  for (const e of events) {
+    if (e.grace) {
+      if (e.pitches.length === 1) run.push(e);
+      else if (e.pitches.length) notice(st, 'grace note', undefined, e.at);
+      continue;
+    }
+    if (run.length && e.pitches.length && !e.spacer) {
+      e.graces = { pitches: run.map((g) => g.pitches[0]), ...(run.length === 1 && run[0].slash ? { slash: true } : {}) };
+      run = [];
+    } else drop();
+    out.push(e);
+  }
+  drop();
+  return out;
+}
+
+/**
  * Two voices at once in one hand, each with its own rhythm: kept as two, the higher one the upper voice, each with
  * rests wherever it has no note from `start` to `end`.
  */
@@ -454,7 +497,8 @@ function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number)
     pitches.sort((a, b) => stepOf(a) - stepOf(b) || a.alter - b.alter);
     const marks: LyMarks = Object.assign({}, ...here.map((e) => e.marks));
     delete marks.finger;
-    out.push({ at: t, beats: stop - t, pitches, marks, ...(same && here.every((e) => e.tie) ? { tie: true } : {}) });
+    const graces = here.find((e) => e.graces)?.graces;
+    out.push({ at: t, beats: stop - t, pitches, marks, ...(graces ? { graces } : {}), ...(same && here.every((e) => e.tie) ? { tie: true } : {}) });
     rest(stop, next - stop);
   }
   return out;
@@ -471,7 +515,7 @@ function simultaneous(sc: Scanner, st: State): void {
     st.events = [];
     st.pos = start;
     if (!item(sc, st)) throw new Error(`Cannot read inside << >>, ${sc.here()}`);
-    if (st.events.length) voices.push(st.events);
+    if (st.events.length) voices.push(placeGraces(st, st.events));
     end = Math.max(end, st.pos);
   }
   const merged = voices.length === 1 ? voices[0] : mergeVoices(st, voices, start, end);
@@ -583,7 +627,7 @@ export function readLy(text: string, language: LyLanguage = 'nederlands'): LyMus
   const music: LyMusic = { time: { top: 4, bottom: 4 }, pickup: 0, events: [], notices: [] };
   const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music };
   item(sc, st);
-  music.events = st.events.filter((e) => !e.grace);
+  music.events = placeGraces(st, st.events);
   while (music.events.length && music.events[music.events.length - 1].spacer) music.events.pop();
   return music;
 }

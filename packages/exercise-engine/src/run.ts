@@ -191,13 +191,19 @@ export class DrillRun implements BeatClock {
       if (latch && this.mode === 'wait') this.latched.add(midi);
       return this.evaluate();
     }
-    if (!this.live) return [];
+    if (!this.live || this.spare(midi)) return [];
     this.wrong++;
     this.dirty = true;
     return [{ type: 'wrong', midi }];
   }
 
   noteOff(midi: number): void { this.down.delete(midi); }
+
+  /** Whether a key is an ornament's or a grace note's, at the step being played or the one just played: never wrong. */
+  private spare(midi: number): boolean {
+    const steps = this.exercise.steps, prev = this.step > this.first ? steps[this.step - 1] : undefined;
+    return [steps[this.step], prev].some((s) => s?.spare?.includes(midi));
+  }
 
   /** Advance the clock. Call every animation frame; returns beats crossed and any missed steps. Nothing happens before the start time. */
   tick(nowMs: number): RunEvent[] {

@@ -25,6 +25,11 @@ export interface Step {
   detail?: string;
   /** Roman numeral or scale degree for the progression strip. */
   roman?: string;
+  /**
+   * Keys never counted wrong at this step or just after it: an ornament's notes beside the written one, and grace notes
+   * before it, which are shown but not judged, so playing them costs nothing.
+   */
+  spare?: number[];
 }
 
 export interface Exercise {
@@ -64,7 +69,22 @@ export interface Expression {
   hairpins: { hand: Hand; from: number; to: number; kind: 'cresc' | 'dim' }[];
   /** Accents: a hand's note at a step, played harder than the notes around it. */
   accents: { hand: Hand; voice?: Voice; step: number }[];
+  /** Ornaments over (or, in a lower voice, under) a hand's note at a step. Shown, never judged. */
+  ornaments?: { hand: Hand; voice?: Voice; step: number; kind: Ornament }[];
+  /**
+   * Grace notes before a hand's note at a step, quick and taking no time of their own as written; `slash` for an
+   * acciaccatura (crushed in), printed with a stroke. Shown, never judged.
+   */
+  graces?: { hand: Hand; voice?: Voice; step: number; notes: SpelledPitch[]; slash?: boolean }[];
 }
+
+/**
+ * Ornaments a piece may mark on a note: a trill (tr, the note and the one above, quickly, for its length), a short
+ * trill or upper mordent (the note, the one above, the note), a mordent (the note, the one below, the note) and a
+ * turn (the note above, the note, the one below, the note).
+ */
+export type Ornament = 'trill' | 'prall' | 'mordent' | 'turn';
+export const ORNAMENTS: Ornament[] = ['trill', 'prall', 'mordent', 'turn'];
 
 export type Mode = 'wait' | 'tempo';
 export type StepStatus = 'hit' | 'miss';

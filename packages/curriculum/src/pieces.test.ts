@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pitchName } from '@ppt/theory';
-import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, pieceMusic, pieceProblems, skillTitle, smallerText, withBars } from './index';
+import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, ornamentText, pieceMusic, pieceProblems, skillTitle, smallerText, spareKeys, withBars } from './index';
 
 const names = (text: string, hand: 'R' | 'L' = 'R', thumb = 'C4', bar = 4) =>
   parsePart(text, hand, thumb, bar).notes.map((n) => `${n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join(' ')}@${n.at}+${n.beats}`);
@@ -40,6 +40,30 @@ describe('the notation of a part', () => {
     expect(() => parsePart('A4:8t B4 | C5 D5:4 |', 'R', 'A4', 2 / 3)).toThrow('a triplet that does not fill a beat or half a beat');
     expect(() => parsePart('A4:8t r C5 D5:4 |', 'R', 'A4', 2)).toThrow('a rest or tie in a triplet');
     expect(() => parsePart('A4:2t B4 C5 |', 'R', 'A4', 4)).toThrow('only quarters, eighths and sixteenths');
+  });
+
+  it('reads ornaments after a note and grace notes before it, which move no fingers and take no time', () => {
+    const part = parsePart('C4:4\\trill D4\\prall {Bb4}A4-4 {/F4 G4}G4-5\\mordent | {D4 E4}<C4 E4 G4>:2 E4:4\\turn r |', 'R', 'C4', 4);
+    expect(part.notes.map((n) => [n.at, n.beats])).toEqual([[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [6, 1]]);
+    expect(part.notes.map((n) => n.marks.ornament)).toEqual(['trill', 'prall', undefined, 'mordent', undefined, 'turn']);
+    expect(part.notes[2].marks.grace!.notes.map(pitchName)).toEqual(['B♭4']);
+    expect(part.notes[2].marks.grace!.slash).toBeUndefined();
+    expect(part.notes[3].marks.grace!.slash).toBe(true);
+    expect(part.notes[3].marks.grace!.notes.map(pitchName)).toEqual(['F4', 'G4']);
+    expect(part.notes[4].marks.grace!.notes.map(pitchName)).toEqual(['D4', 'E4']);
+    // A grace note's pitch sets no finger: the E after the chord is still finger 3.
+    expect(part.notes[5].notes[0].finger).toBe(3);
+    expect(() => parsePart('{D4}r:1 |', 'R', 'C4', 4)).toThrow('grace notes before a rest');
+    expect(() => parsePart('C4:2~ {D4}C4 |', 'R', 'C4', 4)).toThrow('grace notes before the second half of a tie');
+    expect(() => parsePart('{D4-2}C4:1 |', 'R', 'C4', 4)).toThrow('cannot read the grace note "D4-2"');
+  });
+
+  it('spares the keys an ornament or grace notes add, so playing them is never wrong', () => {
+    const part = parsePart('D4:4\\trill E4\\mordent {Bb4}A4-4 G4\\turn |', 'R', 'C4', 4);
+    expect(part.notes.map(spareKeys)).toEqual([[62, 63, 64], [62, 63, 64], [70], [65, 66, 67, 68, 69]]);
+    // Hands together, each step keeps its hand's spare keys.
+    const steps = partVoice(part, 'R').map((n) => n.step.spare);
+    expect(steps[2]).toEqual([70]);
   });
 
   it('says which bar is wrong, and why', () => {
@@ -191,6 +215,17 @@ describe('the pieces', () => {
     expect(left.steps).toHaveLength(22);
     expect(left.expression?.dynamics).toEqual([{ step: 0, mark: 'mf' }]);     // the piece's dynamics, in either hand
     expect(expand(drillById('piece.twinkle')!, 'D', 'R').signature).toEqual({ accidental: 1, count: 2 });
+  });
+
+  it('show their ornaments, said in words with the piece, and spare the keys they add', () => {
+    expect(ornamentText(pieceById('minuet-g')!)).toBe('Its ornaments (a short trill, 4 mordents and a grace note) are shown on the staff but not checked: play them, or only the notes they decorate.');
+    expect(ornamentText(pieceById('minuet-c-minor')!)).toBe('Its ornament (a trill) is shown on the staff but not checked: play it, or only the notes it decorates.');
+    expect(ornamentText(pieceById('polonaise-g-minor')!)).toBeNull();
+    const minuet = pieceMusic(pieceById('minuet-g')!, 'B');
+    expect(minuet.expression!.ornaments!.map((o) => o.kind)).toEqual(['mordent', 'mordent', 'mordent', 'mordent', 'prall']);
+    const grace = minuet.expression!.graces![0];
+    expect([minuet.steps[grace.step].detail, pitchName(grace.notes[0])]).toEqual(['Bar 8', 'B4']);
+    expect(minuet.steps[grace.step].spare).toEqual([71]);
   });
 
   it('mark hairpins in the hand they are written in, to the dynamic that ends them', () => {

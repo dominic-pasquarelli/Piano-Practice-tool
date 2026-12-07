@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { type HandChoice, PIECES, type Piece, STAGES, drillById, pieceDrillId, pieceHands, skillOf, smallerText } from '@ppt/curriculum';
+import { type HandChoice, PIECES, type Piece, STAGES, drillById, ornamentText, pieceDrillId, pieceHands, skillOf, smallerText } from '@ppt/curriculum';
 import { stagePassed } from '@ppt/gates';
 import type { Mastery } from '@ppt/progress';
 import { noteName, parseNote } from '@ppt/theory';
@@ -61,8 +61,10 @@ export function Pieces({ onOpen }: { onOpen: (skill: string) => void }): ReactEl
 
 function PieceRow({ piece: p, open, onOpen, now }: { piece: Piece; open: boolean; onOpen: (skill: string) => void; now: number }): ReactElement {
   const uses = p.uses.map((u) => drillById(u)?.title).filter(Boolean);
-  // What is played otherwise than the edition: as the piece says, and on a keyboard too small for it as written.
-  const smaller = smallerText(p), changes = [...(p.changes ?? []), ...(smaller ? [smaller] : [])];
+  // What is played otherwise than the edition (as the piece says, and on a keyboard too small for it as written), and
+  // its ornaments, shown but not checked.
+  const smaller = smallerText(p), ornaments = ornamentText(p);
+  const changes = [...(ornaments ? [ornaments] : []), ...(p.changes ?? []), ...(smaller ? [smaller] : [])];
   return (
     <li className={`piece${open ? '' : ' locked'}`}>
       <div className="piece-title"><b>{p.title}</b> <span className="muted">{p.composer}{p.arranged ? `, ${p.arranged}` : ''}</span></div>

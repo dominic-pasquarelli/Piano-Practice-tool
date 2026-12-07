@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Ornament, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -70,6 +70,10 @@ export interface NoteMarks {
   accent?: boolean;
   hairpinStart?: 'cresc' | 'dim';
   hairpinEnd?: boolean;
+  /** An ornament on it: shown, never judged. */
+  ornament?: Ornament;
+  /** Grace notes before it, quick (an acciaccatura, `slash`, crushed in): shown, never judged. */
+  grace?: { notes: SpelledPitch[]; slash?: boolean };
 }
 
 /** A note or chord of one hand's part, as written. */
@@ -95,12 +99,19 @@ export interface WrittenPart {
 const EPS = 1e-9;
 /** LilyPond's lengths: 1 a whole note, 4 a quarter, 16 a sixteenth; a dot after it adds half. */
 const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
-/** A token: `<<` or `>>` (two voices), a chord in angle brackets with what follows it, or anything up to a space. */
-const TOKEN = /<<|>>|<[^<>]*>\S*|\S+/g;
+/**
+ * A token: `<<` or `>>` (two voices); a chord in angle brackets with what follows it, or anything up to a space; either
+ * after grace notes in braces.
+ */
+const TOKEN = /<<|>>|(?:\{[^{}]*\})?(?:<[^<>]*>\S*|\S+)/g;
+/** Grace notes in braces before a note: `{Bb4}`, `{F4 G4}`, and `{/Bb4}` for an acciaccatura (a slashed grace note). */
+const GRACE = /^\{(\/?)([^{}]*)\}/;
+const GRACE_NOTE = /^([A-G](?:##|#|bb|b)?)(\d)$/;
 const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.|t)?)?(.*)$/;
 const LENGTH_TEXT = /^(16|1|2|4|8)(\.?)$/;
 const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
-const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:pp|ff|mp|mf|p|f|<|>|!))/;
+const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:trill|prall|mordent|turn|pp|ff|mp|mf|p|f|<|>|!))/;
+const ORNAMENT_MARKS = new Set<string>(['trill', 'prall', 'mordent', 'turn']);
 const DYNAMICS: Dynamic[] = ['p', 'mp', 'mf', 'f'];
 
 /** A length in LilyPond's numbers ("4", "8.") in quarter beats. Sixteenths are the shortest; a dotted one is too short. */
@@ -125,6 +136,9 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  * marks: `-.` staccato, `->` accented, `(` and `)` to start and end a slur, `~` tied to the next note, `\p` `\mp`
  * `\mf` `\f`, and `\<` `\>` to start a crescendo or diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
  * finger: `<C3-5 E3-3 G3-1>:2`. A rest is `r`, with its length.
+ *
+ * Ornaments, shown and never judged: `\trill`, `\prall` (a short trill), `\mordent` and `\turn` after a note, and
+ * grace notes in braces before it, pitches only: `{Bb4}A4:2`, `{F4 G4}A4`, and `{/Bb4}` for an acciaccatura.
  *
  * Two voices in one hand, each with its own rhythm, are written `<< upper // lower >>`, as LilyPond writes
  * `<< { } \\ { } >>`: the upper voice (stems up), then the lower (stems down), each with its own rests, the same
@@ -194,7 +208,19 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       barStart = at;
       continue;
     }
-    const m = HEAD.exec(token);
+    // Grace notes before it, in braces: their pitches only (no fingers, lengths or marks), shown and never played.
+    const g = GRACE.exec(token);
+    let grace: NoteMarks['grace'];
+    if (g) {
+      const notes = g[2].trim().split(/\s+/).filter(Boolean).map((item) => {
+        const p = GRACE_NOTE.exec(item);
+        if (!p) throw new Error(`${where()}: cannot read the grace note "${item}"`);
+        return pitchOf(p[1], p[2]);
+      });
+      if (!notes.length) throw new Error(`${where()}: grace-note braces with no notes`);
+      grace = { notes, ...(g[1] ? { slash: true } : {}) };
+    }
+    const m = HEAD.exec(g ? token.slice(g[0].length) : token);
     if (!m) throw new Error(`${where()}: cannot read "${token}"`);
     const [, head, len, mod] = m;
     let rest = m[4];
@@ -220,6 +246,7 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       else if (x === '\\<') marks.hairpinStart = 'cresc';
       else if (x === '\\>') marks.hairpinStart = 'dim';
       else if (x === '\\!') marks.hairpinEnd = true;
+      else if (ORNAMENT_MARKS.has(x.slice(1))) marks.ornament = x.slice(1) as Ornament;
       else {
         const d = x.slice(1) as Dynamic;
         if (!DYNAMICS.includes(d)) throw new Error(`${where()}: ${x} is not a dynamic the app judges (p, mp, mf, f)`);
@@ -227,6 +254,12 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       }
       rest = rest.slice(x.length);
     }
+    if (grace) {
+      if (head === 'r') throw new Error(`${where()}: grace notes before a rest`);
+      if (tied) throw new Error(`${where()}: grace notes before the second half of a tie`);
+      marks.grace = grace;
+    }
+    if (marks.ornament && tied) throw new Error(`${where()}: an ornament on the second half of a tie`);
     if (inTriplet && (head === 'r' || tie || tied)) throw new Error(`${where()}: a rest or tie in a triplet is not written yet`);
     if (head === 'r') {
       if (tied) throw new Error(`${where()}: a tie runs into a rest`);
@@ -373,22 +406,70 @@ export function smallerText(p: Piece): string | null {
   return `On a keyboard of fewer than ${pieceKeys(p)} keys, ${said.join(', and ')}.`;
 }
 
+/**
+ * Keys an ornament or grace notes may add to a written note, never counted wrong (`Step.spare`): a trill's or short
+ * trill's note above (a semitone or a tone), a mordent's below, a turn's both, with the written notes struck again;
+ * grace notes as written.
+ */
+export function spareKeys(n: WrittenNote): number[] {
+  const { ornament, grace } = n.marks, out = new Set<number>();
+  if (ornament) {
+    const up = ornament !== 'mordent', down = ornament === 'mordent' || ornament === 'turn';
+    for (const x of n.notes) {
+      out.add(x.midi);
+      if (up) { out.add(x.midi + 1); out.add(x.midi + 2); }
+      if (down) { out.add(x.midi - 1); out.add(x.midi - 2); }
+    }
+  }
+  for (const p of grace?.notes ?? []) out.add(midiOf(p, p.octave));
+  return [...out].sort((a, b) => a - b);
+}
+
+const ORNAMENT_NAMES: Record<Ornament | 'grace', [string, string]> = {
+  trill: ['a trill', 'trills'], prall: ['a short trill', 'short trills'], mordent: ['a mordent', 'mordents'], turn: ['a turn', 'turns'],
+  grace: ['a grace note', 'grace notes'],
+};
+
+/**
+ * A piece's ornaments in words, or null if it has none: "Its ornaments (4 mordents, a short trill and a grace note) are
+ * shown on the staff but not checked: play them, or only the notes they decorate."
+ */
+export function ornamentText(p: Piece): string | null {
+  const count = new Map<Ornament | 'grace', number>();
+  for (const w of Object.values(writtenParts(p)) as WrittenPart[]) {
+    for (const n of w.notes) {
+      if (n.marks.ornament) count.set(n.marks.ornament, (count.get(n.marks.ornament) ?? 0) + 1);
+      if (n.marks.grace) count.set('grace', (count.get('grace') ?? 0) + n.marks.grace.notes.length);
+    }
+  }
+  if (!count.size) return null;
+  const kinds = (['trill', 'prall', 'mordent', 'turn', 'grace'] as const).filter((k) => count.has(k));
+  const list = kinds.map((k) => (count.get(k) === 1 ? ORNAMENT_NAMES[k][0] : `${count.get(k)} ${ORNAMENT_NAMES[k][1]}`));
+  const words = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0];
+  const one = list.length === 1 && count.get(kinds[0]) === 1;
+  return `${one ? 'Its ornament' : 'Its ornaments'} (${words}) ${one ? 'is' : 'are'} shown on the staff but not checked: play ${one ? 'it' : 'them'}, or only the notes ${one ? 'it decorates' : 'they decorate'}.`;
+}
+
 /** One hand's part as a voice: each note or chord a step to play, labelled with its names and its bar. */
 export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
-  return part.notes.map((n) => ({
-    at: n.at,
-    beats: n.beats,
-    step: {
-      expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch, ...(n.voice ? { voice: n.voice } : {}) })),
-      dur: n.beats,
-      label: n.notes.map((x) => noteName(x.pitch)).join(' '),
-      detail: n.bar ? `Bar ${n.bar}` : 'Upbeat',
-    },
-  }));
+  return part.notes.map((n) => {
+    const spare = spareKeys(n);
+    return {
+      at: n.at,
+      beats: n.beats,
+      step: {
+        expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch, ...(n.voice ? { voice: n.voice } : {}) })),
+        dur: n.beats,
+        label: n.notes.map((x) => noteName(x.pitch)).join(' '),
+        detail: n.bar ? `Bar ${n.bar}` : 'Upbeat',
+        ...(spare.length ? { spare } : {}),
+      },
+    };
+  });
 }
 
 /**
- * The marks of the hands played, by step: slurs, staccato, accents and hairpins of each hand as written. The
+ * The marks of the hands played, by step: slurs, staccato, accents, hairpins, ornaments and grace notes of each hand as written. The
  * dynamics are the piece's, from whichever hand they are written in, each from the step sounding when it comes.
  * `from`: the beat the steps start at, when the hands played start after a rest.
  */
@@ -414,10 +495,12 @@ export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, playe
       if (m.slurEnd && from != null) { e.slurs.push({ ...line, from, to: step }); slurs.delete(n.voice ?? 0); }
       if (m.staccato) e.staccato.push({ ...line, step });
       if (m.accent) e.accents.push({ ...line, step });
+      if (m.ornament) (e.ornaments ??= []).push({ ...line, step, kind: m.ornament });
+      if (m.grace) (e.graces ??= []).push({ ...line, step, notes: m.grace.notes, ...(m.grace.slash ? { slash: true } : {}) });
     }
   }
   e.dynamics.sort((a, b) => a.step - b.step);
-  return Object.values(e).some((list) => list.length) ? e : undefined;
+  return Object.values(e).some((list) => list?.length) ? e : undefined;
 }
 
 /** A piece played with one hand or both: the exercise's steps, marks, time signature and upbeat. */

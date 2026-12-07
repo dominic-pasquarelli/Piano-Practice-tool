@@ -26,6 +26,7 @@ export function stepsFromVoices(voices: VoiceNote[][], total: number): Step[] {
       return n.beats === dur ? note : { ...note, beats: n.beats };
     }));
     const { label, detail, roman } = starting[0].step;
-    return { expect, dur, label, ...(detail ? { detail } : {}), ...(roman ? { roman } : {}) };
+    const spare = [...new Set(starting.flatMap((n) => n.step.spare ?? []))];
+    return { expect, dur, label, ...(detail ? { detail } : {}), ...(roman ? { roman } : {}), ...(spare.length ? { spare } : {}) };
   });
 }

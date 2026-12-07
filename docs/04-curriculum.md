@@ -42,8 +42,9 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
 - **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
 - **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
-  Project's public-domain editions), fingering added. What is played differently is listed with each piece: ornaments
-  and grace notes left out, and repeats played once. A hand's two voices are played as written, stems up and down. A
+  Project's public-domain editions), fingering added. What is played differently is listed with each piece: repeats
+  played once, and the few notes changed. Ornaments and grace notes are shown but not judged: playing them, or only
+  the written note, is never wrong. A hand's two voices are played as written, stems up and down. A
   piece wider than 49 keys is played as written on a keyboard that has the keys, and says which bars move on a smaller
   one. Türk, Gurlitt and Beyer have no public-domain or CC BY edition that can be read in (only scans), and Schumann's
   op. 68 on the Mutopia Project is CC BY-SA, so the pieces so far are from the Notebook for Anna Magdalena Bach and
