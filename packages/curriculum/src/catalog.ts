@@ -37,6 +37,9 @@ export const STAGES: Stage[] = [
 ];
 
 const LRB: HandChoice[] = ['R', 'L', 'B'];
+/** Touch drills are in three keys: the touch is the same in every key, and each key's fingering has its own drill. */
+const TOUCH_KEYS = ['C', 'G', 'F'];
+const SCALE_UPDOWN = { kind: 'scale', direction: 'upDown' } as const;
 const prog = (id: string, numerals: string[]): DrillTemplate[] => [
   { id: `prog.${id}`, stage: 5, title: numerals.join(' – '), recipe: { kind: 'progression', numerals }, hands: ['R', 'L'] },
   { id: `bass.${id}`, stage: 6, title: `${numerals.join(' – ')} with bass`, recipe: { kind: 'progression', numerals, bass: true }, hands: ['B'], requires: [`prog.${id}`, 'lh.root.1451'] },
@@ -67,6 +70,10 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'sight.rhythm', stage: 2, title: 'Sight-reading: tunes with rhythm', recipe: { kind: 'sightRead', level: 2 }, hands: ['R', 'L'], requires: ['sight.five', 'scale.up'] },
   // Minor tunes in the minor five-finger position, from A and D minor as the exam boards start (MINOR_KEY_ORDER).
   { id: 'sight.minor', stage: 2, title: 'Sight-reading: minor tunes', recipe: { kind: 'sightRead', level: 2, mode: 'minor' }, hands: ['R', 'L'], requires: ['sight.rhythm', 'five.minor'] },
+  // Touch: the marks sight-reading brings in (legato and staccato, accents, then crescendo and diminuendo), practised
+  // on the scale, on their own unlock line. Judged from a MIDI keyboard's key speed and key releases (`touchMarks`).
+  { id: 'touch.legato', stage: 2, title: 'Scale: legato up, staccato down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'legatoStaccato', requires: ['scale.updown'] },
+  { id: 'touch.accent3', stage: 2, title: 'Scale in threes, accented', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'accents3' },
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
   { id: 'hear.triad', stage: 3, title: 'Major or minor triad? (by ear)', recipe: { kind: 'hearQuality', of: 'triad' }, hands: ['R'], requires: ['triad.vi', 'hear.five'] },
@@ -78,6 +85,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'echo.5', stage: 4, title: 'Play it back: 5 notes', recipe: { kind: 'playBack', notes: 5 }, hands: ['R', 'L'], requires: ['echo.4', 'diatonic'] },
   { id: 'sight.wider', stage: 4, title: 'Sight-reading: wider tunes between the hands', recipe: { kind: 'sightRead', level: 4 }, hands: ['B'], requires: ['sight.divided', 'scale.updown'] },
   { id: 'hear.int4', stage: 4, title: 'Intervals up to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 12] }, hands: ['R'], keys: ['C'], requires: ['hear.int3', 'diatonic'] },
+  { id: 'touch.swell', stage: 4, title: 'Scale: crescendo up, diminuendo down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'swell' },
+  { id: 'touch.accent4', stage: 4, title: 'Scale in fours, accented', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'accents4' },
   // Stage 6 starts with the left hand alone; listed before the progressions so it sorts ahead of the "with bass" drills.
   { id: 'lh.root.1451', stage: 6, title: 'Left-hand roots: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'root' }, hands: ['L'], requires: ['prog.1451'] },
   { id: 'lh.fifth.1564', stage: 6, title: 'Root and fifth: I – V – vi – IV', recipe: { kind: 'bassLine', numerals: ['I', 'V', 'vi', 'IV'], pattern: 'rootFifth' }, hands: ['L'] },

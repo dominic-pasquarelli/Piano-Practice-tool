@@ -70,7 +70,7 @@ export const STACCATO_WAIT_MS = 300;
 /** A slurred note may come up at most this long before the next goes down (ms), and still be joined. */
 export const LEGATO_GAP_MS = 60;
 
-/** How many marks of a kind were followed, of those played, and the steps where they were not. */
+/** How many marks of a kind were followed, of those played, and the steps where they were not (each step once). */
 export interface MarkCount {
   right: number;
   of: number;
@@ -197,6 +197,7 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
       tally(report.legato, a.off == null || a.off >= b.on - LEGATO_GAP_MS, inSlur[k - 1]);
     }
   }
-  for (const c of [report.staccato, report.legato, report.hairpins, report.accents]) c.missed.sort((x, y) => x - y);
+  // Each step once, in order: both hands can miss at the same step.
+  for (const c of [report.staccato, report.legato, report.hairpins, report.accents]) c.missed = [...new Set(c.missed)].sort((x, y) => x - y);
   return report;
 }

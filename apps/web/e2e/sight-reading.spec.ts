@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { drillById, expand } from '@ppt/curriculum';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { markedSteps, pageSteps, playMarked } from './marks';
 import { fakeMidi, sendMidi } from './midi';
 import { recordSound, started } from './sound';
 
@@ -12,72 +13,6 @@ const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F
 async function staffNotes(page: Page): Promise<string[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
   return label.match(/ steps?: ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest').map((s) => s.match(/[A-G](?: (?:sharp|flat))? \d/)![0]);
-}
-
-const LETTER_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
-/** The steps on the staff's page, each as its MIDI notes, read from its description ("…: chord C 3 G 4, F 4, rest, …"). */
-async function pageSteps(page: Page): Promise<number[][]> {
-  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
-  return label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest').map((s) =>
-    [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
-}
-
-type DynamicWord = 'piano' | 'mezzo piano' | 'mezzo forte' | 'forte';
-/**
- * A step on the staff's page with its marks: its notes, the dynamic starting there if any, whether it is staccato or
- * accented, and a crescendo or diminuendo beginning or ending there.
- */
-interface MarkedStep { notes: number[]; dynamic?: DynamicWord; staccato: boolean; accent: boolean; begins?: 'crescendo' | 'diminuendo'; ends: boolean }
-async function markedSteps(page: Page): Promise<MarkedStep[]> {
-  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
-  const items = label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest');
-  const notes = await pageSteps(page);
-  return items.map((s, i) => ({
-    notes: notes[i], dynamic: s.match(/^(mezzo piano|mezzo forte|piano|forte) /)?.[1] as DynamicWord | undefined, staccato: s.includes('staccato'),
-    accent: s.includes('accented'), begins: s.match(/\((crescendo|diminuendo) begins\)/)?.[1] as MarkedStep['begins'], ends: /(crescendo|diminuendo) ends/.test(s),
-  }));
-}
-
-/** Key speeds a pianist might use for each dynamic, how much a crescendo adds over its length, and an accent adds. */
-const SPEEDS: Record<DynamicWord, number> = { piano: 35, 'mezzo piano': 55, 'mezzo forte': 75, forte: 100 };
-const HAIRPIN = 30, ACCENT = 30;
-
-/** Each step's key speed as marked: its dynamic's, growing or fading evenly through a hairpin, an accent harder. */
-function markedSpeeds(steps: MarkedStep[]): number[] {
-  let base = 80, ramp = 0, k = 0;
-  return steps.map((s, i) => {
-    if (s.dynamic) base = SPEEDS[s.dynamic];
-    if (s.begins) {
-      const end = steps.findIndex((x, j) => j >= i && x.ends);
-      [ramp, k] = [(s.begins === 'crescendo' ? HAIRPIN : -HAIRPIN) / Math.max(1, end - i), 0];
-    }
-    const v = base + ramp * k++ + (s.accent ? ACCENT : 0);
-    if (s.ends) [base, ramp] = [base + ramp * (k - 1), 0];
-    return Math.round(Math.min(127, Math.max(1, v)));
-  });
-}
-
-/**
- * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
- * dynamic at its key speed, growing or fading through a crescendo or diminuendo, accents harder (or, without
- * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down.
- */
-async function playMarked(page: Page, steps: MarkedStep[], marked: boolean): Promise<void> {
-  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [];
-  const speeds = marked ? markedSpeeds(steps) : steps.map(() => 80);
-  for (const [i, s] of steps.entries()) {
-    const velocity = speeds[i];
-    for (const m of held.filter((x) => s.notes.includes(x))) await sendMidi(page, [0x80, m, 0], t - 10);   // a key played again
-    held = held.filter((x) => !s.notes.includes(x));
-    for (const m of s.notes) await sendMidi(page, [0x90, m, velocity], t);
-    for (const m of held) await sendMidi(page, [0x80, m, 0], t + 30);
-    held = [];
-    if (s.staccato) for (const m of s.notes) await sendMidi(page, [0x80, m, 0], t + 100);
-    else held = [...s.notes];
-    t += 500;
-  }
-  for (const m of held) await sendMidi(page, [0x80, m, 0], t);
 }
 
 /** Play steps from the stand-in MIDI keyboard: each step's notes down together, then up. */
@@ -161,9 +96,10 @@ test.describe('Sight-reading', () => {
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: (?:mezzo )?(?:forte|piano) chord [A-G] [234] /);
-    // Eight bars of 2/4 can fit on one page, and one tune in three is in the left hand: ask for new tunes until one
-    // needs two pages and starts with one note in each hand (the left hand's C 3 under the tune's first note).
-    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: (?:mezzo )?(?:forte|piano) chord C 3 [A-G] \d(?! [A-G] \d)/;
+    // Eight bars of 2/4 can fit on one page, a busy tune can need three, and one tune in three is in the left hand: ask
+    // for new tunes until one needs two pages (17 to 32 steps) and starts with one note in each hand (the left hand's
+    // C 3 under the tune's first note).
+    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of (?:1[7-9]|2\d|3[0-2]): (?:mezzo )?(?:forte|piano) chord C 3 [A-G] \d(?! [A-G] \d)/;
     for (let i = 0; i < 30 && !twoPagesRight.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
@@ -201,7 +137,7 @@ test.describe('Sight-reading', () => {
       expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
     }
     const all: number[][] = [];
-    for (let p = 0; p < 2 && !(await page.getByRole('heading', { name: 'Drill complete' }).isVisible()); p++) {
+    for (let p = 0; p < 3 && !(await page.getByRole('heading', { name: 'Drill complete' }).isVisible()); p++) {
       const steps = await pageSteps(page);
       all.push(...steps);
       await playSteps(page, steps);
@@ -329,7 +265,7 @@ test.describe('Sight-reading', () => {
     for (let i = 0; i < 20 && !/tied over the bar line/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
-    await expect(staff).toHaveAttribute('aria-label', /[A-G](?: (?:sharp|flat))? \d tied over the bar line/);
+    await expect(staff).toHaveAttribute('aria-label', /[A-G](?: (?:sharp|flat))? \d(?: accented| \([a-z ]+\))? tied over the bar line/);
     await expect(staff.locator('path.tie').first()).toBeVisible();
     const all: number[][] = [];
     for (let p = 0; p < 2 && !(await page.getByRole('heading', { name: 'Drill complete' }).isVisible()); p++) {

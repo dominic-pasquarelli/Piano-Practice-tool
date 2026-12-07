@@ -1,0 +1,74 @@
+import type { Page } from '@playwright/test';
+import { sendMidi } from './midi';
+
+/**
+ * Reading a drill's notes and marks from the staff's description for screen readers, and playing them from the
+ * stand-in MIDI keyboard as marked: for sight-reading and touch drills.
+ */
+
+const LETTER_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** The steps on the staff's page, each as its MIDI notes, read from its description ("…: chord C 3 G 4, F 4, rest, …"). */
+export async function pageSteps(page: Page): Promise<number[][]> {
+  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
+  return label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest').map((s) =>
+    [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
+}
+
+type DynamicWord = 'piano' | 'mezzo piano' | 'mezzo forte' | 'forte';
+/**
+ * A step on the staff's page with its marks: its notes, the dynamic starting there if any, whether it is staccato or
+ * accented, and a crescendo or diminuendo beginning or ending there.
+ */
+export interface MarkedStep { notes: number[]; dynamic?: DynamicWord; staccato: boolean; accent: boolean; begins?: 'crescendo' | 'diminuendo'; ends: boolean }
+export async function markedSteps(page: Page): Promise<MarkedStep[]> {
+  const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
+  const items = label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest');
+  const notes = await pageSteps(page);
+  return items.map((s, i) => ({
+    notes: notes[i], dynamic: s.match(/^(mezzo piano|mezzo forte|piano|forte) /)?.[1] as DynamicWord | undefined, staccato: s.includes('staccato'),
+    accent: s.includes('accented'), begins: s.match(/\((crescendo|diminuendo) begins\)/)?.[1] as MarkedStep['begins'], ends: /(crescendo|diminuendo) ends/.test(s),
+  }));
+}
+
+/** Key speeds a pianist might use for each dynamic, how much a crescendo adds over its length, and an accent adds. */
+const SPEEDS: Record<DynamicWord, number> = { piano: 35, 'mezzo piano': 55, 'mezzo forte': 75, forte: 100 };
+const HAIRPIN = 30, ACCENT = 30;
+
+/** Each step's key speed as marked: its dynamic's, growing or fading evenly through a hairpin, an accent harder. */
+function markedSpeeds(steps: MarkedStep[]): number[] {
+  let base = 80, ramp = 0, k = 0;
+  return steps.map((s, i) => {
+    if (s.dynamic) base = SPEEDS[s.dynamic];
+    if (s.begins) {
+      const end = steps.findIndex((x, j) => j >= i && x.ends);
+      [ramp, k] = [(s.begins === 'crescendo' ? HAIRPIN : -HAIRPIN) / Math.max(1, end - i), 0];
+    }
+    const v = base + ramp * k++ + (s.accent ? ACCENT : 0);
+    if (s.ends) [base, ramp] = [base + ramp * (k - 1), 0];
+    return Math.round(Math.min(127, Math.max(1, v)));
+  });
+}
+
+/**
+ * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
+ * dynamic at its key speed, growing or fading through a crescendo or diminuendo, accents harder (or, without
+ * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down.
+ */
+export async function playMarked(page: Page, steps: MarkedStep[], marked: boolean): Promise<void> {
+  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [];
+  const speeds = marked ? markedSpeeds(steps) : steps.map(() => 80);
+  for (const [i, s] of steps.entries()) {
+    const velocity = speeds[i];
+    for (const m of held.filter((x) => s.notes.includes(x))) await sendMidi(page, [0x80, m, 0], t - 10);   // a key played again
+    held = held.filter((x) => !s.notes.includes(x));
+    for (const m of s.notes) await sendMidi(page, [0x90, m, velocity], t);
+    for (const m of held) await sendMidi(page, [0x80, m, 0], t + 30);
+    held = [];
+    if (s.staccato) for (const m of s.notes) await sendMidi(page, [0x80, m, 0], t + 100);
+    else held = [...s.notes];
+    t += 500;
+  }
+  for (const m of held) await sendMidi(page, [0x80, m, 0], t);
+}
+

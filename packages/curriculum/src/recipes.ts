@@ -6,6 +6,7 @@ import {
 } from '@ppt/theory';
 import { seeded } from './random';
 import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTune } from './sightReading';
+import { TOUCH_WHAT, type TouchPattern, touchMarks } from './touchDrills';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -103,6 +104,8 @@ export interface DrillTemplate {
   recall?: boolean;
   /** Keys the drill exists in, in unlock order, when not all twelve: a rhythm is the same in every key. */
   keys?: string[];
+  /** Played with marks for how (`touchMarks`): a touch drill, judged from the keys like marked sight-reading. */
+  touch?: TouchPattern;
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
@@ -111,11 +114,11 @@ export const isListening = (t: DrillTemplate): boolean => LISTENING_KINDS.includ
 /** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
 export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
 /**
- * Drills unlock along lines that run side by side: playing, listening and sight-reading. A drill with no
+ * Drills unlock along lines that run side by side: playing, listening, sight-reading and touch. A drill with no
  * `requires` follows the drill before it on its own line.
  */
-export type DrillLine = 'play' | 'ear' | 'sight';
-export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : 'play');
+export type DrillLine = 'play' | 'ear' | 'sight' | 'touch';
+export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : t.touch ? 'touch' : 'play');
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
 export const handFree = (t: DrillTemplate): boolean => (['hearQuality', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality'] as Recipe['kind'][]).includes(t.recipe.kind);
 
@@ -310,8 +313,8 @@ const SIGHT_WHAT: Record<SightLevelId, string> = {
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
 export function describeSkill(template: DrillTemplate, key: string, hand: HandChoice): { title: string; subtitle: string } {
-  const d = describe(template.recipe, key);
-  return { title: d.title, subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${d.what}` };
+  const d = describe(template.recipe, key), what = template.touch ? `${d.what}, ${TOUCH_WHAT[template.touch]}` : d.what;
+  return { title: d.title, subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${what}` };
 }
 
 export interface ExpandOptions {
@@ -523,6 +526,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       break;
     }
   }
+  if (template.touch) expression = touchMarks(steps, template.touch);
 
   return {
     id: skillId(template.id, key, hand),

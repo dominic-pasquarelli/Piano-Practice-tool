@@ -74,5 +74,8 @@ describe('describeStaff with marks for how to play', () => {
     expect(describeStaff({ ...base, steps: together, expression: {
       dynamics: [{ step: 0, mark: 'mf' }], slurs: [], staccato: [], hairpins: [{ hand: 'R', from: 0, to: 1, kind: 'dim' }], accents: [{ hand: 'L', step: 0 }],
     } })).toBe('Treble and bass staves, no key signature. 2 steps: mezzo forte chord C 3 G 4 (left hand accented) (diminuendo begins), F 4 (diminuendo ends).');
+    expect(describeStaff({ ...base, steps: together, expression: {
+      dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'L', step: 0 }], hairpins: [], accents: [],
+    } })).toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (both hands staccato), F 4.');
   });
 });

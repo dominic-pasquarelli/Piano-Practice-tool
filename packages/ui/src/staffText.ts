@@ -53,13 +53,17 @@ export function stepText(step: Step): string {
 
 /**
  * A step's marks in words: a dynamic before its notes ("forte "), how they are touched after them (" staccato",
- * " accented", or with both hands playing " (right hand staccato)"), and slurs and hairpins beginning or ending there.
+ * " accented", or with both hands playing " (right hand staccato)", " (both hands accented)"), and slurs and hairpins
+ * beginning or ending there.
  */
 function markWords(e: Expression | undefined, step: Step, i: number): { dynamic: string; touch: string; spans: string } {
   if (!e) return { dynamic: '', touch: '', spans: '' };
   const dyn = e.dynamics.find((d) => d.step === i), both = step.expect.some((n) => n.hand !== step.expect[0].hand);
-  const onNote = (marks: { hand: Hand; step: number }[], word: string): string => marks.filter((x) => x.step === i)
-    .map((x) => (both ? ` (${handWord(x.hand)} hand ${word})` : ` ${word}`)).join('');
+  const onNote = (marks: { hand: Hand; step: number }[], word: string): string => {
+    const hs = marks.filter((x) => x.step === i).map((x) => x.hand);
+    if (!hs.length) return '';
+    return !both ? ` ${word}` : hs.length > 1 ? ` (both hands ${word})` : ` (${handWord(hs[0])} hand ${word})`;
+  };
   const span = (word: string, from: boolean, to: boolean): string => (from ? ` (${word} begins)` : '') + (to ? ` (${word} ends)` : '');
   return {
     dynamic: dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '',

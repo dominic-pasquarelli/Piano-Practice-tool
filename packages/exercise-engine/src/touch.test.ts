@@ -122,6 +122,19 @@ describe('touch', () => {
     expect(judgeTouch(part, log.notes, null).staccato).toEqual({ right: 1, of: 2, missed: [4] });
   });
 
+  it('lists a step missed in both hands once', () => {
+    const steps = [60, 62, 64, 65].map((midi): Step => ({
+      expect: [{ midi: midi - 12, hand: 'L', finger: 1, spelling: spellMidi(midi - 12) }, { midi, hand: 'R', finger: 1, spelling: spellMidi(midi) }], dur: 1, label: '',
+    }));
+    const ex: Exercise = { ...tune(MARKS), steps, expression: { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [{ hand: 'R', step: 2 }, { hand: 'L', step: 2 }] } };
+    const log = new TouchLog();
+    steps.forEach((s, i) => {
+      for (const n of s.expect) log.keyDown(n.midi, i * 500, 0.6);
+      log.stepHit(i, s.expect.map((n) => n.midi));
+    });
+    expect(judgeTouch(ex, log.notes, null).accents).toEqual({ right: 0, of: 2, missed: [2] });
+  });
+
   it('logs a key held on into a later step once, as the note it was played as', () => {
     const log = new TouchLog();
     log.keyDown(48, 0, 0.7);
