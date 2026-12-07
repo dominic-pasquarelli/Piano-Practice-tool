@@ -190,8 +190,68 @@ Both were decided by the owner:
 
 Could not open: Baylor *Piano Basics*, Robert Estrin's pages, the Kang et al. 2014 abstract, Rawson 2018.
 
+## 4. Arpeggio fingerings
+
+Code: `packages/fingering/src/arpeggios.ts` (`arpeggioFingering`). Tests: `packages/fingering/src/fingering.test.ts`
+("arpeggios"), which checks every row below, one and two octaves, both hands. Drills: `arp.major`, `arp.minor` (stage
+4) and `arp2.major`, `arp2.minor` (stage 8), recipe kind `arpeggio`.
+
+Root position, ascending, given root, third, fifth, root. Coming down, the same fingers in reverse (confirmed: LCME
+prints it at Grade 1; Kelley says every octave is fingered alike). Seven readable sources give finger numbers; every
+row has at least three. One octave is printed directly only for C major, A minor and B♭ major; the other one-octave
+rows are the first octave of the two-octave fingering, ending on the finger the sources use on the top note.
+
+### Major, one octave
+
+| Key | Right hand | Left hand | Verdict |
+|---|---|---|---|
+| C G F | 1 2 3 5 | 5 4 2 1 | **Variant** (left hand): 5 4 2 1 in [1][3][4][6][7][8] and LCME [2] at some grades; 5 3 2 1 in [5] and LCME at most grades. The app uses 5 4 2 1, which most sources print, including the ABRSM-aligned [8] |
+| D A E B | 1 2 3 5 | 5 3 2 1 | Confirmed [1]–[6] |
+| F♯ / G♭ | 1 2 3 5 | 5 3 2 1 | Confirmed [1][2][3][4][6]. All black keys, so the thumbs play black keys |
+| D♭, A♭, E♭ | 2 1 2 4 | 2 1 4 2 | Confirmed [1][2][4]. [5][6] start the right hand on 4; [3] starts both hands on 3 for hands together |
+| B♭ | 2 1 2 4 | 3 2 1 3 | **Variant**: the right hand starts on 2 in [1][2][4][8], on 4 in [5][6][7], on 3 in [3]; the left hand 3 2 1 3 in [1][3][5][6][7][8], 2 1 4 2 in LCME Grade 4 and [4] |
+
+### Minor, one octave
+
+| Key | Right hand | Left hand | Verdict |
+|---|---|---|---|
+| A E D B G C F | 1 2 3 5 | 5 4 2 1 | Confirmed [1]–[5]. [5] notes that some books use 3; LCME uses 5 3 2 1 at a few grades |
+| E♭ / D♯ | 1 2 3 5 | 5 4 2 1 | Confirmed [1]–[4]. All black keys, so the thumbs play black keys |
+| C♯, F♯, G♯ | 2 1 2 4 | 2 1 4 2 | Confirmed [1][2][4]. [3] starts both hands on 3 for hands together |
+| B♭ | 2 3 1 2 | 3 2 1 3 | Confirmed [1]–[4]. Both thumbs on F |
+
+### Two octaves: confirmed
+
+The pattern repeats every three notes, and 5 is used only at the start, the top or a turning point [1], so two octaves
+are not two one-octave fingerings joined. The middle root takes the thumb where the top note takes 5 (C major: right
+hand 1 2 3 1 2 3 5), else the top note's finger (D♭ major: 2 1 2 4 1 2 4; B♭ minor: 2 3 1 2 3 1 2). The left hand
+carries on from its top finger (5 4 2 1 4 2 1; 2 1 4 2 1 4 2; 3 2 1 3 2 1 3). Every source prints or implies these
+[1]–[7]. The only differences are on B♭'s top note (LCME and [4]: left hand 3 2 1 3 2 1 2; [3]: B♭ minor right hand
+… 3 1 3); the app keeps the repeating pattern.
+
+The thumb stays on white keys, except in F♯ major and E♭ minor, which have none (tested). In D♭, E♭, A♭ major and C♯,
+F♯, G♯ minor the thumb plays the white note and fingers 2 and 4 the black root and fifth.
+
+### Sources
+
+1. Robert T. Kelley, "Arpeggio Fingering Chart", robertkelleyphd.com/home/arpfing.htm. All 24 keys, and the rules above.
+2. LCME (London College of Music Examinations), *Piano Technical Work, Grades 1–8* (PDF), lcme.uwl.ac.uk. Every key in notation; its grades differ on the third finger and B♭'s left hand, which suggests either is accepted.
+3. Music4VIP (an EU project for visually impaired musicians), piano tutorials 14 to 16, old.music4vip.eu.
+4. Joy Morin, Color In My Piano, "Scale & Arpeggio Fingerings for Piano (2 Octaves)" (PDF), colorinmypiano.com.
+5. Commonwealth University (Mansfield), class-piano handout for new students (PDF), commonwealthu.edu (source 6 in section 1).
+6. Utah Valley University, *Group Piano 1 Proficiency Exam Packet*, Appendix A (majors only, PDF), uvu.edu.
+7. Gayle Kowalchyk and E. L. Lancaster, *Daily Warm-Ups* (Alfred), publisher excerpts: Set 3 (B♭ major, one octave) and Set 5 (C major, two octaves, 5 4 2 1 with 3 as the alternative), content.alfred.com.
+8. Paul Harris, *Improve your scales!* (Faber, for the ABRSM syllabus), publisher excerpts (fragments), content.alfred.com.
+9. Jane Mann, *The Key to Scales and Arpeggios* (Alfred UK), contents pages: the keys grouped by fingering, matching the groups above.
+
+Could not open: Baylor *Piano Basics* and the Kjos chart (403), the MTNA/Rice poster and Evansville's chart (404),
+Hoffman Academy (video only), Melanie Spanswick's PDF (429). No ABRSM or Trinity scale book sample was found.
+
 ## What is still unconfirmed
 
+- Arpeggios: which of the printed variants to accept as also right (C, G, F major left hand 5 3 2 1; a black-key root
+  started on 3 or 4; B♭'s left hand). The app shows one fingering and does not judge fingers, so this matters only for
+  what is shown.
 - Shell fingering 3 1 for root and third (no source gives finger numbers for shells).
 - The left-hand rule for four-note chords with a second at the bottom (two sources disagree).
 - Whether the review intervals and the mastery numbers (three runs at 90%, on two days) are the best ones (no study fixes them).

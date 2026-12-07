@@ -1,5 +1,5 @@
 import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, stepsFromVoices } from '@ppt/exercise-engine';
-import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
+import { type Finger, type Hand, arpeggioFingering, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, parseNote, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
@@ -28,6 +28,8 @@ export type Recipe =
   | { kind: 'octaves' }
   | { kind: 'fiveFinger'; quality: 'major' | 'minor'; direction: 'up' | 'upDown' }
   | { kind: 'scale'; direction: 'up' | 'upDown'; quality?: 'major' | 'harmonicMinor'; octaves?: 1 | 2 }
+  /** The key's triad, root position, broken up and down through one or two octaves: root, third, fifth, root. */
+  | { kind: 'arpeggio'; quality: 'major' | 'minor'; octaves?: 1 | 2 }
   | { kind: 'triadInversions'; numeral: string }
   /** A triad broken: its lowest, middle, top and middle notes, in root position, then each inversion, then root position an octave up. */
   | { kind: 'brokenTriad'; numeral: string }
@@ -104,7 +106,7 @@ export const modeOf = (recipe: Recipe): Mode => ('mode' in recipe && recipe.mode
  * not: it is the major pattern with a lowered third, learned beside the major one in the same key.
  */
 export const inMinorKey = (t: { recipe: Recipe }): boolean =>
-  modeOf(t.recipe) === 'minor' || (t.recipe.kind === 'scale' && t.recipe.quality === 'harmonicMinor');
+  modeOf(t.recipe) === 'minor' || (t.recipe.kind === 'scale' && t.recipe.quality === 'harmonicMinor') || (t.recipe.kind === 'arpeggio' && t.recipe.quality === 'minor');
 
 export type BassPattern = 'root' | 'rootFifth' | 'octave' | 'broken' | 'shell' | 'shellTenth';
 
@@ -173,6 +175,7 @@ function scaleOf(recipe: Recipe, key: string): { scale: ScaleType; tonic: string
   // Minor progressions are spelled against harmonic minor, so the dominant's raised seventh (B♯ in C♯ minor) is in the context.
   const scale: ScaleType = recipe.kind === 'fiveFinger' ? recipe.quality
     : recipe.kind === 'scale' ? recipe.quality ?? 'major'
+    : recipe.kind === 'arpeggio' ? (recipe.quality === 'minor' ? 'harmonicMinor' : 'major')
     : modeOf(recipe) === 'minor' ? 'harmonicMinor'
     : 'major';
   return { scale, tonic: scale === 'major' ? key : minorTonic(key) };
@@ -239,6 +242,11 @@ function twoOctaveStart(tonicPc: number, hand: Hand): number {
 /** Where left-hand shells start: the first top note is placed nearest A3; with tenths, nearest C♯4, so the low roots stay on the keyboard. */
 const SHELL_START = 57, SHELL_TENTH_START = 61;
 
+/** An arpeggio note's place in the chord. */
+const ARPEGGIO_DEGREE = ['Root', 'Third', 'Fifth'];
+/** The tonic's key in an octave, as a scale played there starts: `scaleMidi`'s first note. */
+const midiOfTonic = (tonic: string, octave: number): number => scaleMidi(tonic, 'major', octave, 1)[0];
+
 /** Octave name of a midi note, e.g. 60 → 4. */
 const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 
@@ -269,6 +277,9 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         ? { title: `${name}, two octaves${recipe.direction === 'up' ? ' up' : ''}`, what: `two octaves ${way}`, kind: 'sequence' }
         : { title: `${name}, ${way}`, what: 'one octave', kind: 'sequence' };
     }
+    case 'arpeggio': return recipe.octaves === 2
+      ? { title: `${k} ${recipe.quality} arpeggio, two octaves`, what: 'root position, two octaves up and down', kind: 'sequence' }
+      : { title: `${k} ${recipe.quality} arpeggio`, what: 'root position, one octave up and down', kind: 'sequence' };
     case 'chordKinds': return {
       title: chordKindsOrder(recipe).map((q) => chordSymbol(buildChord(parseNote(key), q))).join(' – '),
       what: recipe.back ? 'one note a half step lower, then back, root position' : 'one note a half step lower each time, root position',
@@ -434,6 +445,20 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = recipe.octaves === 2
         ? lineSteps(tonic, scale, 15, (h) => twoOctaveFingering(one(h), h), hand, recipe.direction, ctx, (h) => octaveOf(twoOctaveStart(pcOfName(tonic), h)))
         : lineSteps(tonic, scale, 8, one, hand, recipe.direction, ctx);
+      break;
+    }
+    case 'arpeggio': {
+      // From the scale's start (two octaves: where a two-octave scale starts, to fit the 49 keys), up and down.
+      const chord = buildChord(parseNote(tonic), recipe.quality), spell = [...chord.tones, ...ctx], pc = pcOfName(tonic);
+      const octaves = recipe.octaves ?? 1, count = 3 * octaves + 1;
+      const steps3 = [0, mod(pcOf(chord.tones[1]) - pc, 12), mod(pcOf(chord.tones[2]) - pc, 12)];
+      const lines = handsOf(hand).map((h) => {
+        const root = octaves === 2 ? twoOctaveStart(pc, h) : midiOfTonic(tonic, OCTAVE[h]), f = arpeggioFingering(recipe.quality, pc, h, octaves);
+        return Array.from({ length: count }, (_, i) => note(root + 12 * Math.floor(i / 3) + steps3[i % 3], h, f[i], spell));
+      });
+      steps = upDown(Array.from({ length: count }, (_, i) => i), 'upDown').map((i) => ({
+        expect: lines.map((l) => l[i]), dur: 1, label: noteName(lines[0][i].spelling), roman: ['1', '3', '5'][i % 3], detail: ARPEGGIO_DEGREE[i % 3],
+      }));
       break;
     }
     // Each kind on the key note, root position, around the hand's centre (C4 for the right hand, C3 for the left).

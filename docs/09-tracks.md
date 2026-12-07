@@ -286,9 +286,11 @@ Order on the playing line: `triad.mm` → `triad.I` → `triad.vi` → `diatonic
 `triad.broken` branches from `triad.I`, `kinds.triads` from `diatonic`, and `prog.1451` still follows `diatonic`.
 The stage tests are unchanged.
 
-Still to come: **arpeggios** (stage 4, one octave then two, major and minor), in the **Technique** track beside the
-scales rather than Theory, since they are played like scales. Fingering comes from published arpeggio fingerings,
-checked as the scales' were (docs/06-research.md).
+**Arpeggios** (recipe kind `arpeggio`), in the **Technique** track beside the scales rather than Theory, since they
+are played like scales: `arp.major` (after `triad.broken`) and `arp.minor` (after it and `triad.mm`) at stage 4, one
+octave up and down; `arp2.major` (after `scale2.updown`) and `arp2.minor` at stage 8, two octaves, starting where a
+two-octave scale starts so they fit 49 keys. Fingering is `arpeggioFingering`, checked against published charts as
+the scales' were (docs/06-research.md, section 4).
 
 ## Order of work
 
@@ -298,5 +300,5 @@ checked as the scales' were (docs/06-research.md).
 4. `treeLayout` and `SkillTree` (ui), with tests. Done.
 5. Wiring, e2e and screenshots. Done.
 6. Lessons: the first seven. Done.
-7. Triad drills. Done, but for arpeggios.
+7. Triad drills and arpeggios. Done.
 8. `Piece.needs`.

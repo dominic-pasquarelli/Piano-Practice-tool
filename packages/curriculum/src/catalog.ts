@@ -97,6 +97,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'diatonic.inv2', stage: 4, title: 'Chords of the key in second inversion', recipe: { kind: 'diatonic', inversion: 2 }, hands: LRB },
   // All four kinds of triad, beside the chords of the key, where the diminished vii° first appears.
   { id: 'kinds.triads', stage: 4, title: 'Augmented, major, minor, diminished', recipe: { kind: 'chordKinds', qualities: ['augmented', 'major', 'minor', 'diminished'] }, hands: ['R', 'L'], requires: ['diatonic'] },
+  { id: 'arp.major', stage: 4, title: 'Major arpeggio, one octave', recipe: { kind: 'arpeggio', quality: 'major' }, hands: LRB, requires: ['triad.broken'] },
+  { id: 'arp.minor', stage: 4, title: 'Minor arpeggio, one octave', recipe: { kind: 'arpeggio', quality: 'minor' }, hands: LRB, requires: ['arp.major', 'triad.mm'] },
   { id: 'echo.5', stage: 4, title: 'Play it back: 5 notes', recipe: { kind: 'playBack', notes: 5 }, hands: ['R', 'L'], requires: ['echo.4', 'diatonic'] },
   { id: 'sight.wider', stage: 4, title: 'Sight-reading: wider tunes between the hands', recipe: { kind: 'sightRead', level: 4 }, hands: ['B'], requires: ['sight.divided', 'scale.updown'] },
   { id: 'hear.int4', stage: 4, title: 'Intervals up to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 12] }, hands: ['R'], keys: ['C'], requires: ['hear.int3', 'diatonic'] },
@@ -167,6 +169,8 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'mprog6.251', stage: 8, title: 'iiø7 – V7 – im6 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'im6'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog7.251'] },
   { id: 'lh.shell10.251', stage: 8, title: 'Shells with tenths: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shellTenth' }, hands: ['L'], requires: ['lh.shell.251'] },
   { id: 'minor2.updown', stage: 8, title: 'Harmonic minor scale, two octaves', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['minor.updown', 'scale2.updown'] },
+  { id: 'arp2.major', stage: 8, title: 'Major arpeggio, two octaves', recipe: { kind: 'arpeggio', quality: 'major', octaves: 2 }, hands: LRB, requires: ['arp.major', 'scale2.updown'] },
+  { id: 'arp2.minor', stage: 8, title: 'Minor arpeggio, two octaves', recipe: { kind: 'arpeggio', quality: 'minor', octaves: 2 }, hands: LRB, requires: ['arp.minor', 'arp2.major'] },
   // Touch over two octaves: the accent falls on a different finger each octave, and the swell is twice as long.
   { id: 'touch2.accent3', stage: 8, title: 'Two-octave scale in threes, accented', recipe: { ...SCALE_UPDOWN, octaves: 2 }, hands: LRB, keys: TOUCH_KEYS, touch: 'accents3', requires: ['scale2.updown', 'touch.accent4'] },
   { id: 'touch2.swell', stage: 8, title: 'Two-octave scale: crescendo up, diminuendo down', recipe: { ...SCALE_UPDOWN, octaves: 2 }, hands: LRB, keys: TOUCH_KEYS, touch: 'swell' },

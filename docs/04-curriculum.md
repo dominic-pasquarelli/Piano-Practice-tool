@@ -14,11 +14,11 @@ It should be reviewed by a piano teacher before much of it is built out.
 | 1 | Five-finger patterns | Major and minor five-finger patterns in C, G, D, A, F; hands separate, then together | Whole and half steps, major vs minor third | Any of the five keys at 60 bpm, both hands |
 | 2 | Scales | One-octave major scales with thumb-under and cross-over | The major scale formula, scale degrees, key signatures | C, G, D, A, F major, hands separate, even tempo |
 | 3 | Triads | Major and minor triads in root position; then inversions, block and broken | Chord construction from scale degrees, chord quality | Name a triad → play it within two seconds, either hand |
-| 4 | Chords in a key | The seven diatonic triads of a key, in root position and each inversion; augmented and diminished beside them | Roman numerals, tonic / subdominant / dominant function | Play I to vii° in C, G, F on request |
+| 4 | Chords in a key | The seven diatonic triads of a key, in root position and each inversion; augmented and diminished beside them; major and minor arpeggios, one octave | Roman numerals, tonic / subdominant / dominant function | Play I to vii° in C, G, F on request |
 | 5 | Progressions | I–IV–V–I, I–V–vi–IV, vi–IV–I–V, ii–V–I using closest inversions | Voice leading, common tones | Each progression in three keys, tempo mode, no gaps |
 | 6 | Two hands, two jobs | LH: root, root + fifth, shell, broken chord. RH: chord tones and five-finger melody on top | Chord tones vs passing tones | Hold a looping progression in LH while RH plays chord tones in time |
 | 7 | Freestyle | Major and minor pentatonic over a progression; rhythm variation; call and response | Relative minor, pentatonic and blues scales | Two minutes of Jam mode with scale highlights off |
-| 8 | Widening | Remaining keys, natural minor scales, seventh chords, two-octave scales | Circle of fifths, seventh-chord qualities | Skill map mostly "solid" across keys |
+| 8 | Widening | Remaining keys, natural minor scales, seventh chords, two-octave scales and arpeggios | Circle of fifths, seventh-chord qualities | Skill map mostly "solid" across keys |
 
 Stages overlap in practice: once stage 3 opens, sessions mix review from 1 and 2.
 

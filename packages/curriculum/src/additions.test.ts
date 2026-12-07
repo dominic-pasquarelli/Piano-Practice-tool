@@ -257,3 +257,40 @@ describe('triads (docs/09-tracks.md)', () => {
     expect(lessonsOpening('triad.broken').map((l) => l.id)).toEqual(['lesson.inversions']);
   });
 });
+
+describe('arpeggios (docs/06-research.md, section 4)', () => {
+  const line = (id: string, key: string, hand: 'L' | 'R') => ex(id, key, hand).steps.map((s) => s.expect[0]);
+  it('breaks the key\'s triad up and down an octave, fingered as published', () => {
+    const c = line('arp.major', 'C', 'R');
+    expect(c.map((n) => n.midi)).toEqual([60, 64, 67, 72, 67, 64, 60]);
+    expect(c.map((n) => n.finger).join('')).toBe('1235321');
+    expect(fingers('arp.major', 'C', 'L').replace(/ /g, '')).toBe('5421245');
+    expect(labels('arp.major', 'Db', 'R')).toBe('D♭ F A♭ D♭ A♭ F D♭');
+    expect(fingers('arp.major', 'Db', 'R').replace(/ /g, '')).toBe('2124212');
+    expect(ex('arp.major', 'D', 'R').title).toBe('D major arpeggio');
+    expect(ex('arp.major', 'C', 'B').steps[0].expect.map((n) => `${n.hand}${n.finger}`)).toEqual(['L5', 'R1']);
+  });
+
+  it('plays minor in the parallel minor, spelled in its key', () => {
+    expect(labels('arp.minor', 'A', 'R')).toBe('A C E A E C A');
+    expect(labels('arp.minor', 'Db', 'R')).toBe('C♯ E G♯ C♯ G♯ E C♯');    // the easier spelling, as minor drills use
+    expect(ex('arp.minor', 'A', 'R').title).toBe('A minor arpeggio');
+  });
+
+  it('goes two octaves where a two-octave scale starts, the middle root taking the pattern\'s finger', () => {
+    const c = line('arp2.major', 'C', 'R'), cl = line('arp2.major', 'C', 'L');
+    expect(c.slice(0, 7).map((n) => n.midi)).toEqual([60, 64, 67, 72, 76, 79, 84]);
+    expect(c.map((n) => n.finger).join('')).toBe('1231235321321');
+    expect(cl[0].midi).toBe(36);
+    expect(cl.slice(0, 7).map((n) => n.finger).join('')).toBe('5421421');
+    expect(fingers('arp2.minor', 'Bb', 'R').replace(/ /g, '').slice(0, 7)).toBe('2312312');
+    expect(ex('arp2.minor', 'Bb', 'R').title).toBe('B♭ minor arpeggio, two octaves');
+  });
+
+  it('follow the broken triads, minor after major, two octaves after the two-octave scale', () => {
+    const first = (drill: string) => prerequisites({ drill, key: 'C', hand: 'R' }).map((p) => p.drill);
+    expect(first('arp.major')).toContain('triad.broken');
+    expect(drillById('arp.minor')!.requires).toEqual(['arp.major', 'triad.mm']);
+    expect(drillById('arp2.major')!.requires).toEqual(['arp.major', 'scale2.updown']);
+  });
+});

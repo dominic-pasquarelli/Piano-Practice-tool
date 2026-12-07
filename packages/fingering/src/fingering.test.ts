@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Finger, type FingeredNote, ascendingStepOk, chordFingering, majorScaleFingering, motionBetween, scaleFingering, twoOctaveFingering } from './index';
+import { type Finger, type FingeredNote, arpeggioFingering, ascendingStepOk, chordFingering, majorScaleFingering, motionBetween, scaleFingering, twoOctaveFingering } from './index';
 
 const R = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'R', finger: finger as FingeredNote['finger'] });
 const L = (midi: number, finger: number): FingeredNote => ({ midi, hand: 'L', finger: finger as FingeredNote['finger'] });
@@ -83,5 +83,37 @@ describe('motion', () => {
   });
   it('returns one entry per hand in use', () => {
     expect(motionBetween(null, [L(48, 5), R(60, 1)]).map((m) => m.hand)).toEqual(['L', 'R']);
+  });
+});
+
+describe('arpeggios (docs/06-research.md, section 4)', () => {
+  // The research's recommended fingerings, one and two octaves, right then left hand.
+  const PUBLISHED: Record<'major' | 'minor', Record<number, string>> = {
+    major: {
+      0: '1235 1231235 5421 5421421', 7: '1235 1231235 5421 5421421', 5: '1235 1231235 5421 5421421',
+      2: '1235 1231235 5321 5321321', 9: '1235 1231235 5321 5321321', 4: '1235 1231235 5321 5321321', 11: '1235 1231235 5321 5321321',
+      6: '1235 1231235 5321 5321321', 1: '2124 2124124 2142 2142142', 8: '2124 2124124 2142 2142142', 3: '2124 2124124 2142 2142142',
+      10: '2124 2124124 3213 3213213',
+    },
+    minor: {
+      0: '1235 1231235 5421 5421421', 7: '1235 1231235 5421 5421421', 2: '1235 1231235 5421 5421421', 9: '1235 1231235 5421 5421421',
+      4: '1235 1231235 5421 5421421', 11: '1235 1231235 5421 5421421', 5: '1235 1231235 5421 5421421', 3: '1235 1231235 5421 5421421',
+      6: '2124 2124124 2142 2142142', 1: '2124 2124124 2142 2142142', 8: '2124 2124124 2142 2142142', 10: '2312 2312312 3213 3213213',
+    },
+  };
+  it('gives the published fingering for all 24, each hand, one and two octaves', () => {
+    for (const q of ['major', 'minor'] as const) for (let pc = 0; pc < 12; pc++) {
+      const got = [arpeggioFingering(q, pc, 'R'), arpeggioFingering(q, pc, 'R', 2), arpeggioFingering(q, pc, 'L'), arpeggioFingering(q, pc, 'L', 2)];
+      expect([q, pc, got.map((x) => x.join('')).join(' ')]).toEqual([q, pc, PUBLISHED[q][pc]]);
+    }
+  });
+  it('keeps the thumb on white keys, except in F♯ major and E♭ minor, which have none', () => {
+    const black = (pc: number): boolean => [1, 3, 6, 8, 10].includes(((pc % 12) + 12) % 12);
+    for (const q of ['major', 'minor'] as const) for (let pc = 0; pc < 12; pc++) for (const h of ['L', 'R'] as const) {
+      const third = q === 'major' ? 4 : 3, pcs = [0, third, 7, 12, 12 + third, 19, 24].map((i) => pc + i);
+      const thumbs = arpeggioFingering(q, pc, h, 2).flatMap((fi, i) => (fi === 1 ? [pcs[i]] : []));
+      const allBlack = (q === 'major' && pc === 6) || (q === 'minor' && pc === 3);
+      expect([q, pc, h, thumbs.some(black)]).toEqual([q, pc, h, allBlack]);
+    }
   });
 });

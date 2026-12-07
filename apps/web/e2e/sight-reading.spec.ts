@@ -160,7 +160,12 @@ test.describe('Sight-reading', () => {
     const staff = page.locator('svg.staff');
     // Every tune has an echo of forte and piano; ask for one with both staccato notes and a slur.
     const both = (l: string): boolean => l.includes('staccato') && l.includes('(slur begins)');
-    for (let i = 0; i < 20 && !both((await staff.getAttribute('aria-label')) ?? ''); i++) await page.getByRole('button', { name: 'New tune' }).click();
+    for (let i = 0; i < 20; i++) {
+      const before = (await staff.getAttribute('aria-label')) ?? '';
+      if (both(before)) break;
+      await page.getByRole('button', { name: 'New tune' }).click();
+      await expect(staff).not.toHaveAttribute('aria-label', before);          // the new tune is drawn
+    }
     const label = (await staff.getAttribute('aria-label'))!;
     expect(both(label)).toBe(true);
     expect((await staff.locator('text.dyn').allTextContents()).sort()).toEqual(['f', 'p']);
@@ -198,7 +203,13 @@ test.describe('Sight-reading', () => {
     const staff = page.locator('svg.staff');
     // About one tune in two has a crescendo or diminuendo: ask for one with that and an accent.
     const all = (l: string): boolean => /accented/.test(l) && /(crescendo|diminuendo) begins/.test(l);
-    for (let i = 0; i < 40 && !all((await staff.getAttribute('aria-label')) ?? ''); i++) await page.getByRole('button', { name: 'New tune' }).click();
+    // Wait for each new tune to be drawn before reading it, so the tune read is the one on the staff.
+    for (let i = 0; i < 40; i++) {
+      const before = (await staff.getAttribute('aria-label')) ?? '';
+      if (all(before)) break;
+      await page.getByRole('button', { name: 'New tune' }).click();
+      await expect(staff).not.toHaveAttribute('aria-label', before);
+    }
     const label = (await staff.getAttribute('aria-label'))!;
     expect(all(label)).toBe(true);
     const kind = label.match(/(crescendo|diminuendo) begins/)![1];
