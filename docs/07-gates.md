@@ -77,7 +77,8 @@ A stage's test opens once every skill in the stage's **test set** is solid.
   | 2 | ♩=60, two notes per beat | ABRSM Grade 1 |
   | 3 | broken chords ♩=50, blocked chords ♩=100 | RCM Level 1 |
 
-  Stages 4 to 6 and 8 test at ♩=60.
+  Stages 4 to 6 and 8 test at ♩=60. Unseen tunes are played at ♩=60 in every stage's test, whatever the stage's
+  tempo for known drills (owner's choice): a first sight of a tune is read slow and steady.
 
 - **About a quarter of every test is earlier material.** It favours items that are weak or have not been checked for the longest time.
 

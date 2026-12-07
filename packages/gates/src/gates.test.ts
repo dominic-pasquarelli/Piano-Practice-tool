@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GATES, type GateSpec, drillById, isListening, isSightReading } from '@ppt/curriculum';
 import { DAY_MS, type ProgressView, type SkillRecord, dayStart, localDay } from '@ppt/progress';
 import {
-  CHECK_DAYS, CHECK_ITEMS, GUIDED_WAIT_MS, type GateBook, type ItemResult, applyResult, buildCheck, buildTest, clearRefresh,
+  CHECK_DAYS, CHECK_ITEMS, GUIDED_WAIT_MS, type GateBook, type ItemResult, SIGHT_TEST_BPM, type TestItem, applyResult, buildCheck, buildTest, clearRefresh,
   emptyBook, fits, gateBefore, gateStatus, scoreItems, seeded, stageOpen, testSet, weightedPick,
 } from './index';
 
@@ -155,7 +155,14 @@ describe('building tests', () => {
     expect(items).toHaveLength(10);
     expect(items.filter((i) => i.see === 'memory')).toHaveLength(4);
     const played = items.filter((i) => i.see !== 'listening');
-    expect(played.every((i) => i.stage === 1 && i.timing === 'tempo' && i.bpm === 100)).toBe(true);
+    // Known drills at the stage's tempo; unseen tunes at ♩=60 in every stage.
+    const unseen = (i: TestItem): boolean => isSightReading(drillById(i.drill)!);
+    expect(played.every((i) => i.stage === 1 && i.timing === 'tempo' && i.bpm === (unseen(i) ? SIGHT_TEST_BPM : 100))).toBe(true);
+    expect(SIGHT_TEST_BPM).toBe(60);
+    for (let seed = 1; seed < 20; seed++) {
+      const sight = buildTest(spec(2), emptyBook(), progressWith(allOf(2)), at(3), seeded(seed)).filter(unseen);
+      expect(sight.every((i) => i.timing === 'tempo' && i.bpm === 60)).toBe(true);
+    }
     expect(new Set(items.map((i) => `${i.skill}|${i.see}`)).size).toBe(10);
     expect(buildTest(spec(1), emptyBook(), p, at(3), seeded(7))).toEqual(items);
     expect(buildTest(spec(1), emptyBook(), p, at(3), seeded(8))).not.toEqual(items);

@@ -77,8 +77,14 @@ function spread<T extends SkillRef>(items: T[], n: number): T[] {
   return out;
 }
 
-const playAs = (spec: GateSpec | undefined, drill: string): { timing: 'wait' | 'tempo'; bpm?: number } =>
-  spec?.bpm && !untimed(drill) ? { timing: 'tempo', bpm: spec.bpm } : { timing: 'wait' };
+/** Unseen tunes are played slow and steady in every stage test, whatever the stage's tempo for known drills. */
+export const SIGHT_TEST_BPM = 60;
+
+const playAs = (spec: GateSpec | undefined, drill: string): { timing: 'wait' | 'tempo'; bpm?: number } => {
+  if (!spec?.bpm || untimed(drill)) return { timing: 'wait' };
+  const d = drillById(drill);
+  return { timing: 'tempo', bpm: d && isSightReading(d) ? SIGHT_TEST_BPM : spec.bpm };
+};
 
 /** Earlier stages whose test was taken: their items are mixed in. */
 const earlierSpecs = (stage: number, book: GateBook, gates: GateSpec[]): GateSpec[] =>
