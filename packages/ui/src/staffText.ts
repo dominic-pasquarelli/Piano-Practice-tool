@@ -114,7 +114,12 @@ export function describeStaff({ steps, status, current, signature, first, count,
       .map((r) => ` (${r.voice ? `${hands.length > 1 ? `${handWord(r.hand)} hand ` : ''}${VOICE_WORD[r.voice]}` : `${handWord(r.hand)} hand`} rests)`).join('');
     // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato", "G 4 accented (crescendo begins)".
     const m = markWords(expression, s, i);
-    const note = m.dynamic + (groups.join(' and ') || 'rest') + m.touch + tied + m.spans + resting;
+    // A triplet's first and last notes: "A 4 (triplet begins)", "C 5 (triplet ends)".
+    const triplet = (layout?.tuplets ?? []).flatMap((t) => {
+      const where = t.steps[0] === i ? 'begins' : t.steps[t.steps.length - 1] === i ? 'ends' : null;
+      return where ? [` (${hands.length > 1 ? `${handWord(t.hand)} hand ` : ''}triplet ${where})`] : [];
+    }).join('');
+    const note = m.dynamic + (groups.join(' and ') || 'rest') + m.touch + tied + triplet + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';

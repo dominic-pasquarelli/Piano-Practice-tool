@@ -32,6 +32,16 @@ describe('the notation of a part', () => {
     expect(part.beats).toBe(12);
   });
 
+  it('reads triplets, three in the time of two, in groups that fill a beat or half a beat', () => {
+    const part = parsePart('A4:8t B4 C5 D5:4 | C5:4t D5:8t E5:16t D5 C5 B4:8 |', 'R', 'A4', 2);
+    expect(part.notes.map((n) => Math.round(n.beats * 6))).toEqual([2, 2, 2, 6, 4, 2, 1, 1, 1, 3]);   // in sixths of a beat
+    expect(part.beats).toBeCloseTo(4);
+    expect(() => parsePart('A4:8t B4 C5:4 |', 'R', 'A4', 2)).toThrow('a triplet that does not fill a beat or half a beat');
+    expect(() => parsePart('A4:8t B4 | C5 D5:4 |', 'R', 'A4', 2 / 3)).toThrow('a triplet that does not fill a beat or half a beat');
+    expect(() => parsePart('A4:8t r C5 D5:4 |', 'R', 'A4', 2)).toThrow('a rest or tie in a triplet');
+    expect(() => parsePart('A4:2t B4 C5 |', 'R', 'A4', 4)).toThrow('only quarters, eighths and sixteenths');
+  });
+
   it('says which bar is wrong, and why', () => {
     expect(() => parsePart('C4:4 D4 E4 | F4:1 |', 'R', 'C4', 4)).toThrow('Right hand, bar 1: 3 beats, not 4');
     expect(() => parsePart('C4:1 | A4:4 |', 'R', 'C4', 4)).toThrow('Right hand, bar 2: A4 is outside the hand\'s position; give it a finger');

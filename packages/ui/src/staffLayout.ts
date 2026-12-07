@@ -1,4 +1,4 @@
-import { type Step, type TimeSignature, type Voice, barBeats, beatStarts, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
+import { type Step, type TimeSignature, type Voice, barBeats, beatStarts, isTriplet, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 
 /**
@@ -56,6 +56,8 @@ export interface StaffLayout {
    * steps they start, and each one's written length (a sixteenth has a second beam).
    */
   beams: { hand: Hand; voice?: Voice; steps: number[]; beats: number[] }[];
+  /** Triplets, three notes in the time of two: the steps each group starts, in a hand or one of its voices. */
+  tuplets: { hand: Hand; voice?: Voice; steps: number[] }[];
 }
 
 const EPS = 1e-6;
@@ -98,7 +100,7 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
       const beats = written(s, l);
       return beats == null ? [] : [{ step: i, hand: l.hand, ...voiceOf(l), col: i, beats }];
     }));
-    return { cols: steps.map((_, i) => i), total: steps.length, bars: [], parts, rests: [], wholeRests: [], beams: [] };
+    return { cols: steps.map((_, i) => i), total: steps.length, bars: [], parts, rests: [], wholeRests: [], beams: [], tuplets: [] };
   }
 
   const meter = barBeats(time), pulse = pulseOf(time);
@@ -156,7 +158,7 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
   const col = (t: number): number => (t >= total - EPS ? times.length : times.findIndex((x) => Math.abs(x - t) < EPS));
   const isBar = (t: number): boolean => Math.abs((t - pickup) / meter - Math.round((t - pickup) / meter)) < EPS;
 
-  const parts: NotePart[] = [], rests: RestMark[] = [], wholeRests: WholeRest[] = [], beams: StaffLayout['beams'] = [];
+  const parts: NotePart[] = [], rests: RestMark[] = [], wholeRests: WholeRest[] = [], beams: StaffLayout['beams'] = [], tuplets: StaffLayout['tuplets'] = [];
   for (const { line, notes, gaps } of pieces) {
     const { hand } = line, v = voiceOf(line);
     for (const n of notes) {
@@ -182,9 +184,19 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
     for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {
       if (!beam(p, pulse) && pulse === 2) { beam(p, 1); beam(p + 1, 1); }
     }
+    // Triplets: notes of triplet lengths one after another, a group until they fill a half beat or a whole number of
+    // them (three thirds of a beat make one; a third and two thirds too).
+    let group: typeof notes = [];
+    for (const n of notes) {
+      const last = group[group.length - 1];
+      if (!isTriplet(n.end - n.at) || (last && n.at > last.end + EPS)) { group = []; if (!isTriplet(n.end - n.at)) continue; }
+      group.push(n);
+      const span = 2 * (n.end - group[0].at);
+      if (Math.abs(span - Math.round(span)) < EPS) { tuplets.push({ hand, ...v, steps: group.map((g) => g.step) }); group = []; }
+    }
   }
   return {
     cols: starts.map(col), total: times.length, bars: barTimes.map(col),
-    parts, rests: rests.sort((a, b) => a.col - b.col), wholeRests, beams,
+    parts, rests: rests.sort((a, b) => a.col - b.col), wholeRests, beams, tuplets,
   };
 }

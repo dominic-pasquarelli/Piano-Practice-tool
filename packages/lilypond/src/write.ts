@@ -19,12 +19,17 @@ export interface WrittenText {
 const EPS = 1e-9;
 /** Lengths one note can be written as, longest first, and how the notation writes each. */
 const WRITTEN: [number, string][] = [[4, '1'], [3, '2.'], [2, '2'], [1.5, '4.'], [1, '4'], [0.75, '8.'], [0.5, '8'], [0.25, '16']];
+/** A triplet's notes (three in the time of two), and how the notation writes each. */
+const TRIPLETS: [number, string][] = [[2 / 3, '4t'], [1 / 3, '8t'], [1 / 6, '16t']];
+const tripletOf = (beats: number): [number, string] | undefined => TRIPLETS.find(([b]) => Math.abs(b - beats) < 1e-6);
 const NEAREST: Record<string, string> = { ppppp: 'p', pppp: 'p', ppp: 'p', pp: 'p', ff: 'f', fff: 'f', ffff: 'f', fp: 'f', sfp: 'f', sp: 'p', spp: 'p' };
 const SFORZANDO = new Set(['sf', 'sff', 'sfz', 'fz', 'rfz']);
 const JUDGED = new Set(['p', 'mp', 'mf', 'f']);
 
-/** A length as written notes, longest first: 2.5 beats is a half tied to an eighth. */
+/** A length as written notes, longest first: 2.5 beats is a half tied to an eighth. A triplet's note is one. */
 function asWritten(beats: number): [number, string][] {
+  const t = tripletOf(beats);
+  if (t) return [t];
   const out: [number, string][] = [];
   let left = beats;
   while (left > EPS) {
@@ -50,7 +55,7 @@ export function barAt(music: LyMusic, at: number): number {
 type ChangeKind = LyNotice['kind'] | 'tie' | 'slur' | 'dynamic' | 'sforzando' | 'short';
 const KIND_TEXT: Record<ChangeKind, string> = {
   ornament: 'ornaments left out', 'grace note': 'grace notes left out', voices: 'more than two voices played as one line',
-  tuplet: 'tuplets (not writable here)', repeat: 'repeats played once', 'bar check': 'bar checks that failed',
+  tuplet: 'tuplets other than triplets (not writable here)', repeat: 'repeats played once', 'bar check': 'bar checks that failed',
   'time change': 'time changes left out', partial: 'a mid-piece upbeat that does not fit', 'unknown command': 'commands not read',
   tie: 'ties to a different note dropped', slur: 'slurs that did not close dropped', dynamic: 'dynamics brought to p, mp, mf or f',
   sforzando: 'sforzandos played as accents', short: 'notes shorter than a sixteenth played as sixteenths',
@@ -160,9 +165,10 @@ function marksText(m: LyMarks): string {
  */
 function sixteenths(music: LyMusic, events: LyEvent[], change: (kind: ChangeKind, at: number) => void): LyEvent[] {
   for (let k = 0; k < events.length; k++) {
-    if (events[k].beats >= 0.25 - EPS || k === 0) continue;
+    const tooShort = (e: LyEvent): boolean => e.beats < 0.25 - EPS && !tripletOf(e.beats);
+    if (!tooShort(events[k]) || k === 0) continue;
     let j = k;
-    while (j < events.length && events[j].beats < 0.25 - EPS) j++;
+    while (j < events.length && tooShort(events[j])) j++;
     const run = events.slice(k, j), short = 0.25 * run.length - run.reduce((a, e) => a + e.beats, 0), before = events[k - 1];
     if (before.voice !== events[k].voice || before.beats - short < 0.25 - EPS) throw new Error(`Bar ${barAt(music, before.at)}: notes shorter than a sixteenth, with no room before them`);
     before.beats -= short;

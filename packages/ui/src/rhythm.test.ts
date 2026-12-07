@@ -16,6 +16,13 @@ describe('writing note lengths', () => {
     expect(noteValue(0.25)).toEqual({ open: false, stem: true, dotted: false, flags: 2 });
   });
 
+  it('writes a triplet\'s notes as the length half as long again', () => {
+    expect(noteValue(1 / 3)).toEqual(noteValue(0.5));
+    expect(noteValue(2 / 3)).toEqual(noteValue(1));
+    expect(noteValue(1 / 6)).toEqual(noteValue(0.25));
+    expect(restValue(1 / 3)).toEqual({ kind: 'eighth', dotted: false });
+  });
+
   it('writes each rest length', () => {
     expect(restValue(1)).toEqual({ kind: 'quarter', dotted: false });
     expect(restValue(0.5)).toEqual({ kind: 'eighth', dotted: false });

@@ -49,6 +49,13 @@ describe('describeStaff', () => {
     expect(stepText(step(v(47, 5, 2), v(50, 4, 1)))).toBe('D 3, finger 4 (upper voice) and B 2, finger 5 (lower voice)');
   });
 
+  it('says where a triplet begins and ends', () => {
+    // 2/4: A B C as a triplet, then D.
+    const steps = [69, 71, 72].map((m) => ({ ...step(note(m, 'R', 1)), dur: 1 / 3 })).concat({ ...step(note(74, 'R', 1)), dur: 1 });
+    expect(describeStaff({ ...base, steps, time: { top: 2, bottom: 4 } }))
+      .toBe('Treble staff, no key signature, 2/4 time. 4 steps: A 4 (triplet begins), B 4, C 5 (triplet ends), D 5.');
+  });
+
   it('names both staves, chords and the page shown for long drills', () => {
     const steps = [...cMajorUp, step(note(48, 'L', 5), note(52, 'L', 3), note(55, 'L', 1))];
     expect(describeStaff({ ...base, steps, signature: { accidental: 1, count: 1 }, first: 4, count: 4 }))

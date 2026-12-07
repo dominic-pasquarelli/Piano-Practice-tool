@@ -357,9 +357,9 @@ function command(sc: Scanner, st: State, name: string): void {
       const f = sc.take(/^(\d+)\/(\d+)/);
       if (!f) throw new Error(`\\${name} without a fraction, ${sc.here()}`);
       if (name === 'tuplet') sc.take(DURATION);
-      const was = st.scale;
-      st.scale *= name === 'times' ? Number(f[1]) / Number(f[2]) : Number(f[2]) / Number(f[1]);
-      notice(st, 'tuplet', `${f[1]}/${f[2]}`);
+      const was = st.scale, scale = name === 'times' ? Number(f[1]) / Number(f[2]) : Number(f[2]) / Number(f[1]);
+      st.scale *= scale;
+      if (Math.abs(scale - 2 / 3) > EPS) notice(st, 'tuplet', `${f[1]}/${f[2]}`);    // triplets are written as they are
       item(sc, st);
       st.scale = was;
       return;

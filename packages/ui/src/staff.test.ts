@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitMark, secondOffsets, signaturePositions, staffPage, wedgeOpen } from './Staff';
+import { fitMark, secondOffsets, signaturePositions, staffPage, tupletPart, wedgeOpen } from './Staff';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -59,5 +59,14 @@ describe('wedgeOpen', () => {
     near(wedgeOpen('dim', 0, 0.5, 12.5), [5, 4.8]);
     near(wedgeOpen('dim', 1, 12.5, 12.5), [4.6, 0]);
     near(wedgeOpen('cresc', 0, 5, 10), [0, 2.5]);
+  });
+});
+
+describe('tupletPart', () => {
+  it('draws a triplet whole on its page, and a group the page break cuts in parts, each open at the break', () => {
+    expect(tupletPart([3, 4, 5], 0, 16)).toEqual({ on: [3, 4, 5], openStart: false, openEnd: false });
+    expect(tupletPart([15, 16, 17], 0, 16)).toEqual({ on: [15], openStart: false, openEnd: true });
+    expect(tupletPart([15, 16, 17], 16, 16)).toEqual({ on: [16, 17], openStart: true, openEnd: false });
+    expect(tupletPart([3, 4, 5], 16, 16)).toBeNull();
   });
 });

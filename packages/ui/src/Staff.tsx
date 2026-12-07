@@ -78,6 +78,15 @@ export function wedgeOpen(kind: 'cresc' | 'dim', start: number, end: number, len
   const at = (p: number): number => WEDGE_OPEN * (kind === 'cresc' ? p / length : 1 - p / length);
   return [at(start), at(end)];
 }
+/**
+ * The part of a triplet group (`steps`) on the page that shows steps `first` to `first + count`, or null if none:
+ * its steps, and whether the page break cuts it before or after them. A cut group's part is bracketed open to the
+ * page's edge, its 3 on each part, as engraved across a line break.
+ */
+export function tupletPart(steps: number[], first: number, count: number): { on: number[]; openStart: boolean; openEnd: boolean } | null {
+  const on = steps.filter((i) => i >= first && i < first + count);
+  return on.length ? { on, openStart: steps[0] < first, openEnd: steps[steps.length - 1] >= first + count } : null;
+}
 /** Room for the time signature, after the key signature. */
 const TIME_W = 22;
 /**
@@ -266,6 +275,32 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   /** Where a line's stem at a step ends: at its beam, or a stem's length past the notehead farthest along it. */
   const stemEnd = (h: Hand, v: 0 | Voice, step: number, ps: number[], up: boolean): number =>
     beams.get(`${h}${v}:${step}`)?.end ?? (up ? yOf(Math.max(...ps), h) - STEM : yOf(Math.min(...ps), h) + STEM);
+  // Triplets: a 3 on the stems' side of each group, past its beam, or in a bracket from stem to stem when it has none
+  // or the page break cuts it (then open to the page's edge). How far it reaches is kept by line and step, so slurs
+  // and dynamics keep clear of it.
+  const tupletMarks: ReactElement[] = [];
+  const tupletReach = new Map<string, { top: number; bottom: number }>();
+  for (const t of layout.tuplets) {
+    const part = tupletPart(t.steps, first, steps.length);
+    if (!part) continue;
+    const v = t.voice ?? 0, { on, openStart, openEnd } = part;
+    const at = on.map((i) => {
+      const ps = inLine(all[i], t.hand, v).map((n) => posOf(n, t.hand)), up = stemUp(t.hand, v, i, ps);
+      return { i, up, end: stemEnd(t.hand, v, i, ps, up), x: mid(colOf(i)) + (up ? 5.4 : -5.4) };
+    });
+    const up = at[0].up, s = up ? -1 : 1, far = up ? Math.min(...at.map((a) => a.end)) : Math.max(...at.map((a) => a.end));
+    const beamed = !openStart && !openEnd && on.length > 1 && on.every((i) => beams.has(`${t.hand}${v}:${i}`));
+    const mid3 = far + s * (beamed ? 9 : 13);
+    const x1 = openStart ? edge(c0) + 4 : at[0].x, x2 = openEnd ? edge(c1) - 4 : at[at.length - 1].x, x = (x1 + x2) / 2;
+    tupletMarks.push(<text key={`tup${t.hand}${v}:${t.steps[0]}`} className="tuplet" x={x} y={mid3 + 4.5}>3</text>);
+    if (!beamed) {
+      const hook = (xh: number, open: boolean): string => (open ? `M${xh},${mid3}` : `M${xh},${mid3 - s * 4} L${xh},${mid3}`);
+      tupletMarks.push(<path key={`tupb${t.hand}${v}:${t.steps[0]}`} className="tuplet-br"
+        d={`${hook(x1, openStart)} L${x - 7},${mid3} ${hook(x2, openEnd)} L${x + 7},${mid3}`} />);
+    }
+    const reach = up ? { top: mid3 - 7, bottom: -Infinity } : { top: Infinity, bottom: mid3 + 7 };
+    for (const a of at) tupletReach.set(`${t.hand}${v}:${a.i}`, reach);
+  }
   const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
   const staccato = new Set(expression?.staccato.map(markKey));
   const accents = new Set(expression?.accents.map(markKey));
@@ -295,8 +330,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const notes = inLine(all[step], h, v);
       if (!notes.length) return [];
       const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
-      const reach = Math.max(pad, markReach(`${h}${v}:${step}`, ps, up));
-      return [up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end }];
+      const reach = Math.max(pad, markReach(`${h}${v}:${step}`, ps, up)), tup = tupletReach.get(`${h}${v}:${step}`);
+      const e = up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end };
+      return [tup ? { top: Math.min(e.top, tup.top), bottom: Math.max(e.bottom, tup.bottom) } : e];
     });
     return each.length ? { top: Math.min(...each.map((e) => e.top)), bottom: Math.max(...each.map((e) => e.bottom)) } : null;
   };
@@ -447,6 +483,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (labels === 'names') parts.push(<text key="lab" className={`lab${dx < 60 ? ' sm' : ''}`} x={mid(colOf(step))} y={20}>{s.label}</text>);
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);
   });
+  if (tupletMarks.length) out.push(<g key="tuplets" className="marks">{tupletMarks}</g>);
   out.push(...expressionMarks());
 
   return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, time, pickup, expression })}>{out}</svg>;

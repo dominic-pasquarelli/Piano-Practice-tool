@@ -1,3 +1,5 @@
+import { shownLength } from '@ppt/exercise-engine';
+
 /**
  * Writing note and rest lengths on the staff: which notehead, stem, dot and flags a length takes, and which rest.
  * Pure, so it can be tested and reused; `staffLayout` places them and `Staff` draws them.
@@ -16,8 +18,12 @@ export interface NoteValue {
 
 const isDotted = (beats: number): boolean => near(beats, 3) || near(beats, 1.5) || near(beats, 0.75);
 
-/** Whole (4), dotted half (3), half (2), dotted quarter (1.5), quarter (1), dotted eighth (0.75), eighth (0.5), sixteenth (0.25). */
-export function noteValue(dur: number): NoteValue {
+/**
+ * Whole (4), dotted half (3), half (2), dotted quarter (1.5), quarter (1), dotted eighth (0.75), eighth (0.5), sixteenth
+ * (0.25). A triplet's note is written as the length half as long again: a third of a beat as an eighth.
+ */
+export function noteValue(beats: number): NoteValue {
+  const dur = shownLength(beats);
   return { open: dur >= 2 - EPS, stem: dur < 4 - EPS, dotted: isDotted(dur), flags: dur < 0.5 - EPS ? 2 : dur < 1 - EPS ? 1 : 0 };
 }
 
@@ -27,7 +33,8 @@ export interface RestValue {
   dotted: boolean;
 }
 
-export function restValue(beats: number): RestValue {
+export function restValue(written: number): RestValue {
+  const beats = shownLength(written);
   const kind = beats >= 4 - EPS ? 'whole' : beats >= 2 - EPS ? 'half' : beats >= 1 - EPS ? 'quarter' : beats >= 0.5 - EPS ? 'eighth' : 'sixteenth';
   return { kind, dotted: isDotted(beats) };
 }

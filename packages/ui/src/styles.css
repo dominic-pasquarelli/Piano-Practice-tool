@@ -122,6 +122,9 @@
 .staff .slur { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .staff .hairpin { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .staff .accent { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* A triplet's 3, as printed (italic serif), and its bracket where the notes are not beamed. */
+.staff text.tuplet { fill: currentColor; font: italic 700 13px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.staff .tuplet-br { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .marks-key { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 .touch { max-width: 60ch; margin: 0 auto 12px; text-align: left; }
 .touch h3 { margin: 0 0 4px; font-size: 15px; }

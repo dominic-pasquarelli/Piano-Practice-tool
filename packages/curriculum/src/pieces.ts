@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -97,7 +97,7 @@ const EPS = 1e-9;
 const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
 /** A token: `<<` or `>>` (two voices), a chord in angle brackets with what follows it, or anything up to a space. */
 const TOKEN = /<<|>>|<[^<>]*>\S*|\S+/g;
-const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.?))?(.*)$/;
+const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.|t)?)?(.*)$/;
 const LENGTH_TEXT = /^(16|1|2|4|8)(\.?)$/;
 const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
 const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:pp|ff|mp|mf|p|f|<|>|!))/;
@@ -120,16 +120,19 @@ function pitchOf(name: string, octave: string): SpelledPitch {
 /**
  * One hand's part from its notation: notes and chords in order, separated by spaces, with `|` at each bar line
  * (checked against `barLength`, in quarter beats). A note is its name and octave, `C4` (middle C), `F#3`, `Bb4`;
- * then, all optional, `:` and its length as LilyPond writes it (`:4` a quarter, `:8.` a dotted eighth; kept until
- * the next length is given), `-` and a finger (`-3`), and its marks: `-.` staccato, `->` accented, `(` and `)` to
- * start and end a slur, `~` tied to the next note, `\p` `\mp` `\mf` `\f`, and `\<` `\>` to start a crescendo or
- * diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
+ * then, all optional, `:` and its length as LilyPond writes it (`:4` a quarter, `:8.` a dotted eighth, `:8t` an
+ * eighth of a triplet, a third of a beat; kept until the next length is given), `-` and a finger (`-3`), and its
+ * marks: `-.` staccato, `->` accented, `(` and `)` to start and end a slur, `~` tied to the next note, `\p` `\mp`
+ * `\mf` `\f`, and `\<` `\>` to start a crescendo or diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
  * finger: `<C3-5 E3-3 G3-1>:2`. A rest is `r`, with its length.
  *
  * Two voices in one hand, each with its own rhythm, are written `<< upper // lower >>`, as LilyPond writes
  * `<< { } \\ { } >>`: the upper voice (stems up), then the lower (stems down), each with its own rests, the same
  * length and the same bar lines. A tie cannot cross into or out of them. Fingers follow one hand position: the lower
  * voice starts from the position the upper started from, and after them the position is the upper voice's.
+ *
+ * Triplets (`:4t`, `:8t`, `:16t`: three in the time of two) come in groups that fill a beat or half a beat, with
+ * no rest or tie in them: `A4:8t B4 C5 D5:4`.
  *
  * With an upbeat (`pickup` beats), the first bar line comes after it, and the last bar may be short by as much, as
  * printed music does.
@@ -144,6 +147,8 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   let thumbStep = staffStep(pitchOf(t[1], t[2]));
   // `bar` is the bar's number as printed: an upbeat is bar 0.
   let at = 0, length = 1, bar = pickup > 0 ? 0 : 1, barStart = 0, tied = false;
+  // Where an unfinished triplet started, if one has.
+  let triplet: number | null = null;
   // Two voices: which one is being read (0 outside them), where they started, and where the upper one ended.
   let voice: 0 | Voice = 0;
   let started = { at, bar, barStart, thumbStep }, upperEnd = started;
@@ -158,6 +163,9 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   const lastBarOk = (inBar: number): boolean =>
     Math.abs(inBar - barLong()) < EPS || (pickup > 0 && bar > 0 && Math.abs(inBar - (barLength - pickup)) < EPS);
   for (const [k, token] of tokens.entries()) {
+    if (triplet != null && (token === '<<' || token === '//' || token === '>>' || token === '|')) {
+      throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
+    }
     if (token === '<<' || token === '//' || token === '>>') {
       if (tied) throw new Error(`${where()}: a tie cannot run into or out of two voices`);
       if (token === '<<') {
@@ -188,12 +196,15 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
     }
     const m = HEAD.exec(token);
     if (!m) throw new Error(`${where()}: cannot read "${token}"`);
-    const [, head, len, dot] = m;
+    const [, head, len, mod] = m;
     let rest = m[4];
     if (len) {
-      if (len === '16' && dot) throw new Error(`${where()}: a dotted sixteenth is shorter than the staff writes`);
-      length = LENGTH[len] * (dot ? 1.5 : 1);
+      if (len === '16' && mod === '.') throw new Error(`${where()}: a dotted sixteenth is shorter than the staff writes`);
+      if (mod === 't' && LENGTH[len] > 1) throw new Error(`${where()}: only quarters, eighths and sixteenths are written as triplets`);
+      length = LENGTH[len] * (mod === '.' ? 1.5 : mod === 't' ? 2 / 3 : 1);
     }
+    const inTriplet = isTriplet(length);
+    if (triplet != null && !inTriplet) throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
     let finger: number | undefined, tie = false;
     const marks: NoteMarks = {};
     while (rest) {
@@ -216,6 +227,7 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       }
       rest = rest.slice(x.length);
     }
+    if (inTriplet && (head === 'r' || tie || tied)) throw new Error(`${where()}: a rest or tie in a triplet is not written yet`);
     if (head === 'r') {
       if (tied) throw new Error(`${where()}: a tie runs into a rest`);
       if (finger || tie || Object.keys(marks).length) throw new Error(`${where()}: a rest takes no finger or marks`);
@@ -252,8 +264,11 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       out.push({ at, beats: length, bar, notes, marks, ...(voice ? { voice } : {}) });
     }
     tied = tie;
+    if (inTriplet) triplet ??= at;
     at += length;
+    if (triplet != null && Math.abs(2 * (at - triplet) - Math.round(2 * (at - triplet))) < EPS) triplet = null;
   }
+  if (triplet != null) throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
   if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
   if (voice) throw new Error(`${where()}: two voices with no ">>"`);
   out.sort((a, b) => a.at - b.at);

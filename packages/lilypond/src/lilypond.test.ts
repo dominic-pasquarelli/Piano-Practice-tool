@@ -32,6 +32,12 @@ describe('reading LilyPond', () => {
     expect(notes("\\relative c' { \\time 2/4 <c~ e>2 | <c e>2 }")).toBe('<C4 E4>:2 | <C4 E4> |');
   });
 
+  it('writes triplets as they are, from \\times 2/3 or \\tuplet 3/2', () => {
+    const ly = "\\relative c'' { \\time 2/4 \\times 2/3 { a8( b c) } d4 | \\tuplet 3/2 { e8 d c } \\times 2/3 { b16 c d } c8 }";
+    expect(notes(ly)).toBe('A4:8t( B4 C5) D5:4 | E5:8t D5 C5 B4:16t C5 D5 C5:8 |');
+    expect(changes(ly)).toEqual([]);
+  });
+
   it('reads chords low to high; the next note is placed from the chord\'s first note', () => {
     expect(notes("\\relative c' { \\time 2/4 <c e g>4 <b d g> | q2 }")).toBe('<C4 E4 G4>:4 <B3 D4 G4> | <B3 D4 G4>:2 |');
     expect(notes("\\relative c' { \\time 2/4 <g' b d>4 c }")).toBe('<G4 B4 D5>:4 C5 |');

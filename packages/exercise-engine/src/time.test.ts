@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barBeats, beatStarts, parseTime, pulseOf, timeName, totalBeats, writable, writtenLengths } from './time';
+import { barBeats, beatStarts, isTriplet, parseTime, pulseOf, shownLength, timeName, totalBeats, writable, writtenLengths } from './time';
 
 describe('time signatures', () => {
   it('give the bar length in quarter beats and what it is counted in', () => {
@@ -30,5 +30,11 @@ describe('written lengths', () => {
     expect(writtenLengths(1.25)).toEqual([1, 0.25]);
     expect(writtenLengths(1)).toEqual([1]);
     expect(writtenLengths(0.375)).toBeNull();
+  });
+  it('writes a triplet\'s note as one, shown as the plain length half as long again', () => {
+    expect(writtenLengths(1 / 3)).toEqual([1 / 3]);
+    expect([2 / 3, 1 / 3, 1 / 6].map(isTriplet)).toEqual([true, true, true]);
+    expect(isTriplet(0.5)).toBe(false);
+    expect([1 / 3, 2 / 3, 1 / 6, 0.5].map(shownLength)).toEqual([0.5, 1, 0.25, 0.5]);
   });
 });

@@ -94,6 +94,20 @@ describe('staffLayout', () => {
     ]);
   });
 
+  it('groups a triplet\'s three notes under one beam and one 3, against the other hand\'s quarter', () => {
+    const third = 1 / 3;
+    // 2/4: right hand A B C as a triplet, then D; left hand a quarter and a quarter.
+    const steps = [step(third, note(69), note(48, 'L', 1)), step(third, note(71)), step(third, note(72)), step(1, note(74), note(43, 'L'))];
+    const l = staffLayout(steps, { top: 2, bottom: 4 });
+    expect(l.cols).toEqual([0, 1, 2, 3]);
+    expect(l.beams).toEqual([{ hand: 'R', steps: [0, 1, 2], beats: [third, third, third].map((b) => expect.closeTo(b)) }]);
+    expect(l.tuplets).toEqual([{ hand: 'R', steps: [0, 1, 2] }]);
+    expect(l.rests).toEqual([]);
+    // A quarter's third and an eighth's third make one triplet too.
+    const mixed = staffLayout([step(2 * third, note(69)), step(third, note(71)), step(1, note(72))], { top: 2, bottom: 4 });
+    expect(mixed.tuplets).toEqual([{ hand: 'R', steps: [0, 1] }]);
+  });
+
   it('with a pickup, puts the first bar line after it and counts beats from there', () => {
     // 3/4 with a quarter before the first bar line: the bars start at beats 1 and 4 (columns 1 and 4).
     const l = staffLayout(line(1, 1, 1, 1, 1, 0.5, 0.5), { top: 3, bottom: 4 }, 1);
