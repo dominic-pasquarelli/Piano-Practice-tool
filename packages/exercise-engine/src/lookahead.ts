@@ -26,6 +26,8 @@ export interface BeatClock {
   clickAt(beat: number): { accent: boolean } | null;
   /** Beats from one click to the next: 1 unless the clock counts in another note (1.5 in 6/8). */
   readonly pulse?: number;
+  /** Where the clicks fall within a pulse, when not on whole pulses from beat 0 (music starting on an off-beat upbeat). */
+  readonly phase?: number;
 }
 
 /** A stretch of beats: from (included) to (not included). */
@@ -53,10 +55,10 @@ export class LookAhead {
   }
 }
 
-/** Whole beats in a span, or whole pulses of another length (1.5 for dotted quarters). */
-export function beatsIn(span: BeatSpan, pulse = 1): number[] {
+/** Whole beats in a span, or whole pulses of another length (1.5 for dotted quarters), from `phase` on. */
+export function beatsIn(span: BeatSpan, pulse = 1, phase = 0): number[] {
   const out: number[] = [];
-  for (let k = Math.ceil(span.from / pulse); k * pulse < span.to; k++) out.push(k * pulse);
+  for (let k = Math.ceil((span.from - phase) / pulse); phase + k * pulse < span.to; k++) out.push(phase + k * pulse);
   return out;
 }
 
@@ -68,7 +70,7 @@ export interface Click {
 
 /** The clicks a clock plays in a span. */
 export function clicksIn(clock: BeatClock, span: BeatSpan): Click[] {
-  return beatsIn(span, clock.pulse ?? 1).flatMap((beat) => {
+  return beatsIn(span, clock.pulse ?? 1, clock.phase ?? 0).flatMap((beat) => {
     const c = clock.clickAt(beat);
     return c ? [{ beat, accent: c.accent }] : [];
   });

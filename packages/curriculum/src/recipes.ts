@@ -1,4 +1,4 @@
-import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
@@ -8,7 +8,7 @@ import { seeded } from './random';
 import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTune } from './sightReading';
 import { TOUCH_TEXT, type TouchPattern, touchMarks } from './touchDrills';
 import { pieceById } from './pieceCatalog';
-import { partVoice, partsExpression, writtenParts } from './pieces';
+import { pieceMusic } from './pieces';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -377,7 +377,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   let steps: Step[];
   let time: TimeSignature | undefined;
   let expression: Expression | undefined;
-  let target: number | undefined;
+  let target: number | undefined, pickup = 0;
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -577,11 +577,9 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'piece': {
       const p = pieceById(recipe.piece);
       if (!p) throw new Error(`No piece ${recipe.piece}`);
-      const parts = writtenParts(p), played: Hand[] = hand === 'B' ? ['R', 'L'] : [hand];
-      const voices = played.flatMap((h) => (parts[h] ? [partVoice(parts[h], h)] : []));
-      steps = stepsFromVoices(voices, Math.max(...played.map((h) => parts[h]?.beats ?? 0)));
-      time = parseTime(p.time);
-      expression = partsExpression(parts, played, steps);
+      const music = pieceMusic(p, hand);
+      ({ steps, time, expression } = music);
+      pickup = music.pickup;
       target = p.bpm;
       break;
     }
@@ -599,5 +597,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     ...(time ? { time } : {}),
     ...(expression ? { expression } : {}),
     ...(target ? { target } : {}),
+    ...(pickup ? { pickup } : {}),
   };
 }

@@ -2,7 +2,7 @@ import { type ReactElement, memo } from 'react';
 import type { ExpectedNote, Expression, Step, StepStatus, TimeSignature } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
-import { noteValue, restValue } from './rhythm';
+import { type NoteValue, noteValue, restValue } from './rhythm';
 import { staffLayout } from './staffLayout';
 import { describeStaff } from './staffText';
 
@@ -17,10 +17,12 @@ export interface StaffProps {
   /** Most steps on one line. Longer drills are shown a page at a time, turning as the current step moves on. */
   pageSize?: number;
   /**
-   * The time signature: draws it, bar lines, note values (whole, dotted, eighth notes, beamed by the beat), rests and
+   * The time signature: draws it, bar lines, note values (whole to sixteenth, dotted, beamed by the beat), rests and
    * ties over bar lines (`staffLayout`). Without it every note is drawn with a stem, open from two beats.
    */
   time?: TimeSignature;
+  /** Beats before the first bar line, when the music starts with an upbeat (a pickup). */
+  pickup?: number;
   /** How to play it: dynamics and hairpins between the staves, slurs over a hand's notes, staccato dots and accents. */
   expression?: Expression;
 }
@@ -113,8 +115,13 @@ function restMark(beats: number, x: number, bottom: number): ReactElement[] {
     out.push(<path key="r" className="restp" d={`M${x - 2},${t} L${x + 4},${t + 8} L${x - 2},${t + 15} L${x + 4},${t + 22} C${x - 3},${t + 19} ${x - 4},${t + 26} ${x + 1},${t + 30}`} />,
       <line key="m" className="restp thick" x1={x + 3} y1={t + 9} x2={x - 1} y2={t + 14} />);
   } else {
-    out.push(<circle key="r" className="dot" cx={x - 2} cy={t + 11} r={2.6} />,
-      <path key="h" className="restp thin" d={`M${x - 3},${t + 12} Q${x + 1},${t + 15} ${x + 4},${t + 9} L${x - 1},${t + 25}`} />);
+    // An eighth rest: a dot with a hook, its stem slanting down. A sixteenth has a second hook a space lower.
+    const hooks = kind === 'sixteenth' ? [0, GAP] : [0];
+    hooks.forEach((dy, k) => out.push(
+      <circle key={`r${k}`} className="dot" cx={x - 2 - dy * 0.2} cy={t + 11 + dy} r={2.6} />,
+      <path key={`h${k}`} className="restp thin" d={`M${x - 3 - dy * 0.2},${t + 12 + dy} Q${x + 1 - dy * 0.2},${t + 15 + dy} ${x + 4 - dy * 0.2},${t + 9 + dy}`} />,
+    ));
+    out.push(<line key="s" className="restp thin" x1={x + 4} y1={t + 9} x2={x - 1 - (hooks.length - 1) * 2} y2={t + 25 + (hooks.length - 1) * GAP} />);
   }
   if (dotted) out.push(<circle key="d" className="dot" cx={x + 9} cy={bottom - 2.5 * GAP} r={1.8} />);
   return out;
@@ -125,16 +132,22 @@ interface Beam {
   up: boolean;
   end: number;
   to?: number;
+  /** A sixteenth's second beam: on to the next note's stem (a sixteenth too), or a stub this way (1 right, -1 left). */
+  subTo?: number;
+  stub?: 1 | -1;
 }
 
+/** How far a second beam (or flag) sits from the first, towards the notehead. */
+const BEAM_GAP = 7;
+
 /** P13: the drill in standard notation, current step highlighted. Right hand on a treble staff, left hand on a bass staff. */
-export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16, time, expression }: StaffProps): ReactElement {
+export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16, time, pickup = 0, expression }: StaffProps): ReactElement {
   const hands = (['R', 'L'] as Hand[]).filter((h) => all.some((s) => s.expect.some((n) => n.hand === h)));
   const { first, page, pages } = staffPage(all.length, allCurrent, pageSize);
   const steps = all.slice(first, first + pageSize), count = Math.min(all.length, pageSize);
   const status = allStatus.slice(first, first + pageSize), current = allCurrent == null ? null : allCurrent - first;
   // Where things go: a column for each step, bar line in a held note, rest and tied note (`staffLayout`).
-  const layout = staffLayout(all, time);
+  const layout = staffLayout(all, time, pickup);
   const colOf = (i: number): number => (i < all.length ? layout.cols[i] : layout.total);   // a step's first column, or the end
   const c0 = colOf(first), c1 = colOf(first + steps.length);
   const onPage = (c: number): boolean => c >= c0 && c < c1;
@@ -184,14 +197,20 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
   const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - CLEF[h].bottomStep;   // 0 = bottom line
   const yOf = (p: number, h: Hand): number => bottoms[h]! - (p * GAP) / 2;
-  // Beamed eighth notes, a group in one hand: one stem direction, and one end height for all their stems.
+  // Beamed notes, a group in one hand: one stem direction, and one end height for all their stems. Sixteenths have a
+  // second beam between them; one alone has a stub, pointing into the beat (right if it comes first, else left).
   const beams = new Map<string, Beam>();
   for (const g of layout.beams) {
     if (g.steps.some((i) => i < first || i >= first + steps.length)) continue;
     const ps = g.steps.map((i) => inHand(all[i], g.hand).map((n) => posOf(n, g.hand))), flat = ps.flat();
     const up = (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
     const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - STEM : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + STEM;
-    g.steps.forEach((i, k) => beams.set(`${g.hand}${i}`, { up, end, ...(k === 0 ? { to: g.steps[g.steps.length - 1] } : {}) }));
+    const two = g.beats.map((b) => noteValue(b).flags === 2);
+    g.steps.forEach((i, k) => beams.set(`${g.hand}${i}`, {
+      up, end,
+      ...(k === 0 ? { to: g.steps[g.steps.length - 1] } : {}),
+      ...(two[k] && two[k + 1] ? { subTo: g.steps[k + 1] } : two[k] && !two[k - 1] && !two[k + 1] ? { stub: k === 0 ? 1 : -1 } : {}),
+    }));
   }
 
   /** Whether a hand's stem at a step goes up: as its beam goes, or away from the middle line. */
@@ -240,7 +259,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
    */
   const drawPart = (h: Hand, step: number, notes: ExpectedNote[], c: number, beats: number, tiedFrom?: number): ReactElement[] => {
     const x = mid(c), hp: ReactElement[] = [], k0 = `${h}${c}`;
-    const value = time ? noteValue(beats) : { open: beats >= 2, stem: true, dotted: false, flag: false };
+    const value: NoteValue = time ? noteValue(beats) : { open: beats >= 2, stem: true, dotted: false, flags: 0 };
     const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), hi = Math.max(...ps);
     const y = (p: number): number => yOf(p, h);
     // A tied part continues a note written as a quarter or longer: never beamed.
@@ -274,12 +293,16 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (value.stem) {
       const sx = up ? x + 5.4 : x - 5.4, end = stemEnd(h, step, ps, up);
       hp.push(<line key={`${k0}s`} className="stem" x1={sx} x2={sx} y1={up ? y(lo) - 1 : y(hi) + 1} y2={end} />);
-      if (value.flag && !beam) {
-        hp.push(<path key={`${k0}f`} className="flag" d={up
-          ? `M${sx},${end} c1,6 9,8 7,17 c0,-6 -3,-9 -7,-11 z`
-          : `M${sx},${end} c1,-6 9,-8 7,-17 c0,6 -3,9 -7,11 z`} />);
+      for (let f = 0; f < (beam ? 0 : value.flags); f++) {
+        const fy = end + (up ? f : -f) * BEAM_GAP;
+        hp.push(<path key={`${k0}f${f}`} className="flag" d={up
+          ? `M${sx},${fy} c1,6 9,8 7,17 c0,-6 -3,-9 -7,-11 z`
+          : `M${sx},${fy} c1,-6 9,-8 7,-17 c0,6 -3,9 -7,11 z`} />);
       }
+      const sub = end + (up ? BEAM_GAP : -BEAM_GAP);
       if (beam?.to != null) hp.push(<line key={`${k0}beam`} className="beam" x1={sx} x2={mid(colOf(beam.to)) + (up ? 5.4 : -5.4)} y1={end} y2={end} />);
+      if (beam?.subTo != null) hp.push(<line key={`${k0}beam2`} className="beam" x1={sx} x2={mid(colOf(beam.subTo)) + (up ? 5.4 : -5.4)} y1={sub} y2={sub} />);
+      if (beam?.stub) hp.push(<line key={`${k0}stub`} className="beam" x1={sx} x2={sx + beam.stub * 9} y1={sub} y2={sub} />);
     }
     if (tiedFrom == null && labels === 'fingers' && (h === 'R' || lhBelow || hands.length === 1)) {
       // A chord's fingers stack as printed music writes them, the top note's on top.
@@ -363,5 +386,5 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   });
   out.push(...expressionMarks());
 
-  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, time, expression })}>{out}</svg>;
+  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, time, pickup, expression })}>{out}</svg>;
 });

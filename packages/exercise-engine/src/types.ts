@@ -36,6 +36,8 @@ export interface Exercise {
   steps: Step[];
   /** The time signature, for drills written with one and with bar lines (sight-reading). */
   time?: TimeSignature;
+  /** Beats before the first bar line, when the music starts part way through a bar (an upbeat, or pickup). */
+  pickup?: number;
   /** How to play it, marked on the staff: loud or soft, smooth or short, growing or fading, accented (sight-reading from stage 2). */
   expression?: Expression;
   /** The tempo it counts as learned at, in Tempo mode (a piece's marked tempo). Without one, any tempo will do. */

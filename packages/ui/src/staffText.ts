@@ -14,6 +14,8 @@ export interface StaffText {
   count: number;
   /** The time signature, when the staff has one. */
   time?: TimeSignature;
+  /** Beats before the first bar line (an upbeat). */
+  pickup?: number;
   /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents. */
   expression?: Expression;
 }
@@ -74,26 +76,27 @@ function markWords(e: Expression | undefined, step: Step, i: number): { dynamic:
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count, time, expression }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, time, pickup = 0, expression }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
   const last = first + shown.length;
   const range = first === 0 && last === steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `steps ${first + 1} to ${last} of ${steps.length}`;
-  const layout = time ? staffLayout(steps, time) : null;
+  const layout = time ? staffLayout(steps, time, pickup) : null;
   const notes = shown.map((s, k) => {
     const i = first + k, names = [...s.expect].sort((a, b) => a.midi - b.midi).map((n) => spokenPitchName(n.spelling));
     const rests = layout?.rests.filter((r) => r.step === i) ?? [];
-    // Held over a bar line: "G 4 tied over the bar line". A hand resting while the other plays: "C 3 (right hand
-    // rests)". A rest after a note: "C 4, rest".
-    const tied = layout?.parts.some((p) => p.step === i && p.tiedFrom != null) ? ' tied over the bar line' : '';
+    // Held over a bar line: "G 4 tied over the bar line"; written as two notes within a bar: "G 4 tied". A hand
+    // resting while the other plays: "C 3 (right hand rests)". A rest after a note: "C 4, rest".
+    const ties = layout?.parts.filter((p) => p.step === i && p.tiedFrom != null) ?? [];
+    const tied = !ties.length ? '' : ties.some((p) => layout!.bars.includes(p.col)) ? ' tied over the bar line' : ' tied';
     const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${handWord(r.hand)} hand rests)`).join('');
     // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato", "G 4 accented (crescendo begins)".
     const m = markWords(expression, s, i);
     const note = m.dynamic + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + m.touch + tied + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
-  const timeText = time ? `, ${timeName(time)} time` : '';
+  const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';
   const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
   if (current != null && steps[current]) parts.push(`Now step ${current + 1}: ${stepText(steps[current])}.`);
   if (played) parts.push(`${played} played${missed ? `, ${missed} missed` : ''}.`);

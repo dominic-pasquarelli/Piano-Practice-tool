@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Step, type VoiceNote, barBeats, beatStarts, parseTime } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Step, type TimeSignature, type VoiceNote, barBeats, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -39,6 +39,8 @@ export interface Piece {
   mode: 'major' | 'minor';
   /** Its time signature: "4/4", "3/4", "6/8". */
   time: string;
+  /** An upbeat before the first bar line, its length as LilyPond's `\partial` writes it: "4" a quarter, "8" an eighth. */
+  pickup?: string;
   /** The tempo to work up to, in quarter beats a minute. */
   bpm: number;
   parts: Partial<Record<Hand, PiecePart>>;
@@ -67,7 +69,7 @@ export interface WrittenNote {
   /** When it starts and how long it is written, in quarter beats from the start (a tied note as one). */
   at: number;
   beats: number;
-  /** Its bar, from 0. */
+  /** Its bar as printed: 1 for the first whole bar, 0 for an upbeat before it. */
   bar: number;
   /** Low to high. */
   notes: { pitch: SpelledPitch; midi: number; finger: Finger }[];
@@ -85,10 +87,21 @@ const EPS = 1e-9;
 const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
 /** A token: a chord in angle brackets with what follows it, or anything up to a space. */
 const TOKEN = /<[^>]*>\S*|\S+/g;
-const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(1|2|4|8|16)(\.?))?(.*)$/;
+const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.?))?(.*)$/;
+const LENGTH_TEXT = /^(16|1|2|4|8)(\.?)$/;
 const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
 const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:pp|ff|mp|mf|p|f|<|>|!))/;
 const DYNAMICS: Dynamic[] = ['p', 'mp', 'mf', 'f'];
+
+/** A length in LilyPond's numbers ("4", "8.") in quarter beats. Sixteenths are the shortest; a dotted one is too short. */
+export function lengthOf(text: string): number {
+  const m = LENGTH_TEXT.exec(text);
+  if (!m || (m[1] === '16' && m[2])) throw new Error(`Not a length the staff writes: ${text}`);
+  return LENGTH[m[1]] * (m[2] ? 1.5 : 1);
+}
+
+/** A piece's upbeat in quarter beats, 0 if it starts on a bar line. */
+export const pickupOf = (p: Piece): number => (p.pickup ? lengthOf(p.pickup) : 0);
 
 function pitchOf(name: string, octave: string): SpelledPitch {
   return { ...parseNote(name), octave: Number(octave) };
@@ -103,32 +116,45 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  * diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
  * finger: `<C3-5 E3-3 G3-1>:2`. A rest is `r`, with its length.
  *
+ * With an upbeat (`pickup` beats), the first bar line comes after it, and the last bar may be short by as much, as
+ * printed music does.
+ *
  * Fingers follow the hand's position, set by the note under its thumb (`thumb`, then each given finger): the
  * right hand's fingers count up from the thumb by letter names, the left hand's down. A note outside the position
  * must give its finger, which moves the position to it. Throws, naming the bar, on anything it cannot read.
  */
-export function parsePart(text: string, hand: Hand, thumb: string, barLength: number): WrittenPart {
+export function parsePart(text: string, hand: Hand, thumb: string, barLength: number, pickup = 0): WrittenPart {
   const t = PITCH.exec(thumb);
   if (!t) throw new Error(`Not a note for the thumb: ${thumb}`);
   let thumbStep = staffStep(pitchOf(t[1], t[2]));
-  let at = 0, length = 1, bar = 0, tied = false;
+  // `bar` is the bar's number as printed: an upbeat is bar 0.
+  let at = 0, length = 1, bar = pickup > 0 ? 0 : 1, barStart = 0, tied = false;
   const out: WrittenNote[] = [];
-  const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, bar ${bar + 1}`;
+  const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, ${bar ? `bar ${bar}` : 'the upbeat'}`;
+  const barLong = (): number => (bar === 0 ? pickup : barLength);
   const fingerAt = (step: number): number => (hand === 'R' ? 1 + step - thumbStep : 1 + thumbStep - step);
   const moveTo = (step: number, finger: number): void => { thumbStep = hand === 'R' ? step - (finger - 1) : step + (finger - 1); };
 
-  for (const token of text.match(TOKEN) ?? []) {
+  const tokens = text.match(TOKEN) ?? [];
+  // The last bar: whole, or with an upbeat, short by the upbeat's length.
+  const lastBarOk = (inBar: number): boolean =>
+    Math.abs(inBar - barLong()) < EPS || (pickup > 0 && bar > 0 && Math.abs(inBar - (barLength - pickup)) < EPS);
+  for (const [k, token] of tokens.entries()) {
     if (token === '|') {
-      const inBar = at - bar * barLength;
-      if (Math.abs(inBar - barLength) > EPS) throw new Error(`${where()}: ${inBar} beats, not ${barLength}`);
+      const inBar = at - barStart;
+      if (k === tokens.length - 1 ? !lastBarOk(inBar) : Math.abs(inBar - barLong()) > EPS) throw new Error(`${where()}: ${inBar} beats, not ${barLong()}`);
       bar++;
+      barStart = at;
       continue;
     }
     const m = HEAD.exec(token);
     if (!m) throw new Error(`${where()}: cannot read "${token}"`);
     const [, head, len, dot] = m;
     let rest = m[4];
-    if (len) length = LENGTH[len] * (dot ? 1.5 : 1);
+    if (len) {
+      if (len === '16' && dot) throw new Error(`${where()}: a dotted sixteenth is shorter than the staff writes`);
+      length = LENGTH[len] * (dot ? 1.5 : 1);
+    }
     let finger: number | undefined, tie = false;
     const marks: NoteMarks = {};
     while (rest) {
@@ -190,8 +216,8 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
     at += length;
   }
   if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
-  const inBar = at - bar * barLength;
-  if (inBar > EPS && Math.abs(inBar - barLength) > EPS) throw new Error(`${where()}: the last bar has ${inBar} beats, not ${barLength}`);
+  const inBar = at - barStart;
+  if (inBar > EPS && !lastBarOk(inBar)) throw new Error(`${where()}: the last bar has ${inBar} beats, not ${barLong()}`);
   return { notes: out, beats: at };
 }
 
@@ -205,7 +231,8 @@ export function writtenParts(p: Piece): Partial<Record<Hand, WrittenPart>> {
   let parts = read.get(p);
   if (!parts) {
     const bar = barBeats(parseTime(p.time));
-    parts = Object.fromEntries((Object.entries(p.parts) as [Hand, PiecePart][]).map(([h, part]) => [h, parsePart(part.notes, h, part.thumb, bar)]));
+    const pickup = pickupOf(p);
+    parts = Object.fromEntries((Object.entries(p.parts) as [Hand, PiecePart][]).map(([h, part]) => [h, parsePart(part.notes, h, part.thumb, bar, pickup)]));
     read.set(p, parts);
   }
   return parts;
@@ -220,7 +247,7 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
       expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch })),
       dur: n.beats,
       label: n.notes.map((x) => noteName(x.pitch)).join(' '),
-      detail: `Bar ${n.bar + 1}`,
+      detail: n.bar ? `Bar ${n.bar}` : 'Upbeat',
     },
   }));
 }
@@ -228,10 +255,11 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
 /**
  * The marks of the hands played, by step: slurs, staccato, accents and hairpins of each hand as written. The
  * dynamics are the piece's, from whichever hand they are written in, each from the step sounding when it comes.
+ * `from`: the beat the steps start at, when the hands played start after a rest.
  */
-export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[]): Expression | undefined {
+export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[], from = 0): Expression | undefined {
   const starts = beatStarts(steps.map((s) => s.dur));
-  const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t + EPS) i++; return i; };
+  const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t - from + EPS) i++; return i; };
   const e: Expression = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
   for (const [hand, part] of Object.entries(parts) as [Hand, WrittenPart][]) {
     for (const n of part.notes) {
@@ -252,6 +280,29 @@ export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, playe
   }
   e.dynamics.sort((a, b) => a.step - b.step);
   return Object.values(e).some((list) => list.length) ? e : undefined;
+}
+
+/** A piece played with one hand or both: the exercise's steps, marks, time signature and upbeat. */
+export interface PieceMusic {
+  steps: Step[];
+  expression?: Expression;
+  time: TimeSignature;
+  /** Beats before the first bar line. */
+  pickup: number;
+}
+
+/**
+ * A piece's music for a hand, or both. A hand alone may come in after a rest (a left hand under an upbeat): its
+ * music starts with its first note, and the upbeat is counted from there, so the bar lines stay where they are.
+ */
+export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B'): PieceMusic {
+  const parts = writtenParts(p), played: Hand[] = hand === 'B' ? ['R', 'L'] : [hand];
+  const voices = played.flatMap((h) => (parts[h] ? [partVoice(parts[h], h)] : []));
+  const from = Math.min(...voices.flat().map((n) => n.at));
+  const steps = stepsFromVoices(voices.map((v) => v.map((n) => ({ ...n, at: n.at - from }))), Math.max(...played.map((h) => parts[h]?.beats ?? 0)) - from);
+  const time = parseTime(p.time), meter = barBeats(time);
+  const expression = partsExpression(parts, played, steps, from);
+  return { steps, time, pickup: (((pickupOf(p) - from) % meter) + meter) % meter, ...(expression ? { expression } : {}) };
 }
 
 /** Keys on the smallest keyboard the app is made for (49), less one: the most a piece may span. */
@@ -276,13 +327,13 @@ export function pieceProblems(p: Piece): string[] {
     for (const r of parts.R.notes) for (const l of parts.L.notes) {
       const overlap = r.at < l.at + l.beats - EPS && l.at < r.at + r.beats - EPS;
       const shared = r.notes.find((x) => l.notes.some((y) => y.midi === x.midi));
-      if (overlap && shared) problems.push(`both hands on ${pitchName(shared.pitch)} in bar ${r.bar + 1}`);
+      if (overlap && shared) problems.push(`both hands on ${pitchName(shared.pitch)} in ${r.bar ? `bar ${r.bar}` : 'the upbeat'}`);
     }
   }
   for (const [hand, w] of Object.entries(parts) as [Hand, WrittenPart][]) {
     let slur = false, pin = false;
     for (const n of w.notes) {
-      if (n.marks.slurStart && n.marks.slurEnd) problems.push(`${hand}: a slur starts and ends on one note in bar ${n.bar + 1}`);
+      if (n.marks.slurStart && n.marks.slurEnd) problems.push(`${hand}: a slur starts and ends on one note in bar ${n.bar}`);
       if (n.marks.slurStart) slur = true;
       if (n.marks.slurEnd) slur = false;
       if (n.marks.hairpinEnd || n.marks.dynamic) pin = false;

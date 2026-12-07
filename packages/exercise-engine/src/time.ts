@@ -35,3 +35,25 @@ export function parseTime(name: string): TimeSignature {
   if (!(top > 0) || (bottom !== 4 && bottom !== 8)) throw new Error(`Not a time signature: ${name}`);
   return { top, bottom };
 }
+
+/** Lengths written as one note or rest, in quarter beats: whole to sixteenth, dotted down to the eighth; longest first. */
+export const WRITTEN_LENGTHS = [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25];
+
+/** Whether a length can be written as one note or rest. */
+export const writable = (beats: number): boolean => WRITTEN_LENGTHS.some((l) => Math.abs(l - beats) < 1e-6);
+
+/**
+ * A length as written lengths, longest first, to be tied (a note) or written one after another (rests): 2.5 is a
+ * half and an eighth. Null when it cannot be written (less than a sixteenth is left over).
+ */
+export function writtenLengths(beats: number): number[] | null {
+  const out: number[] = [];
+  let left = beats;
+  while (left > 1e-6) {
+    const l = WRITTEN_LENGTHS.find((x) => x <= left + 1e-6);
+    if (l == null) return null;
+    out.push(l);
+    left -= l;
+  }
+  return out;
+}

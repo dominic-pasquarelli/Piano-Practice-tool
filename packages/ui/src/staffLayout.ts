@@ -1,4 +1,4 @@
-import { type Step, type TimeSignature, barBeats, beatStarts, pulseOf, totalBeats } from '@ppt/exercise-engine';
+import { type Step, type TimeSignature, barBeats, beatStarts, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 
 /**
@@ -44,14 +44,20 @@ export interface StaffLayout {
   parts: NotePart[];
   rests: RestMark[];
   wholeRests: WholeRest[];
-  /** Eighth notes beamed together in a hand: the steps they start, a pair to a beat (a three to a dotted quarter in 6/8). */
-  beams: { hand: Hand; steps: number[] }[];
+  /**
+   * Notes shorter than a beat beamed together in a hand, a beat's worth at a time (a dotted quarter's in 6/8): the
+   * steps they start, and each one's written length (a sixteenth has a second beam).
+   */
+  beams: { hand: Hand; steps: number[]; beats: number[] }[];
 }
 
 const EPS = 1e-6;
 const HANDS: Hand[] = ['R', 'L'];
 
-export function staffLayout(steps: Step[], time?: TimeSignature): StaffLayout {
+/**
+ * `pickup`: beats before the first bar line (an upbeat, or anacrusis), when the music starts part way through a bar.
+ */
+export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): StaffLayout {
   const durs = steps.map((s) => s.dur), starts = beatStarts(durs), total = totalBeats(durs);
   const hands = HANDS.filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const written = (s: Step, h: Hand): number | null => {
@@ -68,19 +74,36 @@ export function staffLayout(steps: Step[], time?: TimeSignature): StaffLayout {
 
   const meter = barBeats(time), pulse = pulseOf(time);
   const barTimes: number[] = [];
-  for (let b = meter; b < total - EPS; b += meter) barTimes.push(b);
-  /** Split [a, b) at bar lines. */
-  const split = (a: number, b: number): [number, number][] => {
+  for (let b = pickup > EPS ? pickup : meter; b < total - EPS; b += meter) barTimes.push(b);
+  /** [a, b) in lengths written as one note or rest (`writtenLengths`): two and a half beats are a half and an eighth. */
+  const asWritten = (a: number, b: number): [number, number][] => {
+    let x = a;
+    return (writtenLengths(b - a) ?? [b - a]).map((l): [number, number] => [x, (x += l)]);
+  };
+  /** [a, b) cut at bar lines. */
+  const atBars = (a: number, b: number): [number, number][] => {
     const cuts = [a, ...barTimes.filter((t) => t > a + EPS && t < b - EPS), b];
     return cuts.slice(1).map((t, k) => [cuts[k], t]);
   };
+  /** A note: cut at bar lines, then written (tied parts). */
+  const split = (a: number, b: number): [number, number][] => atBars(a, b).flatMap(([x, y]) => asWritten(x, y));
+  /**
+   * A rest: split at bar lines, then at the first and last pulse it crosses, so that a rest starting off the beat
+   * ends on it and the whole pulses after it are one rest (on "1 e" a sixteenth and an eighth rest, then beats).
+   */
+  const splitRest = (a: number, b: number): [number, number][] => atBars(a, b).flatMap(([x, y]) => {
+    const clamp = (t: number): number => Math.min(y, Math.max(x, t));
+    const p1 = clamp(pickup + Math.ceil((x - pickup) / pulse - EPS) * pulse), p2 = clamp(pickup + Math.floor((y - pickup) / pulse + EPS) * pulse);
+    const cuts = [x, p1, p2, y].sort((m, k) => m - k).filter((t, k, all) => k === 0 || t - all[k - 1] > EPS);
+    return cuts.slice(1).flatMap((t, k) => asWritten(cuts[k], t));
+  });
   const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t + EPS) i++; return i; };
 
   // Each hand's notes in time, and the gaps between them, split at bar lines.
   const pieces = hands.flatMap((hand) => {
     const notes = steps.flatMap((s, i) => {
       const beats = written(s, hand);
-      return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats }];
+      return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats, parts: split(starts[i], starts[i] + beats) }];
     });
     const gaps: [number, number][] = [];
     let until = 0;
@@ -89,18 +112,18 @@ export function staffLayout(steps: Step[], time?: TimeSignature): StaffLayout {
       until = Math.max(until, n.end);
     }
     if (until < total - EPS) gaps.push([until, total]);
-    return [{ hand, notes, gaps: gaps.flatMap(([a, b]) => split(a, b)) }];
+    return [{ hand, notes, gaps: gaps.flatMap(([a, b]) => splitRest(a, b)) }];
   });
 
-  const times = [...starts, ...barTimes, ...pieces.flatMap((p) => p.gaps.map(([a]) => a))].sort((a, b) => a - b)
+  const times = [...starts, ...barTimes, ...pieces.flatMap((p) => [...p.gaps, ...p.notes.flatMap((n) => n.parts)].map(([a]) => a))].sort((a, b) => a - b)
     .filter((t, k, all) => k === 0 || t - all[k - 1] > EPS);
   const col = (t: number): number => (t >= total - EPS ? times.length : times.findIndex((x) => Math.abs(x - t) < EPS));
-  const isBar = (t: number): boolean => Math.abs(t / meter - Math.round(t / meter)) < EPS;
+  const isBar = (t: number): boolean => Math.abs((t - pickup) / meter - Math.round((t - pickup) / meter)) < EPS;
 
   const parts: NotePart[] = [], rests: RestMark[] = [], wholeRests: WholeRest[] = [], beams: StaffLayout['beams'] = [];
   for (const { hand, notes, gaps } of pieces) {
     for (const n of notes) {
-      split(n.at, n.end).forEach(([a, b], k, all) => parts.push({
+      n.parts.forEach(([a, b], k, all) => parts.push({
         step: n.step, hand, col: col(a), beats: b - a, ...(k ? { tiedFrom: col(all[k - 1][0]) } : {}),
       }));
     }
@@ -108,13 +131,14 @@ export function staffLayout(steps: Step[], time?: TimeSignature): StaffLayout {
       if (isBar(a) && Math.abs(b - a - meter) < EPS) wholeRests.push({ hand, from: col(a), to: col(b) });
       else rests.push({ hand, col: col(a), beats: b - a, step: stepAt(a) });
     }
-    // Beams: eighth notes that fill one pulse between them, each written whole (not tied).
-    for (let p = 0; p < total - EPS; p += pulse) {
+    // Beams: notes shorter than a beat that fill one pulse between them, one after another, none tied. Pulses are
+    // counted from the bar lines, so a pickup moves them.
+    for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {
       const inPulse = notes.filter((n) => n.at >= p - EPS && n.at < p + pulse - EPS);
       const fill = inPulse.length > 1 && Math.abs(inPulse[0].at - p) < EPS
-        && inPulse.every((n, k) => Math.abs(n.end - n.at - 0.5) < EPS && (k === 0 || Math.abs(n.at - inPulse[k - 1].end) < EPS))
+        && inPulse.every((n, k) => n.end - n.at < 1 - EPS && (k === 0 || Math.abs(n.at - inPulse[k - 1].end) < EPS))
         && Math.abs(inPulse[inPulse.length - 1].end - p - pulse) < EPS;
-      if (fill) beams.push({ hand, steps: inPulse.map((n) => n.step) });
+      if (fill) beams.push({ hand, steps: inPulse.map((n) => n.step), beats: inPulse.map((n) => n.end - n.at) });
     }
   }
   return {

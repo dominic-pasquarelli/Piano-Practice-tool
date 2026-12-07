@@ -194,7 +194,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
             {recall && !fin
               ? <p className="recall-note">From memory: find the notes from the name alone. The staff comes back when you finish.</p>
               : <>
-                <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} expression={exercise.expression} />
+                <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} pickup={exercise.pickup} expression={exercise.expression} />
                 {exercise.expression ? <p className="marks-key">{marksKey(exercise.expression)}</p> : null}
               </>}
           </section>
@@ -238,7 +238,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
           </div>
           {show.fall && guided ? (
             <Waterfall ref={waterfall} range={view} steps={steps} starts={run.starts} total={run.passBeats} first={run.first} last={run.last} base={run.base} loop={loop} countIn={run.countIn}
-              status={run.status} current={fin ? null : run.step} overlay={overlay} />
+              meter={run.meter} pickup={run.pickup} status={run.status} current={fin ? null : run.step} overlay={overlay} />
           ) : null}
           {rangeHint ? <p className="kb-hint" role="status">{rangeHint}</p> : null}
           <Keyboard range={view} playable={device} marks={marks} pressed={down} flash={flash} showNames={show.names && guided} showFingers={show.fingers} nameOf={keyLabel}

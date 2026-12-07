@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pitchName } from '@ppt/theory';
-import { DRILLS, PIECES, PIECE_DRILLS, STAGES, drillById, expand, isPiece, parsePart, parseSkill, pieceById, pieceProblems, skillTitle } from './index';
+import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceMusic, pieceProblems, skillTitle } from './index';
 
 const names = (text: string, hand: 'R' | 'L' = 'R', thumb = 'C4', bar = 4) =>
   parsePart(text, hand, thumb, bar).notes.map((n) => `${n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join(' ')}@${n.at}+${n.beats}`);
@@ -40,6 +40,38 @@ describe('the notation of a part', () => {
     expect(() => parsePart('C4:4 H4 |', 'R', 'C4', 2)).toThrow('cannot read "H4"');
     expect(() => parsePart('C4:1 | D4:2 |', 'R', 'C4', 4)).toThrow('Right hand, bar 2: 2 beats, not 4');
     expect(() => parsePart('C4:1 | D4:2', 'R', 'C4', 4)).toThrow('the last bar has 2 beats');
+    expect(() => parsePart('C4:16. D4 |', 'R', 'C4', 4)).toThrow('a dotted sixteenth is shorter than the staff writes');
+  });
+
+  it('reads sixteenths and dotted eighths', () => {
+    expect(names('C4:16 D4 E4 F4 G4:8. E4:16 C4:2 |')).toEqual([
+      'C4-1@0+0.25', 'D4-2@0.25+0.25', 'E4-3@0.5+0.25', 'F4-4@0.75+0.25', 'G4-5@1+0.75', 'E4-3@1.75+0.25', 'C4-1@2+2',
+    ]);
+    expect([lengthOf('4'), lengthOf('8.'), lengthOf('16')]).toEqual([1, 0.75, 0.25]);
+    expect(() => lengthOf('16.')).toThrow();
+  });
+
+  it('reads an upbeat: a short first bar, numbered 0, and a last bar short by as much', () => {
+    const part = parsePart('G4:4 | C5:2 B4:4 | C5:2 |', 'R', 'G4', 3, 1);
+    expect(part.notes.map((n) => [n.bar, n.at])).toEqual([[0, 0], [1, 1], [1, 3], [2, 4]]);
+    expect(partVoice(part, 'R').map((v) => v.step.detail)).toEqual(['Upbeat', 'Bar 1', 'Bar 1', 'Bar 2']);
+    expect(() => parsePart('G4:2 | C5:2. |', 'R', 'G4', 3, 1)).toThrow('Right hand, the upbeat: 2 beats, not 1');
+    expect(() => parsePart('G4:4 | C5:2. | C5:4 |', 'R', 'G4', 3, 1)).toThrow('Right hand, bar 2: 1 beats, not 3');
+    expect(parsePart('G4:4 | C5:2. | C5:2. |', 'R', 'G4', 3, 1).beats).toBe(7);    // a whole last bar is fine too
+  });
+
+  it('plays an upbeat as written: the exercise starts before the first bar line', () => {
+    const tune: Piece = {
+      id: 'test-upbeat', title: 'Upbeat', composer: 'Test', stage: 3, key: 'C', mode: 'major', time: '3/4', pickup: '4', bpm: 90,
+      parts: { R: { thumb: 'C4', notes: 'G4:4\\mf | E4:2. | C4:2 |' }, L: { thumb: 'C3', notes: 'r:4 | C3:2.-5 | G2:2-1 |' } },
+      together: true, uses: [], source: { from: 'test', licence: 'Public domain' },
+    };
+    expect(pieceProblems(tune)).toEqual([]);
+    const both = pieceMusic(tune, 'B');
+    expect([both.pickup, both.steps.map((s) => s.dur)]).toEqual([1, [1, 3, 2]]);
+    // The left hand alone comes in on the first bar line: no upbeat, and the piece's mf on its first note.
+    const left = pieceMusic(tune, 'L');
+    expect([left.pickup, left.steps.map((s) => s.dur), left.expression?.dynamics]).toEqual([0, [3, 2], [{ step: 0, mark: 'mf' }]]);
   });
 });
 

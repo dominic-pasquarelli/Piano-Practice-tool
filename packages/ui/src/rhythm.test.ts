@@ -5,18 +5,22 @@ import { noteValue, restValue } from './rhythm';
 import { type StaffText, describeStaff } from './staffText';
 
 describe('writing note lengths', () => {
-  it('gives each length its notehead, stem, dot and flag', () => {
-    expect(noteValue(4)).toEqual({ open: true, stem: false, dotted: false, flag: false });
-    expect(noteValue(3)).toEqual({ open: true, stem: true, dotted: true, flag: false });
-    expect(noteValue(2)).toEqual({ open: true, stem: true, dotted: false, flag: false });
-    expect(noteValue(1.5)).toEqual({ open: false, stem: true, dotted: true, flag: false });
-    expect(noteValue(1)).toEqual({ open: false, stem: true, dotted: false, flag: false });
-    expect(noteValue(0.5)).toEqual({ open: false, stem: true, dotted: false, flag: true });
+  it('gives each length its notehead, stem, dot and flags', () => {
+    expect(noteValue(4)).toEqual({ open: true, stem: false, dotted: false, flags: 0 });
+    expect(noteValue(3)).toEqual({ open: true, stem: true, dotted: true, flags: 0 });
+    expect(noteValue(2)).toEqual({ open: true, stem: true, dotted: false, flags: 0 });
+    expect(noteValue(1.5)).toEqual({ open: false, stem: true, dotted: true, flags: 0 });
+    expect(noteValue(1)).toEqual({ open: false, stem: true, dotted: false, flags: 0 });
+    expect(noteValue(0.75)).toEqual({ open: false, stem: true, dotted: true, flags: 1 });
+    expect(noteValue(0.5)).toEqual({ open: false, stem: true, dotted: false, flags: 1 });
+    expect(noteValue(0.25)).toEqual({ open: false, stem: true, dotted: false, flags: 2 });
   });
 
   it('writes each rest length', () => {
     expect(restValue(1)).toEqual({ kind: 'quarter', dotted: false });
     expect(restValue(0.5)).toEqual({ kind: 'eighth', dotted: false });
+    expect(restValue(0.25)).toEqual({ kind: 'sixteenth', dotted: false });
+    expect(restValue(0.75)).toEqual({ kind: 'eighth', dotted: true });
     expect(restValue(2)).toEqual({ kind: 'half', dotted: false });
     expect(restValue(1.5)).toEqual({ kind: 'quarter', dotted: true });
   });

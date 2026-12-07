@@ -56,10 +56,48 @@ describe('staffLayout', () => {
   });
 
   it('beams eighth notes a pair to a beat, and in threes to a dotted quarter in 6/8', () => {
-    expect(staffLayout(line(0.5, 0.5, 1, 1, 1), FOUR).beams).toEqual([{ hand: 'R', steps: [0, 1] }]);
+    expect(staffLayout(line(0.5, 0.5, 1, 1, 1), FOUR).beams).toEqual([{ hand: 'R', steps: [0, 1], beats: [0.5, 0.5] }]);
     expect(staffLayout(line(1.5, 0.5, 0.5, 1.5), FOUR).beams).toEqual([]);      // the eighths sit across beats
-    expect(staffLayout(line(0.5, 0.5, 0.5, 1.5), SIX_EIGHT).beams).toEqual([{ hand: 'R', steps: [0, 1, 2] }]);
+    expect(staffLayout(line(0.5, 0.5, 0.5, 1.5), SIX_EIGHT).beams).toEqual([{ hand: 'R', steps: [0, 1, 2], beats: [0.5, 0.5, 0.5] }]);
     expect(staffLayout(line(1, 0.5, 1.5), SIX_EIGHT).beams).toEqual([]);          // quarter and eighth: a flag
+  });
+
+  it('beams sixteenths and dotted eighths with what fills the beat', () => {
+    const l = staffLayout(line(0.25, 0.25, 0.25, 0.25, 0.75, 0.25, 0.5, 0.25, 0.25, 1), FOUR);
+    expect(l.beams).toEqual([
+      { hand: 'R', steps: [0, 1, 2, 3], beats: [0.25, 0.25, 0.25, 0.25] },
+      { hand: 'R', steps: [4, 5], beats: [0.75, 0.25] },
+      { hand: 'R', steps: [6, 7, 8], beats: [0.5, 0.25, 0.25] },
+    ]);
+  });
+
+  it('with a pickup, puts the first bar line after it and counts beats from there', () => {
+    // 3/4 with a quarter before the first bar line: the bars start at beats 1 and 4 (columns 1 and 4).
+    const l = staffLayout(line(1, 1, 1, 1, 1, 0.5, 0.5), { top: 3, bottom: 4 }, 1);
+    expect(l.bars).toEqual([1, 4]);
+    expect(l.beams).toEqual([{ hand: 'R', steps: [5, 6], beats: [0.5, 0.5] }]);
+    // An eighth pickup in 2/4: the pulses start half a beat in, so the next two eighths beam.
+    const e = staffLayout(line(0.5, 0.5, 0.5, 1, 0.5), { top: 2, bottom: 4 }, 0.5);
+    expect(e.bars).toEqual([1, 4]);                                              // beats 0.5 and 2.5
+    expect(e.beams).toEqual([{ hand: 'R', steps: [1, 2], beats: [0.5, 0.5] }]);
+  });
+
+  it('writes a length no one note can be as tied notes, each with a column, and such a rest as rests', () => {
+    const l = staffLayout(line(2.5, 0.5, 1), FOUR);                                // a half tied to an eighth
+    expect(l.parts.map((p) => [p.col, p.beats, p.tiedFrom])).toEqual([[0, 2, undefined], [1, 0.5, 0], [2, 0.5, undefined], [3, 1, undefined]]);
+    expect(l.cols).toEqual([0, 2, 3]);
+    const r = staffLayout([step(1, note(60), note(48, 'L', 0.5)), step(3, note(62))], FOUR);
+    expect(r.rests.map((x) => x.beats)).toEqual([0.5, 3]);                        // the left hand rests an eighth, then a dotted half
+    // A rest from a beat's second sixteenth: to the next beat, then from it.
+    const off = staffLayout([step(1, note(60), note(48, 'L', 0.25)), step(1, note(62)), step(1, note(64), note(48, 'L', 1)), step(1, note(65))], FOUR);
+    expect(off.rests.filter((x) => x.hand === 'L').map((x) => x.beats)).toEqual([0.75, 1, 1]);
+  });
+
+  it('with a pickup, a bar a hand rests through is a whole rest', () => {
+    const steps = [step(1, note(67)), step(3, note(64), note(48, 'L')), step(3, note(60), note(43, 'L'))];
+    const l = staffLayout(steps, { top: 3, bottom: 4 }, 1);
+    expect(l.rests).toEqual([{ hand: 'L', col: 0, beats: 1, step: 0 }]);          // the left hand waits out the pickup
+    expect(l.wholeRests).toEqual([]);
   });
 
   it('without a time signature, one column a step and nothing else', () => {

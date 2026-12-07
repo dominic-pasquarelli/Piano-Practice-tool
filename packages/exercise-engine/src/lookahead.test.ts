@@ -46,6 +46,9 @@ describe('beatsIn', () => {
     expect(beatsIn({ from: -3, to: 3 }, 1.5)).toEqual([-3, -1.5, 0, 1.5]);
     expect(beatsIn({ from: 0.2, to: 1.6 }, 1.5)).toEqual([1.5]);
   });
+  it('lists pulses from a phase: beats half a beat in, after an eighth upbeat', () => {
+    expect(beatsIn({ from: -3.5, to: 1 }, 1, 0.5)).toEqual([-3.5, -2.5, -1.5, -0.5, 0.5]);
+  });
 });
 
 describe('clocks as click tracks', () => {

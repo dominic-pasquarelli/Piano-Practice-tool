@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barBeats, beatStarts, parseTime, pulseOf, timeName, totalBeats } from './time';
+import { barBeats, beatStarts, parseTime, pulseOf, timeName, totalBeats, writable, writtenLengths } from './time';
 
 describe('time signatures', () => {
   it('give the bar length in quarter beats and what it is counted in', () => {
@@ -16,5 +16,19 @@ describe('note lengths', () => {
     expect(totalBeats(durs)).toBe(12);
     expect(beatStarts([])).toEqual([]);
     expect(totalBeats([])).toBe(0);
+  });
+});
+
+describe('written lengths', () => {
+  it('knows which lengths are one written note, and which need a tie', () => {
+    expect([4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25].every(writable)).toBe(true);
+    expect([2.5, 3.5, 1.25, 0.375, 5].some(writable)).toBe(false);
+  });
+  it('splits a length into written ones, longest first', () => {
+    expect(writtenLengths(2.5)).toEqual([2, 0.5]);
+    expect(writtenLengths(3.5)).toEqual([3, 0.5]);
+    expect(writtenLengths(1.25)).toEqual([1, 0.25]);
+    expect(writtenLengths(1)).toEqual([1]);
+    expect(writtenLengths(0.375)).toBeNull();
   });
 });

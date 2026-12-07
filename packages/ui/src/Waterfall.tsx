@@ -23,6 +23,9 @@ export interface WaterfallProps {
   /** Also draw the next pass so the loop point is visible. */
   loop: boolean;
   countIn: number;
+  /** Beats in a bar, for the stronger line at each bar (default 4), and where the first bar line falls (an upbeat's length). */
+  meter?: number;
+  pickup?: number;
   status: (StepStatus | undefined)[];
   /** Index of the step to play now, or null when finished. */
   current: number | null;
@@ -33,7 +36,7 @@ export interface WaterfallProps {
 
 /** P12: falling-note lane. A pure function of its props plus the playhead; it has no clock of its own. Each block is as long as its note is written (`beats`), which can be shorter or longer than its step. */
 export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactElement {
-  const { range = RANGE_49, steps, starts, total, base, loop, countIn, status, current, overlay, pixelsPerBeat: ppb = 46, ref } = props;
+  const { range = RANGE_49, steps, starts, total, base, loop, countIn, meter = 4, pickup = 0, status, current, overlay, pixelsPerBeat: ppb = 46, ref } = props;
   const first = props.first ?? 0, last = props.last ?? steps.length - 1;
   const layout = useMemo(() => layoutKeys(range), [range]);
   const fall = useRef<HTMLDivElement>(null);
@@ -45,7 +48,7 @@ export const Waterfall = memo(function Waterfall(props: WaterfallProps): ReactEl
   const beats: ReactElement[] = [];
   const from = base + starts[first];
   for (let b = from - countIn; b <= from + total * copies + 4; b++) {
-    beats.push(<div key={b} className={`beat${b % 4 === 0 ? ' bar' : ''}`} style={{ bottom: b * ppb }} />);
+    beats.push(<div key={b} className={`beat${(((b - pickup) % meter) + meter) % meter === 0 ? ' bar' : ''}`} style={{ bottom: b * ppb }} />);
   }
   const blocks: ReactElement[] = [];
   for (let k = 0; k < copies; k++) {

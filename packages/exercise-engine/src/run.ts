@@ -6,7 +6,7 @@ export interface RunOptions {
   mode: Mode;
   bpm: number;
   loop: boolean;
-  /** Beats of count-in before the first step in tempo mode. Default: one bar, or two of 2/4 (`defaultCountIn`). */
+  /** Beats of count-in before the first step in tempo mode. Default: one bar, or two of 2/4, less an upbeat (`defaultCountIn`). */
   countIn?: number;
   /** Play only steps `from` to `to` (inclusive, 0-based), e.g. to loop one awkward change. */
   range?: { from: number; to: number };
@@ -30,9 +30,14 @@ export function rampTempo(bpm: number, streak: number, clean: boolean, ramp: Tem
   return { bpm: Math.min(ramp.max, bpm + ramp.step), streak: 0 };
 }
 
-/** A count-in of whole bars, at least three beats: one bar of 4/4 or 3/4, two bars of 2/4. */
-export function defaultCountIn(meter: number): number {
-  return meter >= 3 ? meter : 2 * meter;
+/**
+ * A count-in of whole bars, at least three beats: one bar of 4/4 or 3/4, two bars of 2/4. Music that starts with an
+ * upbeat (`pickup` beats before the first bar line) comes in on the beats it fills, so they are not counted, as a
+ * teacher counts "1, 2, 3" before an upbeat on 4; a bar more if that would leave fewer than two beats.
+ */
+export function defaultCountIn(meter: number, pickup = 0): number {
+  const count = (meter >= 3 ? meter : 2 * meter) - pickup;
+  return count < 2 ? count + meter : count;
 }
 
 /** Whether a beat is the first of its bar (beat 0 is), for the accented click. */
@@ -64,6 +69,10 @@ export class DrillRun implements BeatClock {
   readonly meter: number;
   /** Beats from one click to the next: 1, or 1.5 in 6/8. */
   readonly pulse: number;
+  /** Beats before the first bar line of a whole pass (an upbeat): bar lines, so accented clicks, come that much later. */
+  readonly pickup: number;
+  /** Where clicks fall within a pulse: 0, or part of one after an upbeat of an eighth. */
+  readonly phase: number;
   /** First and last step of a pass (the whole exercise unless a range was given). */
   readonly first: number;
   readonly last: number;
@@ -106,11 +115,14 @@ export class DrillRun implements BeatClock {
     this.time = exercise.time ?? COMMON_TIME;
     this.meter = barBeats(this.time);
     this.pulse = pulseOf(this.time);
-    this.countIn = opts.countIn ?? defaultCountIn(this.meter);
-    this.playhead = this.mode === 'tempo' ? -this.countIn : 0;
     const n = exercise.steps.length;
     this.first = Math.min(Math.max(opts.range?.from ?? 0, 0), n - 1);
     this.last = Math.min(Math.max(opts.range?.to ?? n - 1, this.first), n - 1);
+    // A part looped on its own is counted from its first note.
+    this.pickup = this.first === 0 && this.last === n - 1 ? exercise.pickup ?? 0 : 0;
+    this.phase = ((this.pickup % this.pulse) + this.pulse) % this.pulse;
+    this.countIn = opts.countIn ?? defaultCountIn(this.meter, this.pickup);
+    this.playhead = this.mode === 'tempo' ? -this.countIn : 0;
     this.step = this.first;
     this.base = -this.starts[this.first];
   }
@@ -126,7 +138,7 @@ export class DrillRun implements BeatClock {
    */
   clickAt(beat: number): { accent: boolean } | null {
     if (this.mode !== 'tempo' || (!this.loop && beat >= this.base + this.starts[this.first] + this.passBeats)) return null;
-    return { accent: isDownbeat(beat, this.meter) };
+    return { accent: isDownbeat(beat - this.pickup, this.meter) };
   }
   /** Beats in one pass: the whole exercise, or the range. */
   get passBeats(): number { return this.starts[this.last] + this.exercise.steps[this.last].dur - this.starts[this.first]; }
@@ -192,10 +204,10 @@ export class DrillRun implements BeatClock {
     if (this.mode !== 'tempo' || !this.running || this.playheadAt(nowMs) < -this.countIn) return [];
     const events: RunEvent[] = [];
     this.playhead = this.playheadAt(nowMs);
-    const beat = Math.floor(this.playhead / this.pulse) * this.pulse;
+    const beat = Math.floor((this.playhead - this.phase) / this.pulse) * this.pulse + this.phase;
     if (beat !== this.lastBeat) {
       this.lastBeat = beat;
-      events.push({ type: 'beat', beat, accent: isDownbeat(beat, this.meter) });
+      events.push({ type: 'beat', beat, accent: isDownbeat(beat - this.pickup, this.meter) });
     }
     events.push(...this.evaluate());
     while (!this.finished && this.running && this.judgeHead > this.due + LATE_WINDOW) events.push(...this.judge('miss'));

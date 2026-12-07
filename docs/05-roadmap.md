@@ -71,7 +71,7 @@ See [HANDOFF.md](HANDOFF.md) for exactly what exists, what is unverified and wha
 - Bass clef and grand staff for two-hand drills.
 - Custom drills and progressions authored in the app.
 - Pieces from stage 4: real short pieces as written (Türk, Czerny, Gurlitt, Beyer, Schumann op. 68, Minuet in G,
-  Clementi op. 36 no. 1). Some need the staff to draw a pickup bar, sixteenths, or two voices in one hand.
+  Clementi op. 36 no. 1). The staff draws upbeats and sixteenths; two voices in one hand are left for later.
 
 ## Testing approach
 - `theory`, `fingering`, `exercise-engine`: table-driven unit tests; these are pure and should be near fully covered.

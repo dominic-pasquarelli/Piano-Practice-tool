@@ -68,6 +68,22 @@ describe('tempo mode', () => {
     expect(three.tick(0)).toEqual([{ type: 'beat', beat: -3, accent: true }]);
     expect(three.tick(1000)).toEqual([{ type: 'beat', beat: -2, accent: false }]);
   });
+  it('counts in less an upbeat, so the music comes in on the beats it fills, and accents bars from the first bar line', () => {
+    const accents = (r: DrillRun): number[] => clicksIn(r, { from: -r.countIn, to: 8 }).filter((c) => c.accent).map((c) => c.beat);
+    const up = new DrillRun({ ...ex, pickup: 1 }, { mode: 'tempo', bpm: 60, loop: true });
+    expect([up.countIn, ...accents(up)]).toEqual([3, -3, 1, 5]);                  // "1, 2, 3", the upbeat on 4, bar 1 at beat 1
+    const waltz = new DrillRun({ ...ex, time: { top: 3, bottom: 4 }, pickup: 2 }, { mode: 'tempo', bpm: 60, loop: true });
+    expect(waltz.countIn).toBe(4);                                                // one beat would be too short: a bar more
+    expect(accents(waltz)).toEqual([-4, -1, 2, 5]);                               // "1, 2, 3, 1", the upbeat on 2 and 3
+    const eighth = new DrillRun({ ...ex, pickup: 0.5 }, { mode: 'tempo', bpm: 60, loop: true });
+    expect([eighth.countIn, eighth.phase]).toEqual([3.5, 0.5]);
+    expect(clicksIn(eighth, { from: -3.5, to: 1 }).map((c) => c.beat)).toEqual([-3.5, -2.5, -1.5, -0.5, 0.5]);
+    eighth.start(0);
+    expect(eighth.tick(0)).toEqual([{ type: 'beat', beat: -3.5, accent: true }]);
+    // A part looped on its own is counted from its first note, a whole bar.
+    const part = new DrillRun({ ...ex, pickup: 1 }, { mode: 'tempo', bpm: 60, loop: true, range: { from: 1, to: 2 } });
+    expect([part.countIn, part.pickup]).toEqual([4, 0]);
+  });
   it('counts 6/8 in two: a click every dotted quarter, a bar of count-in', () => {
     const six = new DrillRun({ ...ex, time: { top: 6, bottom: 8 } }, { mode: 'tempo', bpm: 60, loop: true });
     expect([six.meter, six.pulse, six.countIn]).toEqual([3, 1.5, 3]);
