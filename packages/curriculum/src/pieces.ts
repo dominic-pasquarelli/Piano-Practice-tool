@@ -53,6 +53,12 @@ export interface Piece {
   about?: string;
   /** How a real piece is played here differently from its edition, each said plainly: "the ornaments are left out". */
   changes?: string[];
+  /**
+   * For a piece wider than the smallest keyboard the app is made for (49 keys): bars of a hand played otherwise, in
+   * its notation, so it fits. Played only on a keyboard with fewer keys than the piece spans as written; said with
+   * the piece (`smallerText`).
+   */
+  smaller?: Partial<Record<Hand, Record<number, string>>>;
 }
 
 /** How one written note or chord is to be played. */
@@ -260,17 +266,96 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
 export const pieceHands = (p: Piece): ('L' | 'R' | 'B')[] =>
   [...(['R', 'L'] as const).filter((h) => p.parts[h]), ...(p.together ? ['B' as const] : [])];
 
-const read = new Map<Piece, Partial<Record<Hand, WrittenPart>>>();
-/** A piece's parts, read once. */
-export function writtenParts(p: Piece): Partial<Record<Hand, WrittenPart>> {
-  let parts = read.get(p);
+/**
+ * A part's text with some of its bars put in place of the bars of those numbers (bar 0 the upbeat, if it has one).
+ * Bars inside two voices that cross a bar line cannot be put in one at a time.
+ */
+export function withBars(text: string, bars: Record<number, string>, pickup = 0): string {
+  const tokens = text.match(TOKEN) ?? [];
+  const out: string[] = [];
+  let bar = pickup > 0 ? 0 : 1, depth = 0, inside = 0, seg: string[] = [];
+  const done = new Set<number>();
+  const close = (): void => {
+    if (bars[bar] != null) {
+      if (inside) throw new Error(`Bar ${bar} is inside two voices that cross a bar line`);
+      out.push(bars[bar]);
+      done.add(bar);
+    } else out.push(seg.join(' '));
+    bar += 1 + inside;
+    seg = [];
+    inside = 0;
+  };
+  for (const t of tokens) {
+    if (t === '<<') depth++;
+    if (t === '>>') depth--;
+    if (t === '|' && !depth) { close(); out.push('|'); continue; }
+    if (t === '|' && depth && !seg.includes('//')) inside++;      // a bar line inside the upper voice
+    seg.push(t);
+  }
+  if (seg.length) close();
+  const missing = Object.keys(bars).map(Number).filter((b) => !done.has(b));
+  if (missing.length) throw new Error(`No bar ${missing.join(', ')} to put in`);
+  return out.join(' ');
+}
+
+const read = new Map<Piece, Partial<Record<Hand, WrittenPart>>>(), fitted = new Map<Piece, Partial<Record<Hand, WrittenPart>>>();
+/** A piece's parts, read once: as written, or with its bars for a smaller keyboard put in (`smaller`). */
+export function writtenParts(p: Piece, small = false): Partial<Record<Hand, WrittenPart>> {
+  const cache = small ? fitted : read;
+  let parts = cache.get(p);
   if (!parts) {
     const bar = barBeats(parseTime(p.time));
     const pickup = pickupOf(p);
-    parts = Object.fromEntries((Object.entries(p.parts) as [Hand, PiecePart][]).map(([h, part]) => [h, parsePart(part.notes, h, part.thumb, bar, pickup)]));
-    read.set(p, parts);
+    parts = Object.fromEntries((Object.entries(p.parts) as [Hand, PiecePart][]).map(([h, part]) => {
+      const text = small && p.smaller?.[h] ? withBars(part.notes, p.smaller[h]!, pickup) : part.notes;
+      return [h, parsePart(text, h, part.thumb, bar, pickup)];
+    }));
+    cache.set(p, parts);
   }
   return parts;
+}
+
+/** Keys on the smallest keyboard the app is made for. */
+export const SMALL_KEYS = 49;
+/** Keys on the keyboard a piece's widest part as written may need: 61, five octaves. */
+export const LARGE_KEYS = 61;
+
+const keysOf = (parts: Partial<Record<Hand, WrittenPart>>): number => {
+  const midis = (Object.values(parts) as WrittenPart[]).flatMap((w) => w.notes.flatMap((n) => n.notes.map((x) => x.midi)));
+  return midis.length ? Math.max(...midis) - Math.min(...midis) + 1 : 0;
+};
+/** How many keys a piece spans as written, from its lowest note to its highest. */
+export const pieceKeys = (p: Piece): number => keysOf(writtenParts(p));
+
+/** Whether a piece is played with its bars for a smaller keyboard on a keyboard of `keys` keys: fewer than it spans. */
+export const playedSmaller = (p: Piece, keys: number): boolean => !!p.smaller && pieceKeys(p) > keys;
+
+/**
+ * What a smaller keyboard changes, in words, or null: "On a keyboard of fewer than 51 keys, the left hand plays bars
+ * 28 and 38 an octave higher." Each bar moved by whole octaves is said so; any other change is "differently".
+ */
+export function smallerText(p: Piece): string | null {
+  if (!p.smaller) return null;
+  const as = writtenParts(p), small = writtenParts(p, true);
+  const said = (['R', 'L'] as Hand[]).flatMap((h) => {
+    const bars = Object.keys(p.smaller?.[h] ?? {}).map(Number).sort((a, b) => a - b);
+    if (!bars.length) return [];
+    /** How many octaves a bar is moved, if it is the same notes, of the same lengths, moved by whole octaves. */
+    const shift = (b: number): number | null => {
+      const notes = (w: WrittenPart) => w.notes.filter((n) => n.bar === b).flatMap((n) => n.notes.map((m) => ({ at: n.at, beats: n.beats, midi: m.midi })));
+      const x = notes(as[h]!), y = notes(small[h]!), d = (y[0]?.midi ?? 0) - (x[0]?.midi ?? 0);
+      const moved = d !== 0 && d % 12 === 0 && x.length === y.length && x.every((n, k) => y[k].midi - n.midi === d && y[k].at === n.at && y[k].beats === n.beats);
+      return moved ? d / 12 : null;
+    };
+    const kinds = new Set(bars.map(shift));
+    const how = kinds.size !== 1 || [...kinds][0] == null ? 'differently' : (() => {
+      const o = [...kinds][0]!;
+      return `${Math.abs(o) === 1 ? 'an octave' : `${Math.abs(o)} octaves`} ${o > 0 ? 'higher' : 'lower'}`;
+    })();
+    const list = bars.length > 1 ? `bars ${bars.slice(0, -1).join(', ')} and ${bars[bars.length - 1]}` : `bar ${bars[0]}`;
+    return [`the ${h === 'R' ? 'right' : 'left'} hand plays ${list} ${how}`];
+  });
+  return `On a keyboard of fewer than ${pieceKeys(p)} keys, ${said.join(', and ')}.`;
 }
 
 /** One hand's part as a voice: each note or chord a step to play, labelled with its names and its bar. */
@@ -330,11 +415,12 @@ export interface PieceMusic {
 }
 
 /**
- * A piece's music for a hand, or both. A hand alone may come in after a rest (a left hand under an upbeat): its
- * music starts with its first note, and the upbeat is counted from there, so the bar lines stay where they are.
+ * A piece's music for a hand, or both, on a keyboard of `keys` keys (its bars for a smaller keyboard on one too
+ * small for it as written). A hand alone may come in after a rest (a left hand under an upbeat): its music starts
+ * with its first note, and the upbeat is counted from there, so the bar lines stay where they are.
  */
-export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B'): PieceMusic {
-  const parts = writtenParts(p), played: Hand[] = hand === 'B' ? ['R', 'L'] : [hand];
+export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B', keys = SMALL_KEYS): PieceMusic {
+  const parts = writtenParts(p, playedSmaller(p, keys)), played: Hand[] = hand === 'B' ? ['R', 'L'] : [hand];
   const voices = played.flatMap((h) => (parts[h] ? [partVoice(parts[h], h)] : []));
   const from = Math.min(...voices.flat().map((n) => n.at));
   const steps = stepsFromVoices(voices.map((v) => v.map((n) => ({ ...n, at: n.at - from }))), Math.max(...played.map((h) => parts[h]?.beats ?? 0)) - from);
@@ -343,24 +429,29 @@ export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B'): PieceMusic {
   return { steps, time, pickup: (((pickupOf(p) - from) % meter) + meter) % meter, ...(expression ? { expression } : {}) };
 }
 
-/** Keys on the smallest keyboard the app is made for (49), less one: the most a piece may span. */
-export const PIECE_SPAN = 48;
-
 /**
  * What is wrong with a piece, if anything: parts it cannot read, parts of different lengths or of part bars, hands
- * together with a part missing or both hands on one key at once, more than four octaves from its lowest note to
- * its highest, slurs or hairpins left open, and a CC BY source with no one to credit.
+ * together with a part missing or both hands on one key at once, more keys than 49 (or than 61 as written, with bars
+ * for a smaller keyboard to play instead), slurs or hairpins left open, and a CC BY source with no one to credit.
+ * A piece with bars for a smaller keyboard is checked both ways.
  */
 export function pieceProblems(p: Piece): string[] {
+  const problems = partsProblems(p, false);
+  if (p.smaller) problems.push(...partsProblems(p, true).map((x) => `for ${SMALL_KEYS} keys: ${x}`));
+  if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a CC BY source needs a credit and a link');
+  return problems;
+}
+
+function partsProblems(p: Piece, small: boolean): string[] {
   const problems: string[] = [];
   let parts: Partial<Record<Hand, WrittenPart>>;
-  try { parts = writtenParts(p); } catch (err) { return [(err as Error).message]; }
+  try { parts = writtenParts(p, small); } catch (err) { return [(err as Error).message]; }
   const all = Object.values(parts) as WrittenPart[];
   if (!all.length) problems.push('no parts');
   if (all.some((w) => Math.abs(w.beats - all[0].beats) > EPS)) problems.push('the parts are of different lengths');
   if (p.together && !(parts.R && parts.L)) problems.push('hands together needs both parts');
-  const midis = all.flatMap((w) => w.notes.flatMap((n) => n.notes.map((x) => x.midi)));
-  if (midis.length && Math.max(...midis) - Math.min(...midis) > PIECE_SPAN) problems.push('it spans more than four octaves');
+  const most = p.smaller && !small ? LARGE_KEYS : SMALL_KEYS;
+  if (keysOf(parts) > most) problems.push(`it spans ${keysOf(parts)} keys, more than ${most}`);
   if (p.together && parts.R && parts.L) {
     for (const r of parts.R.notes) for (const l of parts.L.notes) {
       const overlap = r.at < l.at + l.beats - EPS && l.at < r.at + r.beats - EPS;
@@ -387,6 +478,5 @@ export function pieceProblems(p: Piece): string[] {
       if (shared && a.at < b.at + b.beats - EPS && b.at < a.at + a.beats - EPS) problems.push(`${hand}: both voices on ${pitchName(shared.pitch)} in bar ${a.bar}`);
     }
   }
-  if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a CC BY source needs a credit and a link');
   return problems;
 }

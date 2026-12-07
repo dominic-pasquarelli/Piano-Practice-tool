@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DRILLS, type HandChoice, drillById, expand, freshSeed, isListening, isSightReading, keyFor } from '@ppt/curriculum';
 import { DEFAULT_RAMP, rampTempo } from '@ppt/exercise-engine';
+import { keysIn } from '@ppt/input';
 import { type Finger, type Hand, GESTURE_LABEL, motionBetween } from '@ppt/fingering';
 import { type Sight, partWeight, solidCount } from '@ppt/progress';
 import { noteName, pitchName, spellMidi } from '@ppt/theory';
@@ -79,7 +80,11 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const fresh = isSightReading(template);
   const [variant, setVariant] = useState(freshSeed);
   const newTune = (): void => setVariant(freshSeed());
-  const exercise = useMemo(() => expand(template, key, hand, fresh ? { variant } : {}), [template, key, hand, fresh, variant]);
+  // The player's own keyboard: the on-screen keyboard spans it, and says which octave button reaches the drill; a
+  // piece too wide for it is played with its bars for a smaller keyboard.
+  const { device, view } = useKeyRange();
+  const keys = keysIn(device);
+  const exercise = useMemo(() => expand(template, key, hand, { ...(fresh ? { variant } : {}), keys }), [template, key, hand, fresh, variant, keys]);
   /** What a drill is always played from, whatever is picked: the name alone (finding notes), or the staff (sight-reading). */
   const fixedSight: Sight | null = template.recall ? 'memory' : fresh ? 'staff' : null;
   /** A refresh item in a session is played the way it was tested; otherwise the player chooses. */
@@ -128,8 +133,6 @@ function DrillPractice(props: PracticeProps): ReactElement {
   const nameOf = useCallback((m: number) => noteName(spellMidi(m, exercise.context)), [exercise]);
   const keyLabel = useMemo(() => keyNamer(exercise.context), [exercise]);
 
-  // The player's own keyboard: the on-screen keyboard spans it, and says which octave button reaches the drill.
-  const { device, view } = useKeyRange();
   const span = useMemo(() => spanOf(steps.flatMap((s) => s.expect.map((n) => n.midi))), [steps]);
   const rangeHint = fitHint(device, span);
 

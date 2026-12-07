@@ -257,17 +257,19 @@ export const PIECES: Piece[] = [
         notes: 'C3:4 r r:2 | C3:4 r r:2 | C3:4 r C3 r | G2-5 r G3:8-1 F3 E3 D3 | C3:4 r r:2 | C4:4-1 r r F#3 | G3-1 C3 D3 D2-5 | G2 r r:2 |'
           + ' F#3:8-5 D4-1 A3-3 D4-1 F#3-5 D4-1 A3-3 D4-1 | G3:4 r r:2 | A3:8 D4 C4 D4 A3 D4 C4 D4 | B3:4 r r:2 | C4:4-1 r C3-5 r | D3-1 r D2-5 r | G2:8-5 B2-3 D3-2 G3-1 G2:4-5 r | F4:1-1 |'
           + ' Eb4 | B3:2-3 C4 | G3 r | F4:4-1 G3-5 D4-2 G3-5 | Eb4-1 G3-5 C4-2 G3-5 | B3 r C4 r | G3-1 G2-5 G3:8-1 F3 E3 D3 | C3:4 r r:2 |'
-          + ' C3:4 r r:2 | C3:4 r C3 r | G2-1 r G2:8 F2 E2 D2 | C3:4-1 r r:2 | C3:4-5 r r:2 | G3:4 r G2-5 r | C3 r r:2 | B2:8-5 G3-1 D3-3 G3-1 B2-5 G3-1 D3-3 G3-1 |'
-          + ' C3:4 r r:2 | D3:8-5 G3-1 F3 G3 D3-5 G3-1 F3 G3 | E3:4 r r:2 | F3:4 r F3 r | G3 r G2-5 r | C3:8-5 E3-3 G3-2 C4-1 C3:4-5 r |',
+          + ' C3:4 r r:2 | C3:4 r C3 r | G2-1 r G2:8 F2 E2 D2 | C2:4-5 r r:2 | C3:4-5 r r:2 | G3:4 r G2-5 r | C3 r r:2 | B2:8-5 G3-1 D3-3 G3-1 B2-5 G3-1 D3-3 G3-1 |'
+          + ' C3:4 r r:2 | D3:8-5 G3-1 F3 G3 D3-5 G3-1 F3 G3 | E3:4 r r:2 | F3:4 r F3 r | G3 r G2-5 r | C2:8-5 E2-3 G2-2 C3-1 C2:4-5 r |',
       },
     },
+    // The low C of bars 28 and 38 is a key below a 49-key keyboard's, with the right hand's high D: an octave up there.
+    smaller: { L: { 28: 'C3:4-1 r r:2', 38: 'C3:8-5 E3-3 G3-2 C4-1 C3:4-5 r' } },
     together: true, uses: ['scale.updown', 'lh.broken.1451', 'diatonic'],
     source: {
       from: 'Sonatinas op. 36 (1797), no. 1, first movement (Spiritoso), from the Sonatina Album (G. Schirmer, 1893) as typeset for the Mutopia Project by Brian D. Rude and placed in the public domain',
       url: 'https://www.mutopiaproject.org/ftp/ClementiM/O36/sonatina-1/sonatina-1.ly', licence: 'Public domain',
     },
     about: 'Marked Spiritoso: with spirit. It is in cut time, two half-note beats a bar, so count in two. The first idea is a C major chord broken up; the second runs up the G major scale. In the middle the music turns to C minor, then the opening comes back an octave lower.',
-    changes: ['Each half is played once, not repeated.', 'In bars 28 and 38 the left hand plays an octave higher than written, so that the piece fits a 49-key keyboard (four octaves).'],
+    changes: ['Each half is played once, not repeated.'],
   },
 ];
 

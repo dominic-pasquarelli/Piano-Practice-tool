@@ -366,6 +366,8 @@ export function describeSkill(template: DrillTemplate, key: string, hand: HandCh
 export interface ExpandOptions {
   /** Which of a drill's many versions: sight-reading builds its tune from it. Other drills ignore it. */
   variant?: number;
+  /** Keys on the player's keyboard: a piece too wide for it is played with its bars for a smaller one. 49 if not given. */
+  keys?: number;
 }
 
 /** Turn a template into a concrete exercise in a key, for a hand choice. */
@@ -577,7 +579,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'piece': {
       const p = pieceById(recipe.piece);
       if (!p) throw new Error(`No piece ${recipe.piece}`);
-      const music = pieceMusic(p, hand);
+      const music = pieceMusic(p, hand, opts.keys);
       ({ steps, time, expression } = music);
       pickup = music.pickup;
       target = p.bpm;

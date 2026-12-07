@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pitchName } from '@ppt/theory';
-import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceMusic, pieceProblems, skillTitle } from './index';
+import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, pieceMusic, pieceProblems, skillTitle, smallerText, withBars } from './index';
 
 const names = (text: string, hand: 'R' | 'L' = 'R', thumb = 'C4', bar = 4) =>
   parsePart(text, hand, thumb, bar).notes.map((n) => `${n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join(' ')}@${n.at}+${n.beats}`);
@@ -104,6 +104,35 @@ describe('the notation of a part', () => {
     // The left hand alone comes in on the first bar line: no upbeat, and the piece's mf on its first note.
     const left = pieceMusic(tune, 'L');
     expect([left.pickup, left.steps.map((s) => s.dur), left.expression?.dynamics]).toEqual([0, [3, 2], [{ step: 0, mark: 'mf' }]]);
+  });
+});
+
+describe('a piece wider than 49 keys', () => {
+  it('puts bars in by number, the upbeat bar 0, not inside two voices across a bar line', () => {
+    expect(withBars('C4:4 | D4:2 E4 | F4:1 |', { 2: 'G4:1' })).toBe('C4:4 | G4:1 | F4:1 |');
+    expect(withBars('G4:4 | C5:2. | B4:2 |', { 0: 'G3:4', 2: 'B3:2' }, 1)).toBe('G3:4 | C5:2. | B3:2 |');
+    expect(withBars('<< C5:2. | D5 // E4:2. | F4 >> | G4:2. |', { 3: 'G3:2.' })).toBe('<< C5:2. | D5 // E4:2. | F4 >> | G3:2. |');
+    expect(() => withBars('<< C5:2. | D5 // E4:2. | F4 >> |', { 1: 'G3:2.' })).toThrow('Bar 1 is inside two voices that cross a bar line');
+    expect(() => withBars('C4:1 |', { 5: 'G4:1' })).toThrow('No bar 5 to put in');
+  });
+
+  it('is played as written on a keyboard wide enough, and with its bars for a smaller one on a smaller one, said in words', () => {
+    const wide: Piece = {
+      id: 'test-wide', title: 'Wide', composer: 'Test', stage: 4, key: 'C', mode: 'major', time: '4/4', bpm: 90,
+      parts: { R: { thumb: 'C6', notes: 'C6:1 | D6:1 |' }, L: { thumb: 'C2', notes: 'C2:1-1 | B1:1-2 |' } },
+      together: true, uses: [], source: { from: 'test', licence: 'Public domain' },
+      smaller: { L: { 2: 'B2:1-1' } },
+    };
+    expect([pieceKeys(wide), pieceProblems(wide)]).toEqual([52, ['for 49 keys: it spans 51 keys, more than 49']]);
+    const fits = { ...wide, smaller: { L: { 1: 'C3:1-1', 2: 'B2:1-2' } } };
+    expect(pieceProblems(fits)).toEqual([]);
+    expect(smallerText(fits)).toBe('On a keyboard of fewer than 52 keys, the left hand plays bars 1 and 2 an octave higher.');
+    const low = (keys: number) => Math.min(...pieceMusic(fits, 'L', keys).steps.flatMap((s) => s.expect.map((n) => n.midi)));
+    expect([low(49), low(51), low(52), low(61)]).toEqual([47, 47, 35, 35]);
+    expect(expand(drillById('piece.clementi-36-1')!, 'C', 'L', { keys: 61 }).steps.some((s) => s.expect.some((n) => n.midi === 36))).toBe(true);
+    expect(expand(drillById('piece.clementi-36-1')!, 'C', 'L').steps.some((s) => s.expect.some((n) => n.midi === 36))).toBe(false);
+    expect(smallerText({ ...fits, smaller: { L: { 2: 'B1:2-2 r:2' } } })).toBe('On a keyboard of fewer than 52 keys, the left hand plays bar 2 differently.');
+    expect(pieceProblems({ ...wide, smaller: undefined })).toEqual(['it spans 52 keys, more than 49']);
   });
 });
 

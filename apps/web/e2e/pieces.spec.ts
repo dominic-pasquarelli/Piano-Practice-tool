@@ -92,7 +92,7 @@ test.describe('Pieces', () => {
     const changes = row.locator('details.piece-changes');
     await expect(changes.locator('li').first()).toBeHidden();                       // folded away until asked for
     await changes.locator('summary').click();
-    await expect(changes.locator('li')).toContainText(['Each half is played once, not repeated.', /49-key keyboard/]);
+    await expect(changes.locator('li')).toContainText(['Each half is played once, not repeated.', 'On a keyboard of fewer than 51 keys, the left hand plays bars 28 and 38 an octave higher.']);
     await expect(page.locator('.credits')).toContainText('Sonatina in C major, first movement: Sonatinas op. 36 (1797), no. 1');
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
@@ -128,5 +128,25 @@ test.describe('Pieces', () => {
     expect((await stems(1)).every((d) => d < 0)).toBe(true);
     expect((await stems(2)).every((d) => d > 0)).toBe(true);
     await expect(staff.locator('g.v1 .restp')).not.toHaveCount(0);                  // the upper voice's rests, raised
+  });
+
+  test('a piece wider than 49 keys is played as written on a 61-key keyboard', async ({ app, page }) => {
+    await fakeMidi(page);
+    await page.evaluate((book) => { localStorage.setItem('ppt.gates.v1', book); localStorage.setItem('ppt.keyRange', JSON.stringify({ lo: 36, hi: 96 })); }, passed([8]));
+    await page.reload();
+    await app.screen('Pieces');
+    await page.getByRole('group', { name: 'Practise Sonatina in C major, first movement' }).getByRole('button', { name: 'Left hand' }).click();
+    const staff = page.locator('svg.staff');
+    // Bar 28's low C, two octaves below middle C, as the edition has it.
+    for (let turns = 0; !/C 2\b/.test((await staff.getAttribute('aria-label')) ?? ''); turns++) {
+      const label = (await staff.getAttribute('aria-label')) ?? '';
+      const [, to, of] = label.match(/Steps \d+ to (\d+) of (\d+)/)!;
+      expect(to).not.toBe(of);
+      for (const notes of await pageSteps(page)) {
+        for (const n of notes) await sendMidi(page, [0x90, n, 80]);
+        for (const n of notes) await sendMidi(page, [0x80, n, 0]);
+      }
+      await expect(staff).toHaveAttribute('aria-label', new RegExp(`Steps ${Number(to) + 1} to`));
+    }
   });
 });
