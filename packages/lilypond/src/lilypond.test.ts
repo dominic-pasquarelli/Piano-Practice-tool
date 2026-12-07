@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type LyLanguage, lyLanguage, lyVariable, readLy, writePart } from './index';
 
 const notes = (ly: string | string[], language?: LyLanguage): string => writePart(readLy(ly, language)).notes;
-const changes = (ly: string): string[] => writePart(readLy(ly)).changes;
+const changes = (ly: string | string[]): string[] => writePart(readLy(ly)).changes;
 
 describe('reading LilyPond', () => {
   it('places each note of \\relative in the octave nearest the one before, moved by \' and ,', () => {
