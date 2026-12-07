@@ -154,6 +154,46 @@ export const PIECES: Piece[] = [
     changes: ['The ornaments (mordents in bars 3, 5, 11 and 13, a trill in bar 30) and the grace note in bar 8 are left out.', 'Each half is played once, not repeated.'],
   },
 
+  // Stage 4: F major, a turn written out in triplets; the second half visits D minor.
+  {
+    id: 'minuet-f', title: 'Minuet in F major', composer: 'Anonymous', stage: 4, key: 'F', mode: 'major', time: '3/4', bpm: 96,
+    parts: {
+      R: {
+        thumb: 'C5',
+        notes: 'C5:4 D5:16 E5 F5:8 E5:4 | F5:8t( E5 D5) C5:2 | D5:8t-3 Eb5 D5 C5 D5 C5 Bb4 C5 Bb4 | A4:2-3 G4:4 |'
+          + ' A4:8 C5 F4 C5 G4 C5 | A4 C5 Bb4 C5 G4 C5 | A4 C5 F4 C5 G4 C5 | A4 C5 Bb4 C5 G4 C5 |'
+          + ' A4-1 C5-2 D5 E5 F5 D5 | C5 B4 A4-3 G4 C5:16-4( D5 C5 B4) | C5:8-1 F5 E5:4 D5:16 C5 D5:8 | C5:2. |'
+          + ' G5:4 F5:8 E5 F5 D5 | E5-1 G5 Bb5:4 r | A5 G5:8 F5 E5 D5-2 | C#5:2. |'
+          + ' C#5:8 D5 E5 C#5 D5 E5 | A4:4-1 A4 A4 | C#5:8 D5 E5 C#5 D5 E5 | G4:4-1 G4 G4 |'
+          + ' C#5:8-3 D5 E5 C#5 D5 E5 | A4-2 D5 C5 Bb4 A4 G4 | F4:4-3 G4 E4 | D4:8 r r:2 |'
+          + ' C5:8-1 F5 E5 F5 Eb5 F5 | A5-5 F5-4 D5 F5 C5 F5 | D5 G5 F#5 G5 F5 G5 | Bb5-5 G5-3 E5 G5 C5-3 Bb4 |'
+          + ' A4 F5-3 G5 A5 G5 F5 | Bb4-1 G5-3 A5 Bb5 A5 G5 | C5-1 C6-5 Bb5 A5 G5 A5 | F5:2. |',
+      },
+      L: {
+        thumb: 'C4',
+        notes: 'F3:4 A3 G3 | A3 F3:8 G3 A3 F3 | Bb3:4 C4 C3-5 | F3 C3:8 D3 E3 C3 |'
+          + ' F3:4 A2-1 G2 | F2 G2 E2 | F2 A2 G2 | F2 G2 E2 |'
+          + ' F2 F3-3 D3 | G3 E3 A3 | F3 G3 G2-5 | C3:2.-5 |'
+          + ' C3:4 G3 G2-5 | C3-3 E3:8 D3 E3 C3 | F3:4-5 Bb3 G3 | A3-1 E3 C#3-5 |'
+          + ' A2-5 A3-1 E3 | C#3:8-3 D3 E3 C#3 D3 E3 | A2:4 A2 A2 | C#3:8 D3 E3 C#3 D3 E3 |'
+          + ' G2:4-4 G2 G2 | F2 F3-3 G3 | A3:2 A2:4-5 | D3:8-5 D4-1 C4 Bb3 A3 G3 |'
+          + ' A3:2 G3:4 | F3-5 Bb3 A3 | Bb3:2 A3:4 | G3 C4 E3-5 |'
+          + ' F3 r r | G3 r r | A3-3 Bb3 C4 | F3:2. |',
+      },
+    },
+    together: true, uses: ['scale.updown', 'diatonic'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 113, from the Bach-Gesellschaft edition as typeset for the Mutopia Project by Allen Garvin and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh113/anna-magdalena-03/anna-magdalena-03.ly', licence: 'Public domain',
+    },
+    about: 'In bars 2 and 3 the right hand plays triplets: three notes in the time of two, even across the beat, with a small 3 over them. In bars 5 to 8 it keeps coming back to C between the notes of each chord. The second half goes to D minor (the C sharps) before coming home to F.',
+    changes: [
+      'The grace notes in bars 4, 16 and 32 (B flat before A, D before C sharp, G before F) and the trill in bar 11 are left out.',
+      'In bar 24 the right hand lets go of its D after an eighth, for the left hand to play the same key; the edition holds it for the bar.',
+      'Each half is played once, not repeated.',
+    ],
+  },
+
   // Stage 5: its partner in G minor, travelling to B flat major and back: chords that lead from key to key.
   {
     id: 'minuet-g-minor', title: 'Minuet in G minor', composer: 'Christian Petzold', stage: 5, key: 'G', mode: 'minor', time: '3/4', bpm: 100,
@@ -180,6 +220,46 @@ export const PIECES: Piece[] = [
     },
     about: 'The partner of the Minuet in G, in G minor. The first half ends in B flat major, the key that shares its notes; the second comes home through C minor. Listen for the F sharp and E natural near the end: the minor scale rising.',
     changes: ['The ornaments (short trills in bars 8, 9, 15 and 31, mordents in bars 13 and 22) are left out.', 'Each half is played once, not repeated.'],
+  },
+
+  // Stage 5: a second minuet in G, both hands leaping through the chord; the second half visits E minor.
+  {
+    id: 'minuet-g-116', title: 'Minuet in G major, BWV Anh. 116', composer: 'Anonymous', stage: 5, key: 'G', mode: 'major', time: '3/4', bpm: 104,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: 'G4:8 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 | G4:8 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 |'
+          + ' E5-3 E5 E5:8 G5 | D5:4 D5 D5:8 G5 | C5:4-3 D5:8 C5 B4 C5 | A4:2. |'
+          + ' G4:8-1 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 | G4:8 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 |'
+          + ' E5-5 D5:8 C5 B4 A4 | D5:4-5 C5:8 B4 A4 G4 | A4:8t( B4 C5) D4:4-1 F#4 | G4:2. |'
+          + ' G4:8-3 A4 B4 A4 G4 F#4 | G4:4 E4 E4 | G5:8-5 F#5 E5 G5 F#5 E5 | F#5:4 B4-1 B4 |'
+          + ' G5:8-5 F#5 E5 G5 F#5 E5 | F#5:4 B4-1 E5 | F#5:8t-3( G5 A5) B4:4-1 D#5 | E5 D#5:8 E5 F#5:4 |'
+          + ' G5-5 G5:8 F#5 E5 D5 | E5:4-5 E5:8 D5 C5 B4 | C5:4-4 C5:8 B4 A4 G4 | F#4:4-3 E4:8 F#4 D4:4 |'
+          + ' A4 D4 D4 | B4-5 D4-1 D4 | C5-4 D5:8 C5 B4 C5 | A4:2. |'
+          + ' G4:8-1 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 | G4:8 B4-2 D5-3 G5-5 A4-1 F#5-4 | G5:4 G4-1 G4 |'
+          + ' E5-5 D5:8 C5 B4 A4 | D5:4-5 C5:8 B4 A4 G4 | A4 B4 D4:4-1 F#4 | G4:2. |',
+      },
+      L: {
+        thumb: 'G3',
+        notes: 'G3:2 D3:4 | G2:8-5 B2 D3-2 G3-1 D3-2 B2-3 | G2:2 D3:4 | G2:8 B2 D3-2 G3-1 D3-2 B2-3 |'
+          + ' C3:4-5 G3 C3 | B2-5 G3-1 B2-5 | A2-5 F#3-2 G3 | D3:8 E3 F#3 D3 E3 F#3 |'
+          + ' G3:2 D3:4 | G2:8-5 B2 D3-2 G3-1 D3-2 B2-3 | G2:2 D3:4 | G2:8 B2 D3-2 G3-1 D3-2 B2-3 |'
+          + ' C3:4-5 E3 G3 | B2-5 D3 G3-1 | C3 C3 D3 | G3 D3 G2-5 |'
+          + ' E3-1 D#3 B2 | E3 B2 E2-5 | E3-5 G3 B3 | B2:8-5 D#3 F#3-2 B3-1 F#3-2 D#3-3 |'
+          + ' E3:4-5 G3 B3 | B2-5 A3-1 G3 | A3-2 B3 B2-5 | E3:2. |'
+          + ' B2:4 D3 G3-1 | C3 D3 E3 | A2-5 B2 C3 | D3-1 A2-2 D2-5 |'
+          + ' F#3:8-2 D3 F#3 D3 F#3 D3 | G3 D3 G3 D3 G3 D3 | F#3:4 D3 G3 | D3:8 E3 F#3 D3 E3 F#3 |'
+          + ' G3:2 D3:4 | G2:8-5 B2 D3-2 G3-1 D3-2 B2-3 | G2:2 D3:4 | G2:8 B2 D3-2 G3-1 D3-2 B2-3 |'
+          + ' C3:4-5 E3 G3 | B2-5 D3 G3-1 | C3:2 D3:4 | G3 D3 G2-5 |',
+      },
+    },
+    together: true, uses: ['triad.I', 'prog.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 116, from the Bach-Gesellschaft edition as typeset for the Mutopia Project by Allen Garvin and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh116/anna-magdalena-07/anna-magdalena-07.ly', licence: 'Public domain',
+    },
+    about: 'A second minuet in G from the same notebook. The right hand leaps up the G major chord and comes back down; the left hand answers with the same chord broken in eighths. Bars 15 and 23 close their phrases with a triplet. The second half goes to E minor (the D sharps), then comes home.',
+    changes: ['Each half is played once, not repeated.'],
   },
 
   // Stage 6: two hands, two jobs: the left hand's octaves are a drone under the tune.
@@ -302,6 +382,78 @@ export const PIECES: Piece[] = [
       'The trill at the start of the second half is left out, and the two 32nd notes after it are played as sixteenths.',
       'Each half is played once, not repeated; of the two endings of the first half, the second is played.',
     ],
+  },
+
+  // Stage 8: C minor, three flats; the second half climbs by half steps over a bass walking down.
+  {
+    id: 'minuet-c-minor', title: 'Minuet in C minor', composer: 'Anonymous', stage: 8, key: 'C', mode: 'minor', time: '3/4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'C5',
+        notes: 'C5:4 C5 D5 | Eb5-1 Eb5 F5 | G5 G5 Ab5 | F#5:2 G5:4~ |'
+          + ' G5:8 Ab5 F5 E5 F5:4~ | F5:8 G5 Eb5-2 D5 Eb5:4 | C5:8-2 B4 C5:4 D5 | G4:2.-1 |'
+          + ' G4:4 G4 Ab4 | Bb4:8 Ab4 G4 Ab4 Bb4:4 | C4-1 E4-2 G4:8t-3 Ab4 Bb4 | Ab4:8 G4 F4:2 |'
+          + ' F4:4 F4 G4 | Ab4:8 G4 F4 G4 Ab4:4 | Bb3-1 D4-2 F4:8t-3 G4 Ab4 | G4:8 F4 Eb4:2 |'
+          + ' G4:4-1 Ab4 A4-3 | Bb4 B4-1 C5 | B4 C5 D5-1 | Eb5 E5-3 F5 |'
+          + ' D5-1 Eb5 E5-3 | F5-1 F#5-2 G5 | G4-1 F5:8-5 Eb5 D5 Eb5 | C5:2. |',
+      },
+      L: {
+        thumb: 'Eb3',
+        notes: 'C3:2 r:4 | C3 C3 D3 | Eb3 Eb3 C3 | D3-1 C3 B2 |'
+          + ' Bb2:2-1 A2:4 | Ab2:2-3 G2:4 | Ab2:2 F2:4 | G2-5 G3:8-1 F3 Eb3 D3 |'
+          + ' << r:4 E3 F3 // C3:2. >> | G3:4 E3 C3 | E3 C3 E3 | F3:4. G3:8 F3 Eb3 |'
+          + ' << D3:2 Eb3:4 // r:4 Bb2:2-5 >> | F3:4 D3 C3 | D3-3 Bb2 D3 | Eb3:4. F3:8 Eb3 D3 |'
+          + ' C3:4 F3 Eb3 | D3 G3-1 Eb3-2 | D3-1 C3 B2 | C3-1 Bb2 A2 |'
+          + ' B2 C3 Bb2 | A2 Ab2-4 G2 | Eb3-3 F3 G3 | C3:2. |',
+      },
+    },
+    together: true, uses: ['minor.updown', 'mlh.root.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 121, from the Bach-Gesellschaft edition (vol. 43, 1894) as typeset for the Mutopia Project by Steven McDougall and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh121/BWV-121/BWV-121.ly', licence: 'Public domain',
+    },
+    about: 'Three flats: B flat, E flat and A flat, with B natural, the raised seventh, leading home to C. Under the opening the left hand walks down by half steps, from D to G. In the second half the right hand climbs by half steps from G to the G above, while the left hand walks down beneath it.',
+    changes: ['The trill in bar 4 is left out.', 'Each half is played once, not repeated.'],
+  },
+
+  // Stage 8: E flat major, a march in cut time: triplets, thirds played as chords, and a marching bass.
+  {
+    id: 'march-e-flat', title: 'March in E flat major', composer: 'Anonymous', stage: 8, key: 'Eb', mode: 'major', time: '2/2', pickup: '4', bpm: 96,
+    parts: {
+      R: {
+        thumb: 'Eb4',
+        notes: 'Eb4:8 G4 | Bb4:4-1 C5:8 D5 Eb5 Bb4 G5:4-5 | G5:8 F5 Eb5 D5 Eb5:4 <Ab4-3 C5> | <Ab4 C5> <G4 Bb4>:2 <F4 Ab4>:4 |'
+          + ' G4:8t-3 F4 Eb4 Eb4:2 G5:4-5 | F5:8t Eb5 D5 D5:8 D5 D5 F5 Eb5 D5 | Eb5:8t D5 C5 C5:8 C5 C5 Eb5 D5 C5 |'
+          + ' D5:8t-1 Eb5 F5 <D5 F5>:8 <D5 F5> <D5 F5> <D5 F5> Bb5-5 D5-2 | C5:8t D5 Eb5 <C5 Eb5>:8 <C5 Eb5> <C5 Eb5> <C5 Eb5> C6-5 Eb5-2 |'
+          + ' D5:8t Bb5-5 A5 G5 F5 Eb5 D5-3 C5 Bb4 C5:4 | Bb4:2. Bb4:8 D5 | F5:4 Eb5:8 D5 C5 Bb4 Ab5:4-5 |'
+          + ' Ab5 G5:2 G4:4-1 | Eb5:8t-3 D5 C5 F5-3 Eb5 D5 G5-3 F5 Eb5 Ab5:8 C5-1 | C5:4-3 B4:2 G4:8-1 G4 | B4 G4 D5 G4 G4-2 F4 F4 F4 |'
+          + ' B4-3 G4 D5 F4-2 F4 Eb4 C5-1 Eb5 | G5 C5 F5:8t Eb5 D5 D5:2 | C5:2. Eb5:8 D5 | Eb5 Bb4-1 G5:2-5 Db5:4 |'
+          + ' Db5 C5:2 D5:4 | Eb5:8t-1 F5 G5 Ab5 G5 F5 G5 F5 Eb5 Bb5:8 Eb5 | D5:8t-3 C5 Bb4 Bb4:2 Ab4:4-2 |'
+          + ' G4:8t Ab4 Bb4 <G4 Bb4>:8 <G4 Bb4> <G4 Bb4> <G4 Bb4> Eb5-5 G4-2 | F4:8t G4 Ab4 <F4 Ab4>:8 <F4 Ab4> <F4 Ab4> <F4 Ab4> F5-5 Ab4-2 |'
+          + ' G4:8t Ab4 Bb4 <G4 Bb4>:8 <G4 Bb4> G5-5 Bb4-4 Ab4 G4 | F4:8t G4 Ab4 <F4 Ab4>:8 <F4 Ab4> F5-5 Ab4-3 G4 F4 |'
+          + ' G4:8t-2 Eb5-5 D5 C5 Bb4 Ab4 G4-3 F4 Eb4 F4:4 | Eb4:2. |',
+      },
+      L: {
+        thumb: 'Ab3',
+        notes: 'Eb3:4 | G3 Ab3:8 F3 G3:4 Eb3 | Bb2-5 Bb3-1 Eb3 Ab3 | Bb3:2 Bb2-5 |'
+          + ' Eb3:4-4 G3:8 F3 G3:4 Eb3 | D3 Bb3-1 Bb2-5 Bb3-1 | F2-5 <F3-5 A3> <F3 A3> <F3 A3> | <F3 Bb3> <F3 Bb3> <F3 Bb3> <F3 Bb3> |'
+          + ' <F3 A3> <F3 A3> <F3 A3> <F3 A3> | Bb3-1 Eb3 F3 F2-5 | Bb2-1 F2-3 Bb1-5 Bb2-1 | Bb2-3 C3 D3 Bb2 |'
+          + ' Eb2-5 Eb3:8-2 D3 Eb3 F3 Eb3 D3 | C3:4 D3 Eb3 F3 | G2-5 G3:8-1 F#3 G3:4 G2-5 | G2 G2 G2 G2 |'
+          + ' G2 G2 C3 C3 | Eb3-4 Ab3 G3 G2-5 | C3-5 C4-1 Bb3:8 Ab3 G3 F3 | G3:4-2 Eb3:8 F3 G3:4 Eb3 |'
+          + ' Ab2-5 Ab3:8-1 G3 Ab3:4 F3 | G3 D3 Eb3 G3 | Bb3-1 Bb2:8-5 C3 D3:4 Bb2 | Eb3-1 Eb3 Eb3 Eb2-5 |'
+          + ' Bb2-5 <Bb2 D3> <Bb2 D3> <Bb2 D3> | <Bb2 Eb3> <Bb2 Eb3> <Bb2 Eb3> <Bb2 Eb3> | <Bb2 D3> <Bb2 D3> <Bb2 D3> <Bb2 D3> | Eb3-5 Ab3 Bb3 Bb2-5 |'
+          + ' Eb3-1 Bb2-2 Eb2-5 |',
+      },
+    },
+    // The low B flat of bar 10 is below a 49-key keyboard's lowest key once the right hand's high C fits: an octave up.
+    smaller: { L: { 10: 'Bb3-1 F3-3 Bb2-5 Bb3-1' } },
+    together: true, uses: ['scale2.updown', 'lh.root.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 127, from the Bach-Gesellschaft edition (vol. 43, 1894) as typeset for the Mutopia Project by Steven McDougall and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh127/BWV-127/BWV-127.ly', licence: 'Public domain',
+    },
+    about: 'A march in cut time: count two half-note beats a bar. Many bars start with a triplet, three eighths in the time of two. The right hand plays thirds as chords and repeats them over a marching bass. The second half goes to C minor, then comes home to E flat.',
+    changes: ['The trills (bars 9, 12, 14, 17, 20 and 27) are left out.', 'Each half is played once, not repeated.'],
   },
 
   // Stage 8: a sonatina: scales and broken chords in both hands, the theme coming back an octave lower.

@@ -19,7 +19,7 @@ test.describe('Pieces', () => {
     const credits = page.locator('.credits');
     await expect(credits).toContainText('Joy to the World: The hymn tune "Antioch" (1839), from the Mutopia Project edition');
     const links = credits.getByRole('link', { name: 'source' });
-    await expect(links).toHaveCount(8);                                            // Joy to the World and the seven real pieces
+    await expect(links).toHaveCount(12);                                           // Joy to the World and the eleven real pieces
     for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^https:\/\/www\.mutopiaproject\.org\//);
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
@@ -128,6 +128,25 @@ test.describe('Pieces', () => {
     expect((await stems(1)).every((d) => d < 0)).toBe(true);
     expect((await stems(2)).every((d) => d > 0)).toBe(true);
     await expect(staff.locator('g.v1 .restp')).not.toHaveCount(0);                  // the upper voice's rests, raised
+  });
+
+  test('triplets: a 3 over each group, said in words; a group the page break cuts is bracketed open at the break', async ({ app, page }) => {
+    await fakeMidi(page);
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([4]));
+    await page.reload();
+    await app.screen('Pieces');
+    await page.getByRole('group', { name: 'Practise Minuet in F major' }).getByRole('button', { name: 'Right hand' }).click();
+    const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /F 5 \(triplet begins\) \(slur begins\), E 5, D 5 \(triplet ends\) \(slur ends\), C 5, /);
+    // Bar 2's triplet and bar 3's three: the page ends inside the last, which goes on over the page.
+    await expect(staff).toHaveAttribute('aria-label', /B flat 4 \(triplet begins\)\. /);
+    await expect(staff.locator('text.tuplet')).toHaveCount(4);
+    for (const notes of await pageSteps(page)) {
+      for (const n of notes) await sendMidi(page, [0x90, n, 80]);
+      for (const n of notes) await sendMidi(page, [0x80, n, 0]);
+    }
+    await expect(staff).toHaveAttribute('aria-label', /Steps 17 to \d+ of \d+: C 5, B flat 4 \(triplet ends\), A 4/);
+    await expect(staff.locator('text.tuplet')).toHaveCount(1);
   });
 
   test('a piece wider than 49 keys is played as written on a 61-key keyboard', async ({ app, page }) => {

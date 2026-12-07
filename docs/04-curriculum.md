@@ -34,10 +34,10 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
 | 1 | Ode to Joy (theme), Lightly Row, Jingle Bells (chorus) | Five-finger patterns in C and G; a held left hand under the tune |
 | 2 | Twinkle, Twinkle, Little Star (in D), Joy to the World | A key signature, a stretch out of position, the C major scale coming down |
 | 3 | Au clair de la lune | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position |
-| 4 | Minuet in G major (Christian Petzold) | The G major scale, thumb under and fingers over; the key's own chords (G, C, D) |
-| 5 | Minuet in G minor (Christian Petzold) | The minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home) |
+| 4 | Minuet in G major (Christian Petzold); Minuet in F major, BWV Anh. 113 (anonymous) | G major: the scale, thumb under and fingers over; the key's own chords (G, C, D). F major: the key's chords broken in the right hand, a turn written out in triplets, a visit to D minor |
+| 5 | Minuet in G minor (Christian Petzold); Minuet in G major, BWV Anh. 116 (anonymous) | G minor: the minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home). G major: the I chord leapt through in both hands, I – IV – V – I, a visit to E minor |
 | 6 | Musette in D major (anonymous); Polonaise in G minor (anonymous) | Musette: root and octave in the left hand (the drone); the scale. Polonaise: a left-hand bass line under the tune, from G minor to its relative major, B flat |
-| 8 | Minuet in A minor (anonymous); Minuet in B flat major (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. B flat: a key from the widened set, the left hand walking in eighths. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
+| 8 | Minuet in A minor (anonymous); Minuet in B flat major (anonymous); Minuet in C minor, BWV Anh. 121 (anonymous); March in E flat major, BWV Anh. 127 (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. B flat: a key from the widened set, the left hand walking in eighths. C minor: three flats, the raised seventh, half steps up in one hand over half steps down in the other. E flat: a key from the widened set, cut time, triplets, thirds as chords over a marching bass. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
 
 - **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
@@ -47,7 +47,7 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
   piece wider than 49 keys is played as written on a keyboard that has the keys, and says which bars move on a smaller
   one. Türk, Gurlitt and Beyer have no public-domain or CC BY edition that can be read in (only scans), and Schumann's
   op. 68 on the Mutopia Project is CC BY-SA, so the pieces so far are from the Notebook for Anna Magdalena Bach and
-  Clementi. More of the Notebook's pieces need triplets, which the notation cannot write yet.
+  Clementi. Triplets are written as printed (three in the time of two, under a 3).
 - **Learned** once played cleanly in Tempo mode at its marked tempo or faster on two different days (the owner's rule).
 - **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
   `pieceProblems` refuses a CC BY piece without both.
