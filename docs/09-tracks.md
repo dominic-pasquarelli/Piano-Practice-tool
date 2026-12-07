@@ -1,0 +1,264 @@
+# Tracks, the skill tree, and lessons
+
+Owner's choices, in their words where it matters:
+
+- **Tracks on top of stages.** Stages 0–8 and their tests stay as they are. Drills are grouped into tracks, drawn as a tree.
+- **Health, not points.** "Weak branches should be shown based on practice skills so that the downstream effect of
+  forgetting areas or not practising can be shown and visualised easily as skills both improve and possibly degrade."
+  There are still no points, levels or badges.
+- **Pieces unlock from the track steps they need.**
+- **Lessons: read, then play.** A short page, then 3–5 questions answered on the keyboard. Each lesson opens the drills
+  that use it.
+- **Triads: both.** Lessons on triads, and more triad drills.
+
+## Tracks
+
+Six tracks. Each drill belongs to exactly one. Pieces sit in their own column at the end.
+
+| Track | What it trains | Drills |
+|---|---|---|
+| Technique | Hand shapes, fingering, both hands at once | orientation, five-finger patterns, scales, left-hand patterns, bass and chord tones |
+| Reading | Playing from the staff | sight-reading |
+| Listening | Hearing and naming | play it back, major or minor, intervals, chords by ear |
+| Rhythm | Note lengths, the beat, counting | clap back; later, tapping rhythms read from the staff |
+| Theory | How music is built: intervals, chords, keys | triads, inversions, chord kinds, chords of a key, progressions; most lessons |
+| Touch | How notes are played: loud, soft, smooth, short | touch drills, and "How was it played?" by ear |
+
+- **Where it is stored:** `DrillTemplate.track` in `catalog.ts`.
+- **Defaults:** without a `track`, `trackOf` picks one from the recipe kind (the table above). A drill sets `track` only to
+  differ from that.
+- **Test:** every drill has a track, and every track has drills.
+
+### Edges
+
+The tree's edges are the drill-level prerequisites that unlocking already uses: `requires`, or else the drill before it on
+its line. This is factored out of `prerequisites` as `drillRequires(d)`.
+
+- Unlocking does not change, so stage tests and sessions behave as before.
+- Edges can cross tracks. For example, "I – IV – V – I with bass" (Theory) needs the left-hand roots (Technique). This is
+  how a weak area shows up somewhere else.
+
+## Health
+
+There are two numbers per skill (one drill, one key, one hand), both pure functions of its `SkillRecord` and `now`, in
+`packages/progress/src/health.ts`.
+
+**Level** (0–1) is how far along it is:
+
+| State | Level |
+|---|---|
+| new | 0 |
+| learning | 0.3 + 0.4 × (good runs among its last `SOLID_RUN`) / `SOLID_RUN` |
+| solid or stale | 1 |
+
+**Health** (0–1) is how well it is kept. It is tied to the timings mastery already uses, so the tree and the Keys grid
+never disagree:
+
+- **Until the review is due:** 1.
+- **From due to stale** (`staleAt`, the moment `masteryOf` turns solid into stale): it slips in a straight line to 0.7.
+- **After stale:** it halves its distance to 0.3 every 14 days.
+
+```
+staleAt = max(lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS)
+now ≤ due:            1
+due < now ≤ staleAt:  1 − 0.3 × (now − due) / (staleAt − due)
+now > staleAt:        0.3 + 0.4 × 0.5 ^ ((now − staleAt) / 14 days)
+```
+
+What this means in practice:
+
+- **A stale skill is never strong,** and a solid one is never weak.
+- **A young skill** (due a day after it was played):
+  - fading after about 10 days unplayed;
+  - weak after about 3½ weeks.
+- **A skill on its 16-day interval:**
+  - fading only after about 3 weeks;
+  - weak after about 5.
+- **Learning skills fade by the same rule.** "You were learning this, then stopped" shows up.
+
+Bands (thresholds are constants, to tune after use):
+
+| Band | Health |
+|---|---|
+| strong | ≥ 0.8 |
+| fading | ≥ 0.55 |
+| weak | < 0.55 |
+
+### A node's health
+
+A drill's node combines its skills:
+
+- **level:** the mean over all its skills (keys × hands). This is how much of the drill is learned: the fill.
+- **health:** the mean over its started skills only. This is how well what was learned is kept: the colour.
+- **weakest:** the started skill with the least health. "Refresh" opens it in Practice.
+
+A node with no started skills has no health. It is shown as new, or as locked while its prerequisites are not learned.
+
+### Downstream
+
+- **Weak:** a node whose health band is weak.
+- **At risk:** any node with a weak node anywhere upstream. It shows a small marker and the text "Built on: Major scale,
+  up (weak)".
+- **Edges** leaving a weak node, and the whole branch below it, are drawn in the weak style. Forgetting a base skill
+  therefore lights up everything built on it.
+- **The node's panel** says what refreshing would steady, for example "14 drills are built on this".
+- **Track headers** count weak and at-risk nodes.
+
+### Trend: growing and fading over time
+
+`HealthLog` (progress) stores each drill's level and health once a day: when the app opens, and again after each run,
+which overwrites today's entry. It keeps 120 days.
+
+- **The node** shows ▲ or ▼ when level or health moved by 0.05 or more since the entry 7 days back.
+- **The node's panel** shows both lines over the last 8 weeks.
+
+Days the app is not opened simply have no entry. The trend compares against the latest entry from 7 or more days back.
+The log is needed because records keep only the present: health in the past cannot be worked out from them.
+
+## The tree
+
+`buildSkillTree(...)` in `packages/session/src/tree.ts` (beside `buildSkillMap`) is pure and returns:
+
+```ts
+interface TreeNode {
+  id: string; kind: 'drill' | 'lesson' | 'piece'; title: string; track: TrackId | 'pieces'; stage: number;
+  state: 'locked' | 'new' | 'started' | 'done';           // done: lessons read and answered, pieces learned
+  level: number; health: number | null; band: 'strong' | 'fading' | 'weak' | null;
+  trend?: { level: number; health: number };              // change since 7 days back
+  weakest?: string;                                       // skill id for Refresh
+  upstream: string[]; downstream: string[];               // direct edges
+  risk: string[];                                         // weak nodes upstream, nearest first
+}
+interface SkillTreeModel { tracks: { id; title; blurb; weak: number; atRisk: number }[]; stages: number[]; nodes: TreeNode[]; edges: [from, to][] }
+```
+
+### Drawing
+
+`SkillTree` (packages/ui) is driven only by props, and its layout is a pure helper, `treeLayout`, which is unit-tested.
+
+- **Grid:** one column per track, plus Pieces. One band per stage, top to bottom, so tracks sit on top of the stages.
+  Nodes in a cell keep curriculum order.
+- **Node shapes:**
+  - drill: a rounded box;
+  - lesson: a book shape;
+  - piece: a note shape.
+- **Fill:** the level fills the node from the bottom.
+- **Colour:** the health band sets the border colour.
+- **Not colour alone:** weak is also hatched, and fading is dashed. Every node's name and state are in text.
+- **Locked nodes** are outlined and muted.
+- **Edges:**
+  - Edges inside a track are faint. Edges across tracks show only for the selected node.
+  - Weak branches always show.
+  - Selecting a node lights up its whole upstream and downstream.
+- **Colours** are tokens in `styles.css`: `--health-strong`, `--health-fading`, `--health-weak`, `--health-none`. They are
+  set for light and dark, and checked with the palette validator.
+- **Lists view:** a toggle shows each track as a list, with each node's state, health and "built on" in words. This is
+  the screen-reader and narrow-screen view.
+
+### In the app
+
+The Skill map screen gets two views: **Tree** (the default) and **Keys** (the current drill × key grid).
+
+Selecting a node opens a panel with:
+
+- its health and level in words, with the trend;
+- the keys it is learned in;
+- what it is built on, and what is built on it;
+- **Refresh** (the weakest skill) or **Practise** (the next unlocked skill);
+- for lessons, **Read** or **Review**;
+- for pieces, the hands.
+
+## Pieces
+
+`Piece.needs` lists the track steps a piece needs, as drill or lesson ids. It defaults to `uses`.
+
+- **When it opens:** a piece opens when every need is learned in its first key, or when its stage's test is passed. So
+  stage tests still open pieces, and going down a track can open them sooner.
+- **Test:** each piece needs at least one drill from its own stage or later, so no piece opens far ahead of its
+  difficulty.
+- **Health:** a piece's node uses the same formula over its hands.
+
+## Lessons: read, then play
+
+Lessons are data, in `packages/curriculum/src/lessons.ts`:
+
+```ts
+interface Lesson {
+  id: string; track: TrackId; stage: number; title: string;
+  requires?: string[];       // lessons before it
+  opens: string[];           // drills that need it read and answered before their first skill unlocks
+  page: LessonBlock[];
+  questions: LessonQuestion[];   // 3 to 5
+}
+type LessonBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'staff'; notes: string; caption?: string }     // piece notation (parsePart), drawn with Staff
+  | { kind: 'keys'; notes: string[]; caption?: string }    // keys lit on the Keyboard
+  | { kind: 'listen'; notes: string; caption?: string };   // a play button
+interface LessonQuestion { prompt: string; notes: string[]; together?: boolean; anyOctave?: boolean; hint?: string }
+```
+
+### Answering
+
+A question is answered by playing its notes:
+
+- in order, or together for a chord;
+- in any octave unless the question says otherwise.
+
+`checkAnswer(q, played)` is pure. A wrong answer shows the hint, then the answer on the keys, and the question comes back
+at the end. A lesson is done when every question has been answered right once.
+
+### Records
+
+`LessonBook` (progress) keeps when each lesson was done.
+
+- Lessons do not fade. What they teach is kept up by the drills they open.
+- A done lesson can be reviewed any time.
+- Unlocking takes a `lessonDone` check, injected like `StageOpen`.
+- A drill already started is never locked again.
+
+### First lessons
+
+| Lesson | Track | Stage | Opens |
+|---|---|---|---|
+| Notes on the keyboard | Theory | 0 | orient.find |
+| The staff: clefs and middle C | Reading | 1 | sight.five |
+| Note lengths and the beat | Rhythm | 1 | clap.1 |
+| Half steps, whole steps, and intervals | Theory | 1 | five.minor, hear.int1 |
+| Key signatures | Reading | 2 | sight.rhythm |
+| Triads: root, third and fifth | Theory | 3 | the new triad drills, hear.triad |
+| Inversions | Theory | 3 | triad.I |
+
+Later lessons:
+
+- the major scale pattern;
+- time signatures and eighth notes;
+- loud and soft, smooth and short;
+- chords of a key;
+- cadences;
+- seventh chords;
+- minor keys;
+- 6/8.
+
+## More triad drills
+
+All are in the Theory track, from stage 3, and every one works in all 12 keys.
+
+| Drill | Stage | What it is |
+|---|---|---|
+| Major and minor triads | 3 | The existing `chordKinds` recipe with major and minor: the third moves a half step. |
+| Broken triads | 3 | Root, third, fifth, third, in each inversion. |
+| Arpeggios | 4 | One octave, then two. Fingering comes from published arpeggio fingerings, researched as the scales' were. |
+| Triads up the scale | 4 | Up the scale in each inversion. The `diatonic` recipe gains `inversion`. |
+| All four kinds | 4 | Augmented, major, minor and diminished (`kinds.triads`), moved to stage 4 from stage 8, beside the chords of a key, where the diminished vii° first appears. |
+
+## Order of work
+
+1. Health and the log (progress), with tests.
+2. Tracks data and `drillRequires` (curriculum), with tests.
+3. `buildSkillTree` (session), with tests.
+4. `treeLayout` and `SkillTree` (ui), with tests.
+5. Wiring, e2e and screenshots.
+6. Lessons.
+7. Triad drills.
+8. `Piece.needs`.
