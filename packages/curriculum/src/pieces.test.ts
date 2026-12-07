@@ -205,6 +205,12 @@ describe('a piece wider than 49 keys', () => {
     expect(expand(drillById('piece.clementi-36-1')!, 'C', 'L', { keys: 61 }).steps.some((s) => s.expect.some((n) => n.midi === 36))).toBe(true);
     expect(expand(drillById('piece.clementi-36-1')!, 'C', 'L').steps.some((s) => s.expect.some((n) => n.midi === 36))).toBe(false);
     expect(smallerText({ ...fits, smaller: { L: { 2: 'B1:2-2 r:2' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 2 differently.');
+    // Only a bar's low notes moved, as a bass under a chord.
+    const bass: Piece = { ...wide, parts: { ...wide.parts, L: { thumb: 'C3', notes: '<C2-5 E3-1>:1 | <B1-5 D3-1>:1 | <B1-5 D3-1>:1 |' } } };
+    expect(smallerText({ ...bass, smaller: { L: { 2: '<B2-2 D3-1>:1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 2 with its lowest notes an octave higher.');
+    expect(smallerText({ ...bass, smaller: { L: { 2: '<B2-2 D3-1>:1', 3: '<B2-2 D3-1>:1' } } }))
+      .toBe('On a keyboard of fewer than 61 keys, the left hand plays bars 2 and 3 with their lowest notes an octave higher.');
+    expect(smallerText({ ...bass, smaller: { L: { 2: '<B2-2 E3-1>:1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 2 differently.');
     expect(pieceProblems({ ...wide, smaller: undefined })).toEqual(['it needs 61 keys, more than 49']);
   });
 });

@@ -708,6 +708,52 @@ export const PIECES: Piece[] = [
     },
     about: 'Marked Tempo di marcia: a march for toy soldiers, crisp and light. Nearly every note is an eighth with a rest after it, so lift each one and let the rests be heard. The little figures of three (B, A sharp, B) are joined, and the sixteenth after a rest is often slurred into the next note. The left hand stays high, in the treble clef, just under the right. This typesetting gives no dynamics: keep it light all through.',
   },
+  {
+    id: 'gymnopedie-1', title: 'Gymnopédie No. 1, as written', composer: 'Erik Satie', stage: 8, key: 'D', mode: 'major', time: '3/4', bpm: 66,
+    parts: {
+      R: {
+        thumb: 'D5',
+        notes: 'r:2. | r | r | r |'
+          + ' r:4 F#5-3(\\p\\< A5-5 | G5-4 F#5-3 C#5-1 | B4-3 C#5-4\\! D5-5\\> | A4:2.-2 |'
+          + ' F#4-1)\\!~ | F#4~ | F#4~ | F#4 |'
+          + ' r:4 F#5-3(\\< A5-5 | G5-4 F#5-3 C#5-1 | B4-3 C#5-4 D5-5\\! | A4:2.-2\\> |'
+          + ' C#5-4 | F#5-5 | E4-1)\\!~ | E4~ |'
+          + ' E4 | A4:4-1(\\< B4 C5 | E5 D5 B4 | D5 C5 B4\\! |'
+          + ' D5:2.\\>~ | D5:2)\\! D5:4-1(\\< | E5 F5 G5 | A5 C5-1 D5\\! |'
+          + ' E5\\> D5 B4-1 | D5:2.\\!~ | D5:2) D5:4-1 | G5:2.(\\< |'
+          + ' F5\\! | B4:4-1 C5 F5 | E5 D5 C5 | E5 D5 C5\\> |'
+          + ' << F4:2.-3 // r:4 <A3-1 D4-2> <B3-1 D4-2 G4-4> >> | <C4-1 E4-2 A4-4 C5-5>:2. | <D4-1 F4-2 A4-3 D5-5>)\\! |',
+      },
+      L: {
+        thumb: 'D4',
+        notes: '<< r:4 <B3-5 D4-3 F#4-1>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> | << r:4 <B3-5 D4-3 F#4-1>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> |'
+          + ' << r:4 <B3-5 D4-3 F#4-1>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> | << r:4 <B3-5 D4-3 F#4-1>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> |'
+          + ' << r:4 <B3-5 D4-3>:2\\f // G2:2.-5 >> | << r:4 <A3-5 C#4-3>:2 // D2:2.-5 >> | << r:4 <B3-5 D4-3>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3>:2 // D2:2.-5 >> |'
+          + ' << r:4 <B3-5 D4-3 F#4-1>:2\\p // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> | << r:4 <B3-5 D4-3 F#4-1>:2 // G2:2.-5 >> | << r:4 <A3-5 C#4-3 F#4-1>:2 // D2:2.-5 >> |'
+          + ' << r:4 <A3-5 C#4-3 F#4-1>:2 // F#2:2.-5 >> | << r:4 <B3-5 D4-3 F#4-1>:2 // B1:2.-5 >> | << r:4 <G3-3 B3-1>:2 // E2:2.-5 >> | << r:4 <B3-5 D4-3 G4-1>:2 // E2:2.-5 >> |'
+          + ' << r:4 <F3-5 A3-3 D4-1>:2 // D2:2.-5 >> | << r:4 <A3-5 C4-3 E4-1>:2\\p // A1:2.-5 >> | << r:4 <G3-5 B3-3 E4-1>:2 // D2:2.-5 >> | << r:4 <D3-5 G3-3 B3-2 E4-1>:2 // D2:2.-5 >> |'
+          + ' << r:4 <C3-5 E3-4 A3-2 D4-1>:2 // D2:2.-5 >> | << r:4 <C3-5 F#3-3 A3-2 D4-1>:2 // D2:2.-5 >> | << r:4 <A3-5 C4-3 F4-1>:2 // D2:2.-5 >> | << r:4 <A3-5 C4-3 E4-1>:2 // D2:2.-5 >> |'
+          + ' << r:4 <D3-5 G3-3 B3-2 E4-1>:2 // D2:2.-5 >> | << r:4 <C3-5 E3-4 A3-2 D4-1>:2 // D2:2.-5 >> | << r:4 <C3-5 F#3-3 A3-2 D4-1>:2 // D2:2.-5 >> | << r:4 <B3-5 E4-2 G4-1>:2 // E2:2.-5 >> |'
+          + ' << r:4 <A3-5 D4-3 F4-2 A4-1>:2 // E2:2.-5 >> | << r:4 <A3-5 C4-3 F4-1>:2 // E2:2.-5 >> | << r:4 <C4-5 E4-3 A4-1>:2 // E2:2.-5 >> | << r:4 <A3-5 C4-4 F4-2 A4-1>:2 // E2:2.-5 >> |'
+          + ' E2:4-5 B2-2 E3-1 | <A2-5 G3-1>:2. | <D2-5 A2-2 D3-1> |',
+      },
+    },
+    smaller: {
+      L: { 18: '<< r:4 <B3-5 D4-3 F#4-1>:2 // B2:2.-5 >>', 22: '<< r:4 <A3-5 C4-3 E4-1>:2\\p // A2:2.-5 >>' },
+    },
+    together: true, uses: ['diatonic', 'seventh.diatonic', 'touch.pedal'],
+    source: {
+      from: 'Gymnopédie No. 1 (1888), from the Dover edition, as typeset for the Mutopia Project by Evin Robertson and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/gymnopedie_1.ly', licence: 'Public domain',
+    },
+    about: 'Marked "Lent et douloureux": slow and sorrowful. The left hand rocks all through: a low note on the first beat, then a chord on the second. The low note is written to last the bar, but the hand must leave it for the chord, so hold it with the sustain pedal, changing the pedal as each low note sounds. Above, the tune floats high and soft in long slurred phrases; count its long notes right through.',
+    changes: [
+      'The piece is played through once, with its second ending; the edition plays it twice, with the first ending the first time.',
+      'The pp marks are shown as p, the softest mark here.',
+      'In bars 9 to 12 the tune holds F sharp, so the left hand\'s chords leave it out: one key cannot be played by both hands at once.',
+      'In bar 37 the right hand takes the chords on the second and third beats (A and D, then B, D and G) under its F, as the left hand plays E, B and E.',
+    ],
+  },
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

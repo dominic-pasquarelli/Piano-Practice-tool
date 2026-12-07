@@ -400,7 +400,8 @@ export const playedSmaller = (p: Piece, keys: number): boolean => !!p.smaller &&
 
 /**
  * What a smaller keyboard changes, in words, or null: "On a keyboard of fewer than 61 keys, the left hand plays bars
- * 28 and 38 an octave higher." Each bar moved by whole octaves is said so; any other change is "differently".
+ * 28 and 38 an octave higher." Each bar moved by whole octaves is said so, or its lowest or highest notes alone ("bars
+ * 18 and 22 with their lowest notes an octave higher"); any other change is "differently".
  */
 export function smallerText(p: Piece): string | null {
   if (!p.smaller) return null;
@@ -408,18 +409,26 @@ export function smallerText(p: Piece): string | null {
   const said = (['R', 'L'] as Hand[]).flatMap((h) => {
     const bars = Object.keys(p.smaller?.[h] ?? {}).map(Number).sort((a, b) => a - b);
     if (!bars.length) return [];
-    /** How many octaves a bar is moved, if it is the same notes, of the same lengths, moved by whole octaves. */
-    const shift = (b: number): number | null => {
-      const notes = (w: WrittenPart) => w.notes.filter((n) => n.bar === b).flatMap((n) => n.notes.map((m) => ({ at: n.at, beats: n.beats, midi: m.midi })));
-      const x = notes(as[h]!), y = notes(small[h]!), d = (y[0]?.midi ?? 0) - (x[0]?.midi ?? 0);
-      const moved = d !== 0 && d % 12 === 0 && x.length === y.length && x.every((n, k) => y[k].midi - n.midi === d && y[k].at === n.at && y[k].beats === n.beats);
-      return moved ? d / 12 : null;
+    /**
+     * How a bar is moved, if it is the same notes, of the same lengths, some or all moved by the same whole octaves:
+     * all of them, or only its lowest or highest. As text, to compare bars by.
+     */
+    const shift = (b: number): string | null => {
+      const notes = (w: WrittenPart) => w.notes.filter((n) => n.bar === b).flatMap((n) => n.notes.map((m) => ({ at: n.at, beats: n.beats, midi: m.midi })))
+        .sort((p, q) => p.at - q.at || p.midi - q.midi);
+      const x = notes(as[h]!), y = notes(small[h]!);
+      if (x.length !== y.length || x.some((n, k) => y[k].at !== n.at || y[k].beats !== n.beats || (y[k].midi - n.midi) % 12 !== 0)) return null;
+      const moved = x.map((n, k) => y[k].midi - n.midi), d = moved.find((m) => m !== 0) ?? 0;
+      if (!d || moved.some((m) => m !== 0 && m !== d)) return null;
+      const octaves = `${Math.abs(d) === 12 ? 'an octave' : `${Math.abs(d / 12)} octaves`} ${d > 0 ? 'higher' : 'lower'}`;
+      if (moved.every((m) => m === d)) return octaves;
+      const kept = x.filter((_, k) => !moved[k]).map((n) => n.midi), shifted = x.filter((_, k) => moved[k]).map((n) => n.midi);
+      if (Math.max(...shifted) < Math.min(...kept)) return `with their lowest notes ${octaves}`;
+      if (Math.min(...shifted) > Math.max(...kept)) return `with their highest notes ${octaves}`;
+      return null;
     };
     const kinds = new Set(bars.map(shift));
-    const how = kinds.size !== 1 || [...kinds][0] == null ? 'differently' : (() => {
-      const o = [...kinds][0]!;
-      return `${Math.abs(o) === 1 ? 'an octave' : `${Math.abs(o)} octaves`} ${o > 0 ? 'higher' : 'lower'}`;
-    })();
+    const how = kinds.size !== 1 || [...kinds][0] == null ? 'differently' : [...kinds][0]!.replace('their', bars.length > 1 ? 'their' : 'its');
     const list = bars.length > 1 ? `bars ${bars.slice(0, -1).join(', ')} and ${bars[bars.length - 1]}` : `bar ${bars[0]}`;
     return [`the ${h === 'R' ? 'right' : 'left'} hand plays ${list} ${how}`];
   });
