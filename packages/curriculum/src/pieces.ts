@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Ornament, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Ornament, type PedalMark, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -74,6 +74,8 @@ export interface NoteMarks {
   ornament?: Ornament;
   /** Grace notes before it, quick (an acciaccatura, `slash`, crushed in): shown, never judged. */
   grace?: { notes: SpelledPitch[]; slash?: boolean };
+  /** The sustain pedal as it sounds: pressed (Ped.), let up (✱), or let up and pressed again (✱ Ped.). */
+  pedal?: PedalMark;
 }
 
 /** A note or chord of one hand's part, as written. */
@@ -110,7 +112,7 @@ const GRACE_NOTE = /^([A-G](?:##|#|bb|b)?)(\d)$/;
 const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.|t)?)?(.*)$/;
 const LENGTH_TEXT = /^(16|1|2|4|8)(\.?)$/;
 const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
-const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:trill|prall|mordent|turn|pp|ff|mp|mf|p|f|<|>|!))/;
+const SUFFIX = /^(?:-[1-5]|-\.|->|~|\(|\)|\\(?:sustainOn|sustainOff|trill|prall|mordent|turn|pp|ff|mp|mf|p|f|<|>|!))/;
 const ORNAMENT_MARKS = new Set<string>(['trill', 'prall', 'mordent', 'turn']);
 const DYNAMICS: Dynamic[] = ['p', 'mp', 'mf', 'f'];
 
@@ -139,6 +141,9 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  *
  * Ornaments, shown and never judged: `\trill`, `\prall` (a short trill), `\mordent` and `\turn` after a note, and
  * grace notes in braces before it, pitches only: `{Bb4}A4:2`, `{F4 G4}A4`, and `{/Bb4}` for an acciaccatura.
+ *
+ * The sustain pedal, as LilyPond writes it, on the note it moves with: `\sustainOn` pressed as the note sounds,
+ * `\sustainOff` let up, and both (`\sustainOff\sustainOn`) let up and pressed again: a change, legato pedalling.
  *
  * Two voices in one hand, each with its own rhythm, are written `<< upper // lower >>`, as LilyPond writes
  * `<< { } \\ { } >>`: the upper voice (stems up), then the lower (stems down), each with its own rests, the same
@@ -246,6 +251,10 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       else if (x === '\\<') marks.hairpinStart = 'cresc';
       else if (x === '\\>') marks.hairpinStart = 'dim';
       else if (x === '\\!') marks.hairpinEnd = true;
+      else if (x === '\\sustainOn' || x === '\\sustainOff') {
+        const mark: PedalMark = x === '\\sustainOn' ? 'down' : 'up';
+        marks.pedal = marks.pedal && marks.pedal !== mark ? 'change' : mark;
+      }
       else if (ORNAMENT_MARKS.has(x.slice(1))) marks.ornament = x.slice(1) as Ornament;
       else {
         const d = x.slice(1) as Dynamic;
@@ -260,6 +269,7 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       marks.grace = grace;
     }
     if (marks.ornament && tied) throw new Error(`${where()}: an ornament on the second half of a tie`);
+    if (marks.pedal && tied) throw new Error(`${where()}: the pedal on the second half of a tie`);
     if (inTriplet && (head === 'r' || tie || tied)) throw new Error(`${where()}: a rest or tie in a triplet is not written yet`);
     if (head === 'r') {
       if (tied) throw new Error(`${where()}: a tie runs into a rest`);
@@ -471,18 +481,22 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
 /**
  * The marks of the hands played, by step: slurs, staccato, accents, hairpins, ornaments and grace notes of each hand as written. The
  * dynamics are the piece's, from whichever hand they are written in, each from the step sounding when it comes.
+ * The pedal goes with the hand it is written in (the left, as a rule): it is played with that hand, alone or with the
+ * other, and not with the other hand alone, as a teacher has the pedal added to the left hand first.
  * `from`: the beat the steps start at, when the hands played start after a rest.
  */
 export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[], from = 0): Expression | undefined {
   const starts = beatStarts(steps.map((s) => s.dur));
   const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t - from + EPS) i++; return i; };
   const e: Expression = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
+  const pedal = new Map<number, PedalMark>();
   for (const [hand, part] of Object.entries(parts) as [Hand, WrittenPart][]) {
     for (const n of part.notes) {
       const step = stepAt(n.at);
       if (n.marks.dynamic && !e.dynamics.some((d) => d.step === step)) e.dynamics.push({ step, mark: n.marks.dynamic });
     }
     if (!played.includes(hand)) continue;
+    for (const n of part.notes) if (n.marks.pedal) pedal.set(stepAt(n.at), bothPedal(pedal.get(stepAt(n.at)), n.marks.pedal));
     // A slur is in one voice: each voice's own, opened and closed.
     const slurs = new Map<number, number>();
     let pin: { from: number; kind: 'cresc' | 'dim' } | null = null;
@@ -500,8 +514,12 @@ export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, playe
     }
   }
   e.dynamics.sort((a, b) => a.step - b.step);
+  if (pedal.size) e.pedal = [...pedal].map(([step, mark]) => ({ step, mark })).sort((a, b) => a.step - b.step);
   return Object.values(e).some((list) => list?.length) ? e : undefined;
 }
+
+/** Two pedal marks at one time, as one: the same mark, or a change. */
+const bothPedal = (a: PedalMark | undefined, b: PedalMark): PedalMark => (!a || a === b ? b : 'change');
 
 /** A piece played with one hand or both: the exercise's steps, marks, time signature and upbeat. */
 export interface PieceMusic {
@@ -530,7 +548,8 @@ export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B', keys = SMALL_KEYS): 
 /**
  * What is wrong with a piece, if anything: parts it cannot read, parts of different lengths or of part bars, hands
  * together with a part missing or both hands on one key at once, more keys than 49 (or than 61 as written, with bars
- * for a smaller keyboard to play instead), slurs or hairpins left open, and a CC BY source with no one to credit.
+ * for a smaller keyboard to play instead), slurs or hairpins left open, the pedal pressed while down or let up while
+ * up, and a CC BY source with no one to credit.
  * A piece with bars for a smaller keyboard is checked both ways.
  */
 export function pieceProblems(p: Piece): string[] {
@@ -575,6 +594,25 @@ function partsProblems(p: Piece, small: boolean): string[] {
       const shared = a.notes.find((x) => b.notes.some((y) => y.midi === x.midi));
       if (shared && a.at < b.at + b.beats - EPS && b.at < a.at + a.beats - EPS) problems.push(`${hand}: both voices on ${pitchName(shared.pitch)} in bar ${a.bar}`);
     }
+  }
+  problems.push(...pedalProblems(all.flatMap((w) => w.notes)));
+  return problems;
+}
+
+/**
+ * The pedal marks in order, whichever hand has them: pressed only while up, let up or changed only while down. It may
+ * be down at the end: held to the last note's end.
+ */
+function pedalProblems(notes: WrittenNote[]): string[] {
+  const marks = new Map<number, { mark: PedalMark; bar: number }>();
+  for (const n of notes) if (n.marks.pedal) marks.set(n.at, { mark: bothPedal(marks.get(n.at)?.mark, n.marks.pedal), bar: n.bar });
+  const problems: string[] = [];
+  let down = false;
+  for (const [, { mark, bar }] of [...marks].sort((a, b) => a[0] - b[0])) {
+    const where = bar ? `bar ${bar}` : 'the upbeat';
+    if (mark === 'down' && down) problems.push(`the pedal is pressed in ${where} while it is down`);
+    if (mark !== 'down' && !down) problems.push(`the pedal is ${mark === 'up' ? 'let up' : 'changed'} in ${where} while it is up`);
+    down = mark !== 'up';
   }
   return problems;
 }

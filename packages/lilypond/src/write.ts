@@ -159,6 +159,7 @@ function marksText(m: LyMarks): string {
   if (m.dynamic) out += `\\${m.dynamic}`;
   if (m.hairpinStart) out += m.hairpinStart === 'cresc' ? '\\<' : '\\>';
   if (m.hairpinEnd) out += '\\!';
+  if (m.pedal) out += { down: '\\sustainOn', up: '\\sustainOff', change: '\\sustainOff\\sustainOn' }[m.pedal];
   return out;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type ControlAction, ControlRouter, WebMidiSource, describeControl, parseMidi } from './index';
+import { type ControlAction, ControlRouter, WebMidiSource, describeControl, parseMidi, sustainDown } from './index';
 
 describe('MIDI messages', () => {
   it('reads notes and controllers with their channel', () => {
@@ -57,5 +57,28 @@ describe('controls', () => {
     midi.receive([0x99, 36, 100], 4, 'webmidi:test');
     expect(notes).toEqual([60, 60]);
     expect(actions).toEqual(['start']);
+  });
+});
+
+describe('the sustain pedal', () => {
+  it('reads CC 64 half-way or more as down, or the other way round for a reversed pedal', () => {
+    expect([0, 63, 64, 127].map((v) => sustainDown(v))).toEqual([false, false, true, true]);
+    expect([0, 127].map((v) => sustainDown(v, true))).toEqual([true, false]);
+  });
+
+  it('reaches the app as pedal moves, with its state, unless the pedal is assigned to an action', () => {
+    const midi = new WebMidiSource(), moves: { down: boolean; time: number }[] = [];
+    midi.onPedal((e) => moves.push(e));
+    expect(midi.pedal).toEqual({ down: false, heard: false });
+    midi.receive([0xb0, 64, 127], 5, 'webmidi:test');
+    midi.receive([0xb0, 64, 0], 9, 'webmidi:test');
+    midi.receive([0xb0, 1, 127], 10, 'webmidi:test');                             // the mod wheel: not the pedal
+    expect(moves).toEqual([{ down: true, time: 5 }, { down: false, time: 9 }]);
+    midi.pedalReversed = true;
+    midi.receive([0xb0, 64, 0], 12, 'webmidi:test');
+    expect(midi.pedal).toEqual({ down: true, heard: true });
+    midi.router.map = { start: { type: 'cc', channel: 1, number: 64 } };
+    midi.receive([0xb0, 64, 127], 15, 'webmidi:test');
+    expect(moves).toHaveLength(3);
   });
 });

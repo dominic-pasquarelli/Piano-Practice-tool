@@ -49,7 +49,15 @@ export function touchLines(r: TouchReport): TouchLine[] {
     ...markLine(r.accents, 'Accents', 'stood out', 'Play a note marked > harder than the notes either side of it.', 'Not heard'),
     ...markLine(r.staccato, 'Staccato', 'short', 'Let go of a dotted note at once.', 'Not short'),
     ...markLine(r.legato, 'Legato', 'joined', 'Under a slur, hold each key until the next one is down.', 'Not joined after'),
+    ...pedalLines(r),
   ];
+}
+
+/** The sustain pedal: none heard, or how many of its marks were followed. */
+function pedalLines({ pedal }: TouchReport): TouchLine[] {
+  if (!pedal?.of) return [];
+  if (!pedal.heard) return [{ text: 'No sustain pedal was heard: it is judged from a pedal plugged into a MIDI keyboard. If yours works the wrong way round, Settings can turn it.', ok: false }];
+  return markLine(pedal, 'Pedal', 'in time', 'Follow the line under the staff: down at Ped., up and straight down again at each notch, as its note sounds.', 'Not in time at');
 }
 
 /** The touch summary: how the marks for loud and soft, short and smooth were played. Driven by props only. */
@@ -80,5 +88,7 @@ export function marksKey(e: Expression): string {
     e.accents.length ? '> over or under a note: play it harder (accent)' : '',
     e.staccato.length ? 'a dot over or under a note: short (staccato)' : '',
     e.slurs.length ? 'a curved line over or under notes: smooth, each key held until the next (legato)' : '',
+    e.pedal?.length ? 'Ped. and the line after it: hold the sustain pedal down' : '',
+    e.pedal?.some((p) => p.mark === 'change') ? 'a notch in the line: let the pedal up as the note sounds and press it straight down again' : '',
   ].filter(Boolean).join(' · ');
 }

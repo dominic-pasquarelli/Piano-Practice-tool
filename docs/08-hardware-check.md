@@ -68,6 +68,19 @@ pnpm desktop
 
 1. Does it open? Does step 1 (MIDI notes) work inside it? Does it play sound?
 
+## 7. Sustain pedal
+
+Plug the pedal into the Launchkey's sustain socket before switching it on, with your foot off it.
+
+1. **Settings → Sustain pedal.** Press the pedal and let it up. Does it say *down* when your foot is on it and *up*
+   when it is off? If it is the wrong way round, tick **My pedal works the other way round**: is it right then?
+2. Hold a chord, press the pedal, let go of the keys. Does the chord ring on? Does it stop when you let the pedal up?
+3. **Practice → I – IV – V – I with legato pedal.** Follow the line under the staff: down at *Ped.*, and at each
+   notch let the pedal up as the new chord sounds and press it straight down again. Does the **Touch** summary say
+   the pedal was in time? Now press the pedal late (after letting go of the keys) once: does it say which step?
+4. If the pedal is assigned to an action under **Buttons on your keyboard**, it does that action instead of
+   sustaining. Did that happen?
+
 ## What to send back
 
 - Your OS and version, and your browser and version.

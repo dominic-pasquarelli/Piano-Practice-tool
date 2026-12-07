@@ -26,6 +26,8 @@ export const pointer = new PointerSource();
 export const keyboard = new KeyboardSource();
 export const midi = new WebMidiSource();
 export const notes = mergeSources(pointer, keyboard, midi);
+// The sustain pedal holds the notes sounding while it is down, wherever it is pressed.
+midi.onPedal((e) => audio.setSustain(e.down));
 export const progress = new ProgressStore(safeStorage());
 export const jamStats = new JamStatsStore(safeStorage());
 export const practiceLog = new PracticeLogStore(safeStorage());

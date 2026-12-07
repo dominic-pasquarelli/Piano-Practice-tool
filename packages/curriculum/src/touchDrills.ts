@@ -14,8 +14,10 @@ import type { Hand } from '@ppt/fingering';
  * - `swell`: piano, a crescendo up to forte at the top, then a diminuendo back down to piano.
  * - `brokenChords`: for a broken-chord bass (`bassLine` 'broken', four notes to a chord): each chord smooth under its
  *   own slur, its root accented. The hand moves between chords, so the slur stops there.
+ * - `pedal`: legato pedalling, for a line of chords: the pedal pressed as the first chord sounds, then let up as each
+ *   new chord sounds and pressed again (a change), so one chord joins the next with no blur; held to the end.
  */
-export type TouchPattern = 'legatoStaccato' | 'terrace' | 'accents3' | 'accents4' | 'swell' | 'brokenChords';
+export type TouchPattern = 'legatoStaccato' | 'terrace' | 'accents3' | 'accents4' | 'swell' | 'brokenChords' | 'pedal';
 
 /**
  * A pattern in words: its name, added to the drill's title so a touch drill is told apart from the plain one ("C major
@@ -28,6 +30,7 @@ export const TOUCH_TEXT: Record<TouchPattern, { name: string; what: string }> = 
   accents4: { name: 'accents in fours', what: 'legato, accenting the first of each four' },
   swell: { name: 'crescendo and diminuendo', what: 'p, louder to f at the top, softer back to p' },
   brokenChords: { name: 'roots accented', what: 'each chord smooth, its root accented' },
+  pedal: { name: 'legato pedal', what: 'the pedal changed as each chord sounds' },
 };
 
 /** Notes to a chord in a broken-chord bass: root, fifth, octave, fifth. */
@@ -80,6 +83,9 @@ export function touchMarks(steps: Step[], pattern: TouchPattern): Expression {
       marks.accents = each(starts);
       break;
     }
+    case 'pedal':
+      marks.pedal = steps.map((_, step) => ({ step, mark: step ? 'change' : 'down' }));
+      break;
   }
   return marks;
 }

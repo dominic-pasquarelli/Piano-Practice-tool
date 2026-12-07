@@ -1,6 +1,7 @@
 import { type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
+import { PEDAL_WORD } from './pedal';
 import { staffLayout } from './staffLayout';
 
 /** What the staff shows, in words, for screen readers. Pure, so it can be tested and reused. */
@@ -16,7 +17,7 @@ export interface StaffText {
   time?: TimeSignature;
   /** Beats before the first bar line (an upbeat). */
   pickup?: number;
-  /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents, ornaments and grace notes. */
+  /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents, ornaments and grace notes, the pedal. */
   expression?: Expression;
 }
 
@@ -73,10 +74,12 @@ export function stepText(step: Step): string {
 /**
  * A step's marks in words: a dynamic before its notes ("forte "), and grace notes ("grace note B flat 4 before "); how
  * they are touched after them (" staccato", " accented", or with both hands playing " (right hand staccato)", " (both
- * hands accented)"), ornaments (" (trill)", " (left hand mordent)"), and slurs and hairpins beginning or ending there.
+ * hands accented)"), ornaments (" (trill)", " (left hand mordent)"), slurs and hairpins beginning or ending there, and
+ * the pedal (" (pedal changed)").
  */
 function markWords(e: Expression | undefined, step: Step, i: number): { dynamic: string; graces: string; touch: string; ornaments: string; spans: string } {
   if (!e) return { dynamic: '', graces: '', touch: '', ornaments: '', spans: '' };
+  const pedal = e.pedal?.find((p) => p.step === i);
   const dyn = e.dynamics.find((d) => d.step === i), both = step.expect.some((n) => n.hand !== step.expect[0].hand);
   const onNote = (marks: { hand: Hand; step: number }[], word: string): string => {
     const hs = marks.filter((x) => x.step === i).map((x) => x.hand);
@@ -92,7 +95,8 @@ function markWords(e: Expression | undefined, step: Step, i: number): { dynamic:
     touch: onNote(e.staccato, 'staccato') + onNote(e.accents, 'accented'),
     ornaments: (e.ornaments ?? []).filter((o) => o.step === i).map((o) => ` (${whose(o.hand)}${ORNAMENT_WORD[o.kind]})`).join(''),
     spans: span('slur', e.slurs.some((x) => x.from === i), e.slurs.some((x) => x.to === i))
-      + e.hairpins.map((h) => span(HAIRPIN_WORD[h.kind], h.from === i, h.to === i)).join(''),
+      + e.hairpins.map((h) => span(HAIRPIN_WORD[h.kind], h.from === i, h.to === i)).join('')
+      + (pedal ? ` (${PEDAL_WORD[pedal.mark]})` : ''),
   };
 }
 

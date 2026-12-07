@@ -117,6 +117,8 @@ export const DRILLS: DrillTemplate[] = [
   // Method books bring in V7 early, between triads; the full four-note chords come in stage 8.
   { id: 'prog.145v7', stage: 5, title: 'I – IV – V7 – I', recipe: { kind: 'progression', numerals: ['I', 'IV', 'V7', 'I'] }, hands: ['R', 'L'], requires: ['prog.1451'] },
   // Hearing the primary chords: RCM Level 5 names I – IV – I or I – V – I heard twice; four chords is our next step.
+  // Legato pedalling (a change as each chord sounds) on the chords just learned, in the hand that plays them.
+  { id: 'touch.pedal', stage: 5, title: 'I – IV – V – I with legato pedal', recipe: { kind: 'progression', numerals: ['I', 'IV', 'V', 'I'] }, hands: ['R', 'L'], keys: TOUCH_KEYS, touch: 'pedal', requires: ['prog.1451', 'touch.swell'] },
   { id: 'hear.cadence', stage: 5, title: 'I – IV – I or I – V – I? (by ear)', recipe: { kind: 'hearChords', chords: 3 }, hands: ['R'], requires: ['prog.1451', 'hear.triad'] },
   { id: 'hear.int5', stage: 5, title: 'Intervals with 6ths, then together (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 8, 9, 12], together: true }, hands: ['R'], keys: ['C'], requires: ['hear.int4', 'prog.1451'] },
   // RCM Level 5's chord test: major, minor or dominant 7th, in root position, played once with its notes together.

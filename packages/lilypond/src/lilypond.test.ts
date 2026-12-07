@@ -91,6 +91,12 @@ describe('reading LilyPond', () => {
     expect(notes("\\relative c'' { \\time 2/4 g4\\startTrillSpan \\grace { f16[ g]\\stopTrillSpan } a4 | g2 }")).toBe('G4:4\\trill {F4 G4}A4 | G4:2 |');
   });
 
+  it('keeps the sustain pedal: down, up, and a change where both are on one note; on a rest it waits for the next note', () => {
+    expect(notes("\\relative c { c2\\sustainOn g' | c,\\sustainOff\\sustainOn g' | c,1\\sustainOff }"))
+      .toBe('C3:2\\sustainOn G3 | C3\\sustainOff\\sustainOn G3 | C3:1\\sustainOff |');
+    expect(notes("\\relative c { c2\\sustainOn r\\sustainOff | g'1\\sustainOn }")).toBe('C3:2\\sustainOn r | G3:1\\sustainOff\\sustainOn |');
+  });
+
   it('reads past what only changes the page', () => {
     const ly = `\\relative c'' { \\clef "treble" \\key g \\major \\time 3/4 \\override Score.RehearsalMark #'extra-offset = #'( -0.6 . 0.0 )
       d4^\\markup { \\italic dolce } g,8[ a] \\stemUp b4 | % a comment

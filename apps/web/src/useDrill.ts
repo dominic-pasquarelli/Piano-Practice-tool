@@ -1,10 +1,10 @@
 import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { DrillRun, type Exercise, type Mode, type RunEvent, TouchLog, type TouchReport, judgeTouch } from '@ppt/exercise-engine';
+import { DrillRun, type Exercise, type Mode, PEDAL_SETTLE_MS, PedalLog, type RunEvent, TouchLog, type TouchReport, judgeTouch } from '@ppt/exercise-engine';
 import { fromMidi } from '@ppt/input';
 import type { WaterfallHandle } from '@ppt/ui';
 import { useNotes } from './hooks';
 import { scheduleClicks, startScheduler, startTime } from './scheduler';
-import { audio } from './services';
+import { audio, midi } from './services';
 
 export interface DrillOptions {
   mode: Mode;
@@ -70,7 +70,12 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   // How the keys are played (velocity, when each comes up), for drills marked forte and piano, staccato and legato.
   // Judged when the drill finishes; a report belongs to the run it was made in, so a new run starts without one.
   const touchLog = useMemo(() => new TouchLog(), [run]);
+  // The sustain pedal's moves, for drills with pedal marks, from the pedal as it is when the run starts.
+  const pedalLog = useMemo(() => new PedalLog(midi.pedal.down, midi.pedal.heard), [run]);
+  useEffect(() => midi.onPedal((e) => pedalLog.set(e.down, e.time)), [pedalLog]);
   const [touched, setTouched] = useState<{ run: DrillRun; report: TouchReport } | null>(null);
+  const settle = useRef(0);
+  useEffect(() => () => clearTimeout(settle.current), [run]);
   run.loop = loop;
   run.offsetMs = offsetMs;
   useEffect(() => { run.setBpm(bpm, performance.now()); }, [run, bpm]);
@@ -97,15 +102,23 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
         touchLog.stepHit(e.result.stepIndex, e.notes);
       } else if (e.type === 'pass') {
         touchLog.clear();                        // only the finished drill's touch is shown
+        pedalLog.clear();
         attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
       } else if (e.type === 'finish') {
         audio.cancelClicks();                    // beats past the end may already be scheduled
-        if (exercise.expression) setTouched({ run, report: judgeTouch(exercise, touchLog.notes, run.mode === 'tempo' ? run.beatMs : null, time) });
+        if (exercise.expression) {
+          // The keys are judged as the drill ends; with pedal marks, the report waits a moment, for a change on the
+          // last note to be made, and the pedal is judged then.
+          const beatMs = run.mode === 'tempo' ? run.beatMs : null;
+          const judge = (pedal?: { history: PedalLog; now: number }): void => setTouched({ run, report: judgeTouch(exercise, touchLog.notes, beatMs, time, pedal) });
+          if (exercise.expression.pedal?.length) settle.current = window.setTimeout(() => judge({ history: pedalLog, now: time + PEDAL_SETTLE_MS }), PEDAL_SETTLE_MS);
+          else judge();
+        }
         attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
       }
     }
     if (changed) bump();
-  }, [exercise, run, flashKey, touchLog]);
+  }, [exercise, run, flashKey, touchLog, pedalLog]);
 
   const down = useNotes((e) => {
     // Mouse and touch input cannot hold or soften a note: its touch is not judged. Only MIDI keys have velocity.

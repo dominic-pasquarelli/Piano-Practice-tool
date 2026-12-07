@@ -139,6 +139,34 @@ describe('the notation of a part', () => {
     const left = pieceMusic(tune, 'L');
     expect([left.pickup, left.steps.map((s) => s.dur), left.expression?.dynamics]).toEqual([0, [3, 2], [{ step: 0, mark: 'mf' }]]);
   });
+
+  it('reads the sustain pedal on the note it moves with, played with the hand it is written in', () => {
+    const marks = parsePart('C3:2\\sustainOn G3 | C3\\sustainOff\\sustainOn G3\\sustainOff |', 'L', 'G3', 4).notes.map((n) => n.marks.pedal);
+    expect(marks).toEqual(['down', undefined, 'change', 'up']);
+    const tune: Piece = {
+      id: 'test-pedal', title: 'Pedal', composer: 'Test', stage: 5, key: 'C', mode: 'major', time: '4/4', bpm: 60,
+      parts: { R: { thumb: 'C4', notes: 'E4:1 | D4:2 E4 |' }, L: { thumb: 'G3', notes: 'C3:2\\sustainOn G3 | G2:4-5\\sustainOff\\sustainOn B2 D3:2 |' } },
+      together: true, uses: [], source: { from: 'test', licence: 'Public domain' },
+    };
+    expect(pieceProblems(tune)).toEqual([]);
+    // Both hands: a step wherever either starts a note; the change at bar 2's first.
+    const both = pieceMusic(tune, 'B');
+    expect([both.steps.map((s) => s.dur), both.expression?.pedal]).toEqual([[2, 2, 1, 1, 2], [{ step: 0, mark: 'down' }, { step: 2, mark: 'change' }]]);
+    expect(pieceMusic(tune, 'L').expression?.pedal).toEqual([{ step: 0, mark: 'down' }, { step: 2, mark: 'change' }]);
+    expect(pieceMusic(tune, 'R').expression).toBeUndefined();
+  });
+
+  it('finds the pedal pressed while down, let up or changed while up, and on the second half of a tie', () => {
+    const tune = (L: string): Piece => ({
+      id: 'test-pedal', title: 'Pedal', composer: 'Test', stage: 5, key: 'C', mode: 'major', time: '4/4', bpm: 60,
+      parts: { L: { thumb: 'G3', notes: L } }, together: false, uses: [], source: { from: 'test', licence: 'Public domain' },
+    });
+    expect(pieceProblems(tune('C3:2\\sustainOn G3\\sustainOn | C3\\sustainOff G3\\sustainOff |'))).toEqual([
+      'the pedal is pressed in bar 1 while it is down', 'the pedal is let up in bar 2 while it is up',
+    ]);
+    expect(pieceProblems(tune('C3:1\\sustainOff\\sustainOn |'))).toEqual(['the pedal is changed in bar 1 while it is up']);
+    expect(() => parsePart('C3:2~ C3\\sustainOn r |', 'L', 'G3', 4)).toThrow('the pedal on the second half of a tie');
+  });
 });
 
 describe('a piece wider than 49 keys', () => {

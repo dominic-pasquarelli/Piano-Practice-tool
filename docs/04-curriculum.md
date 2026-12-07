@@ -45,6 +45,10 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
   2), Für Elise (3), Bach's Prelude in C (4) and Satie's Gymnopédie No. 1 (5). Each is taken note for note from a
   public-domain Mutopia edition, then set: note values doubled, a key moved, or chords lowered, as its `arranged` says.
   A unit test checks the tune still starts as the edition has it. The pieces as written come past stage 8.
+- **The sustain pedal** (the owner has one): marked with `\sustainOn` / `\sustainOff` in a hand's part, shown as Ped.
+  and a line under the bass staff, and judged from the pedal. Gymnopédie No. 1 has pedal marks added (a change on each
+  low note, so the bass rings under the chord); the drill before it is `touch.pedal` (stage 5, Touch track): legato
+  pedalling on I – IV – V – I.
 - **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
   Project's public-domain editions), fingering added. What is played differently is listed with each piece: repeats
   played once, and the few notes changed. Ornaments and grace notes are shown but not judged: playing them, or only

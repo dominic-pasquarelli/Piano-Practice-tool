@@ -6,7 +6,7 @@
  *
  * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`), and
  * English and German ones when the file says so; lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
- * staccato, accents, fingering, dynamics and hairpins; `\partial`; `\repeat` (played through once, or unfolded);
+ * staccato, accents, fingering, dynamics and hairpins; the sustain pedal; `\partial`; `\repeat` (played through once, or unfolded);
  * `\grace` and its kin, put before the note after them; `\trill`, `\prall`, `\mordent` and `\turn`; `<< >>` voices;
  * tuplets, scaled; and commands that only change how the page looks.
  */
@@ -31,6 +31,8 @@ export interface LyMarks {
   finger?: number;
   /** A trill, a short trill (`\prall`), a mordent or a turn. */
   ornament?: LyOrnament;
+  /** The sustain pedal: `\sustainOn` (down), `\sustainOff` (up), or both on one note (a change). */
+  pedal?: 'down' | 'up' | 'change';
 }
 
 export type LyOrnament = 'trill' | 'prall' | 'mordent' | 'turn';
@@ -105,7 +107,7 @@ const ARTICULATIONS: Record<string, keyof LyMarks | null> = {
   staccato: 'staccato', staccatissimo: 'staccato', accent: 'accent', marcato: 'accent', tenuto: null, portato: null, fermata: null,
 };
 /** Commands that change how the page looks, not what is played: no argument, nothing to do. */
-const QUIET = /^(?:stem|tie|slur|dynamic|phrasingSlur|tuplet|dots|voice)(?:Up|Down|Neutral)$|^(?:voice(?:One|Two|Three|Four)|oneVoice|break|pageBreak|noBreak|noPageBreak|noBeam|autoBeamOff|autoBeamOn|default|startGroup|stopGroup|cadenzaOff|bar|sustainOn|sustainOff|sostenutoOn|sostenutoOff|unaCorda|treCorde|shiftOn|shiftOff|showStaffSwitch|hideStaffSwitch|harmonic|laissezVibrer|repeatTie|pointAndClickOff|compressFullBarRests|expandFullBarRests|mergeDifferentlyHeadedOn|mergeDifferentlyDottedOn|clefPosition|major|minor|ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian)$/;
+const QUIET = /^(?:stem|tie|slur|dynamic|phrasingSlur|tuplet|dots|voice)(?:Up|Down|Neutral)$|^(?:voice(?:One|Two|Three|Four)|oneVoice|break|pageBreak|noBreak|noPageBreak|noBeam|autoBeamOff|autoBeamOn|default|startGroup|stopGroup|cadenzaOff|bar|sostenutoOn|sostenutoOff|unaCorda|treCorde|shiftOn|shiftOff|showStaffSwitch|hideStaffSwitch|harmonic|laissezVibrer|repeatTie|pointAndClickOff|compressFullBarRests|expandFullBarRests|mergeDifferentlyHeadedOn|mergeDifferentlyDottedOn|clefPosition|major|minor|ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian)$/;
 
 class Scanner {
   i = 0;
@@ -254,10 +256,18 @@ function emit(st: State, pitches: LyPitch[], beats: number, spacer = false): voi
   st.pos += ev.beats;
 }
 
-/** A mark written after a note: on a rest, a dynamic waits for the next note and a hairpin's end goes back to the last. */
+/**
+ * A mark written after a note: on a rest, a dynamic or the pedal waits for the next note and a hairpin's end goes back
+ * to the last. Two pedal marks on one note (up, then down again) are a change.
+ */
 function mark<K extends keyof LyMarks>(st: State, key: K, value: LyMarks[K]): void {
   const ev = st.last;
   if (!ev || ev.grace) return;
+  if (key === 'pedal') {
+    const on = ev.pitches.length ? ev.marks : st.pending, was = on.pedal;
+    on.pedal = was && was !== value ? 'change' : (value as LyMarks['pedal']);
+    return;
+  }
   if (!ev.pitches.length) {
     if (key === 'dynamic' || key === 'hairpinStart') st.pending[key] = value;
     else if (key === 'hairpinEnd' && st.lastNote) st.lastNote.marks.hairpinEnd = true;
@@ -280,6 +290,7 @@ function command(sc: Scanner, st: State, name: string): void {
   }
   if (ORNAMENTS.has(name)) { if (!st.grace) notice(st, 'ornament', name, st.last?.at ?? st.pos); return; }    // on the note before it
   if (name === 'stopTrillSpan') return;
+  if (name === 'sustainOn' || name === 'sustainOff') return mark(st, 'pedal', name === 'sustainOn' ? 'down' : 'up');
   switch (name) {
     case '<': return mark(st, 'hairpinStart', 'cresc');
     case 'cresc': return mark(st, 'hairpinStart', 'cresc');

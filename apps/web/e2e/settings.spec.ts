@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { fakeMidi, sendMidi } from './midi';
 
 test.describe('Settings', () => {
   test.beforeEach(async ({ app }) => { await app.screen('Settings'); });
@@ -28,6 +29,22 @@ test.describe('Settings', () => {
     await expect(page.locator('.tap-dots span')).toHaveCount(16);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start the latency test' })).toBeVisible();
+  });
+
+  test('shows the sustain pedal as it arrives, and turns one that works the other way round', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Settings');
+    const state = page.locator('.pedal-state');
+    await expect(state).toHaveText('Press the pedal to check that it arrives.');
+    await sendMidi(page, [0xb0, 64, 127]);
+    await expect(state).toHaveText('The pedal is down.');
+    await sendMidi(page, [0xb0, 64, 0]);
+    await expect(state).toHaveText('The pedal is up.');
+    await page.getByLabel('My pedal works the other way round').check();
+    await sendMidi(page, [0xb0, 64, 0]);
+    await expect(state).toHaveText('The pedal is down.');
+    await page.reload();
+    await expect(page.getByLabel('My pedal works the other way round')).toBeChecked();
   });
 
   test('theme and volume settings persist', async ({ page }) => {

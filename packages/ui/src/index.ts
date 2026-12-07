@@ -21,3 +21,4 @@ export * from './treeLayout';
 export * from './SkillTree';
 export * from './treeText';
 export * from './LessonPage';
+export * from './pedal';

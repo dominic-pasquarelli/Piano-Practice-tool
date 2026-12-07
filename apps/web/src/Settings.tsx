@@ -7,6 +7,7 @@ import { audio, keyboard } from './services';
 import { useTapTest } from './useTapTest';
 import { KeyboardSize } from './KeyboardSize';
 import { MidiControls } from './MidiControls';
+import { SustainPedal } from './SustainPedal';
 
 export interface SettingsProps {
   /** How many screens the number keys switch between. */
@@ -131,6 +132,8 @@ export function Settings(props: SettingsProps): ReactElement {
         </div>
         <p className="hint">The computer keyboard always works too: A to K are the white keys from middle C.</p>
       </section>
+
+      <SustainPedal />
 
       <KeyboardSize />
 

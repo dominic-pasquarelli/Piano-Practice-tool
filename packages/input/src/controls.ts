@@ -35,6 +35,14 @@ export const DRUM_CHANNEL = 10;
 /** A controller counts as pressed when it goes from below this to this or above (buttons send 127, then 0). */
 const PRESS_AT = 64;
 
+/** The sustain pedal's controller number (MIDI CC 64). */
+export const SUSTAIN_CC = 64;
+/**
+ * Whether a sustain message means the pedal is down: half-way or more. A pedal that works the other way round (some
+ * send "down" when let up) is read `reversed`.
+ */
+export const sustainDown = (value: number, reversed = false): boolean => (value >= PRESS_AT) !== reversed;
+
 const sameControl = (b: ControlBinding, m: MidiMessage): boolean => b.type === m.type && b.channel === m.channel && b.number === m.number;
 export const controlOf = (m: MidiMessage): ControlBinding => ({ type: m.type, channel: m.channel, number: m.number });
 
@@ -71,6 +79,9 @@ export class ControlRouter {
     if (m.type === 'note') return m.channel === DRUM_CHANNEL && !this.drumNotes ? { kind: 'none' } : { kind: 'note' };
     return { kind: 'none' };
   }
+
+  /** Whether a message's control is assigned to an action (so it does that, and nothing else). */
+  isAssigned(m: MidiMessage): boolean { return Object.values(this.map).some((b) => !!b && sameControl(b, m)); }
 
   private isPress(m: MidiMessage): boolean {
     if (m.type === 'note') return m.on;

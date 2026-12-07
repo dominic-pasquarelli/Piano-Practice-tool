@@ -31,6 +31,8 @@ export interface MarkedStep {
   notes: number[]; dynamic?: DynamicWord; staccato: boolean; accent: boolean; begins?: 'crescendo' | 'diminuendo'; ends: boolean;
   /** Grace notes before it, and the key an ornament on it adds (a tone above, or below for a mordent). */
   graces: number[]; ornament?: number;
+  /** The sustain pedal there: pressed, let up, or let up and pressed again. */
+  pedal?: 'down' | 'up' | 'changed';
 }
 export async function markedSteps(page: Page): Promise<MarkedStep[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
@@ -41,6 +43,7 @@ export async function markedSteps(page: Page): Promise<MarkedStep[]> {
     ornament: ornamentKey(s, notes[i]),
     notes: notes[i], dynamic: s.match(/^(mezzo piano|mezzo forte|piano|forte) /)?.[1] as DynamicWord | undefined, staccato: s.includes('staccato'),
     accent: s.includes('accented'), begins: s.match(/\((crescendo|diminuendo) begins\)/)?.[1] as MarkedStep['begins'], ends: /(crescendo|diminuendo) ends/.test(s),
+    pedal: s.match(/\(pedal (down|up|changed)\)/)?.[1] as MarkedStep['pedal'],
   }));
 }
 
@@ -74,7 +77,9 @@ function markedSpeeds(steps: MarkedStep[]): number[] {
 /**
  * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
  * dynamic at its key speed, growing or fading through a crescendo or diminuendo, accents harder (or, without
- * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down.
+ * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down; the
+ * sustain pedal (CC 64) pressed just after its note sounds, let up with it, or both for a change (without `marked`,
+ * not touched).
  * With `from`, the steps before it were played already (on an earlier page) and only set the key speeds of the rest;
  * `at` carries on the clock from there. Returns the clock where the next step would be played.
  */
@@ -92,6 +97,8 @@ export async function playMarked(page: Page, steps: MarkedStep[], marked: boolea
     if (s.ornament != null) { await sendMidi(page, [0x90, s.ornament, velocity], t + 40); await sendMidi(page, [0x80, s.ornament, 0], t + 60); }
     for (const m of held) await sendMidi(page, [0x80, m, 0], t + 30);
     held = [];
+    if (marked && (s.pedal === 'up' || s.pedal === 'changed')) await sendMidi(page, [0xb0, 64, 0], t + 20);
+    if (marked && (s.pedal === 'down' || s.pedal === 'changed')) await sendMidi(page, [0xb0, 64, 127], t + 120);
     if (s.staccato) for (const m of s.notes) await sendMidi(page, [0x80, m, 0], t + 100);
     else held = [...s.notes];
     t += 500;

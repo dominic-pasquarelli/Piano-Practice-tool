@@ -22,7 +22,7 @@ Six tracks. Each drill belongs to exactly one. Pieces sit in their own column at
 | Listening | Hearing and naming | play it back, major or minor, intervals, chords by ear |
 | Rhythm | Note lengths, the beat, counting | clap back; later, tapping rhythms read from the staff |
 | Theory | How music is built: intervals, chords, keys | triads, inversions, chord kinds, chords of a key, progressions; most lessons |
-| Touch | How notes are played: loud, soft, smooth, short | touch drills, and "How was it played?" by ear |
+| Touch | How notes are played: loud, soft, smooth, short, and the sustain pedal | touch drills (legato pedal from stage 5), and "How was it played?" by ear |
 
 - **Where it is stored:** `DrillTemplate.track` in `catalog.ts`.
 - **Defaults:** without a `track`, `trackOf` picks one from the recipe kind (the table above). A drill sets `track` only to

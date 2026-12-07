@@ -106,6 +106,34 @@ test.describe('Touch drills', () => {
     await expect(touch.locator('li.todo')).toHaveCount(0);
   });
 
+  test('legato pedal on I – IV – V – I: the line under the staff, and the pedal judged from the keyboard\'s CC 64', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('I – IV – V – I with legato pedal').click();
+    const staff = page.locator('svg.staff');
+    await expect(staff).toHaveAttribute('aria-label', /: chord [^,]+ \(pedal down\), chord [^,]+ \(pedal changed\), chord [^,]+ \(pedal changed\), chord [^,]+ \(pedal changed\)\./);
+    await expect(staff.locator('text.ped')).toHaveText(['Ped.']);
+    // One stretch from Ped. to each notch, and on to the end.
+    await expect(staff.locator('path.pedal')).toHaveCount(4);
+    await expect(page.locator('.marks-key')).toContainText('a notch in the line: let the pedal up as the note sounds and press it straight down again');
+    const steps = await markedSteps(page);
+    const touch = page.locator('.touch');
+
+    // No pedal plugged in: said so.
+    await playMarked(page, steps, false);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(touch).toContainText('No sustain pedal was heard');
+
+    await page.getByRole('button', { name: 'Restart' }).click();
+    await playMarked(page, steps, true);
+    await expect(touch).toContainText('Pedal: 4 of 4 in time.');
+
+    // Held down all through, from the last pass: the changes are missed.
+    await page.getByRole('button', { name: 'Restart' }).click();
+    await playMarked(page, steps, false);
+    await expect(touch).toContainText('Pedal: 1 of 4 in time. Follow the line under the staff: down at Ped., up and straight down again at each notch, as its note sounds. Not in time at: steps 2, 3 and 4.');
+  });
+
   test('a two-octave swell over two pages: the diminuendo drawn open where the page turns, and played as one', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');

@@ -43,6 +43,15 @@ describe('touchLines', () => {
     expect(touchLines(report({ notes: 0, withVelocity: 0 }))[0].text).toMatch(/mouse/);
     expect(touchLines(report({}))).toEqual([]);                    // velocities, but one dynamic: nothing to say
   });
+
+  it('says how the pedal was followed, or that no pedal was heard', () => {
+    expect(touchLines(report({ pedal: { right: 3, of: 4, missed: [2], heard: true } }))).toEqual([{
+      text: 'Pedal: 3 of 4 in time. Follow the line under the staff: down at Ped., up and straight down again at each notch, as its note sounds. Not in time at: step 3.',
+      ok: false,
+    }]);
+    expect(touchLines(report({ pedal: { right: 4, of: 4, missed: [], heard: true } }))).toEqual([{ text: 'Pedal: 4 of 4 in time.', ok: true }]);
+    expect(touchLines(report({ pedal: { right: 0, of: 4, missed: [0, 1, 2, 3], heard: false } }))[0].text).toMatch(/^No sustain pedal was heard/);
+  });
 });
 
 describe('marksKey', () => {
@@ -54,5 +63,8 @@ describe('marksKey', () => {
       hairpins: [{ hand: 'R', from: 3, to: 5, kind: 'dim' }], accents: [{ hand: 'R', step: 2 }],
     })).toBe('mp fairly soft, mf fairly loud · a wedge closing: softer little by little (diminuendo) · > over or under a note: play it harder (accent) · a curved line over or under notes: smooth, each key held until the next (legato)');
     expect(marksKey({ ...basic, hairpins: [{ hand: 'R', from: 3, to: 5, kind: 'cresc' }] })).toMatch(/a wedge opening: louder little by little \(crescendo\)/);
+    const none: Expression = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
+    expect(marksKey({ ...none, pedal: [{ step: 0, mark: 'down' }, { step: 3, mark: 'up' }] })).toBe('Ped. and the line after it: hold the sustain pedal down');
+    expect(marksKey({ ...none, pedal: [{ step: 0, mark: 'down' }, { step: 3, mark: 'change' }] })).toMatch(/a notch in the line: let the pedal up as the note sounds and press it straight down again$/);
   });
 });

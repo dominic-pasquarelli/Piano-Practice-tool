@@ -1,4 +1,5 @@
 import type { Hand } from '@ppt/fingering';
+import { type PedalHistory, type PedalReport, judgePedal } from './pedal';
 import type { Dynamic, Exercise, Voice } from './types';
 
 /**
@@ -101,6 +102,8 @@ export interface TouchReport {
   staccato: MarkCount;
   /** Joins between slurred notes played legato; a join that is not is missed at the step it leaves. */
   legato: MarkCount;
+  /** Pedal marks followed (`judgePedal`), for an exercise that has them and a pedal history to hold them against. */
+  pedal?: PedalReport;
 }
 
 const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -117,15 +120,18 @@ function tally(count: MarkCount, ok: boolean, step: number): void {
  * Holds the notes played against the exercise's marks. `beatMs` is a beat's length in tempo mode, null in wait mode;
  * `now` is when it is judged (ms, the key events' clock): a key still down then has been held at least until now.
  * Loudness (dynamics, hairpins, accents) is judged only from notes with a velocity. A step that was not played
- * (missed) is not judged.
+ * (missed) is not judged. Given the pedal's history, the pedal marks too (`judgePedal`), judged at a `now` of their own:
+ * a moment after the last note, so that a change there has had time to be made.
  */
-export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: number | null, now = Infinity): TouchReport {
+export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: number | null, now = Infinity, pedal?: { history: PedalHistory; now: number }): TouchReport {
   const marks = exercise.expression, steps = exercise.steps;
   const report: TouchReport = {
     notes: notes.length, withVelocity: notes.filter((n) => n.velocity != null).length,
     dynamics: [], hairpins: noMarks(), accents: noMarks(), staccato: noMarks(), legato: noMarks(),
   };
   if (!marks) return report;
+  const pedalled = pedal ? judgePedal(exercise, notes, pedal.history, pedal.now) : undefined;
+  if (pedalled) report.pedal = pedalled;
   const byKey = new Map(notes.map((n) => [`${n.step}:${n.midi}`, n]));
   /** A hand's note at a step (in `voice`, where it has two), if the step has one. */
   const wanted = (step: number, hand: Hand, voice?: Voice) => steps[step].expect.find((n) => n.hand === hand && (voice == null || n.voice === voice));

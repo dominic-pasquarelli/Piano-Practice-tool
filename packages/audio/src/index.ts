@@ -1,11 +1,13 @@
 /** Sound output. Knows nothing about exercises or UI. */
 import { ClockSync } from './clock';
 import { type SampleLoader, type SampleSet, SampledPiano, loadSamples } from './sampler';
+import { Sustain } from './sustain';
 import { Voices } from './voices';
 
 export * from './sampler';
 export * from './clock';
 export * from './voices';
+export * from './sustain';
 
 export interface Instrument {
   /** Start a note. `when` is a time on the AudioContext's clock (seconds); omitted, or past, means now. */
@@ -97,6 +99,8 @@ export class AudioEngine implements Instrument {
   private _levels: AudioLevels = { ...DEFAULT_LEVELS };
   private sync = new ClockSync();
   private clicks = new Set<{ o: OscillatorNode; g: GainNode }>();
+  /** The sustain pedal, for the notes the player plays (not the backing or the call). */
+  private sustain = new Sustain();
 
   /** A second, quieter voice for accompaniment (Jam backing), so the player's notes never cut its notes off. */
   readonly backing: Instrument = {
@@ -208,9 +212,11 @@ export class AudioEngine implements Instrument {
     return this.ctx ? Math.round(((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000) : null;
   }
 
-  noteOn(midi: number, velocity: number, when?: number): void { this.resume(); this.instrument?.noteOn(midi, velocity, when); }
-  noteOff(midi: number, when?: number): void { this.instrument?.noteOff(midi, when); }
-  allOff(): void { this.instrument?.allOff(); }
+  noteOn(midi: number, velocity: number, when?: number): void { this.resume(); this.sustain.keyDown(midi); this.instrument?.noteOn(midi, velocity, when); }
+  noteOff(midi: number, when?: number): void { if (this.sustain.keyUp(midi)) this.instrument?.noteOff(midi, when); }
+  allOff(): void { this.sustain.clear(); this.instrument?.allOff(); }
+  /** The sustain pedal went down or up: while it is down, the keys let up keep sounding. */
+  setSustain(down: boolean): void { this.sustain.setPedal(down).forEach((m) => this.instrument?.noteOff(m)); }
 
   /**
    * The AudioContext time (seconds) at which a sound is heard at a performance.now() time, for scheduling

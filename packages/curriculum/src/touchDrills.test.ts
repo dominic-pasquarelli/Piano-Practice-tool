@@ -61,8 +61,18 @@ describe('touch drills', () => {
     expect(up.hairpins).toEqual([{ hand: 'R', from: 1, to: 6, kind: 'cresc' }]);
   });
 
+  it('pedal a line of chords legato: pressed with the first, changed as each next one sounds, held to the end', () => {
+    const ex = expand(get('touch.pedal'), 'F', 'L');
+    expect(ex.title).toBe('I – IV – V – I in F major, legato pedal');
+    expect(ex.subtitle).toBe('Left hand · closest voicings, the pedal changed as each chord sounds');
+    expect(ex.expression).toEqual({
+      dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [],
+      pedal: [{ step: 0, mark: 'down' }, { step: 1, mark: 'change' }, { step: 2, mark: 'change' }, { step: 3, mark: 'change' }],
+    });
+  });
+
   it('are drills on their own unlock line, in three keys, each after its shape, saying what they ask', () => {
-    const ids = ['touch.five.legato', 'touch.five.terrace', 'touch.legato', 'touch.accent3', 'touch.swell', 'touch.accent4', 'touch.broken', 'touch2.accent3', 'touch2.swell'];
+    const ids = ['touch.five.legato', 'touch.five.terrace', 'touch.legato', 'touch.accent3', 'touch.swell', 'touch.accent4', 'touch.broken', 'touch.pedal', 'touch2.accent3', 'touch2.swell'];
     for (const id of ids) {
       expect(lineOf(get(id)), id).toBe('touch');
       expect(keysOf(get(id)), id).toEqual(['C', 'G', 'F']);
@@ -77,6 +87,7 @@ describe('touch drills', () => {
     expect(needs('touch.accent3')).toEqual([first('touch.legato')]);
     expect(needs('touch.swell')).toEqual([first('touch.accent3')]);
     expect(needs('touch.broken')).toEqual([first('lh.broken.1451'), first('touch.accent4')]);
+    expect(needs('touch.pedal')).toEqual([first('prog.1451'), first('touch.swell')]);
     expect(needs('touch2.accent3')).toEqual([first('scale2.updown'), first('touch.accent4')]);
     expect(needs('touch2.swell')).toEqual([first('touch2.accent3')]);
     expect(expand(get('touch.legato'), 'G', 'L').subtitle).toBe('Left hand · one octave, legato up, staccato down');

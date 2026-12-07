@@ -95,6 +95,13 @@ describe('describeStaff with marks for how to play', () => {
       dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'L', step: 0 }], hairpins: [], accents: [],
     } })).toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (both hands staccato), F 4.');
   });
+  it('says where the pedal goes down, is changed and is let up', () => {
+    const base: StaffText = { steps: cMajorUp, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16 };
+    expect(describeStaff({ ...base, expression: {
+      dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [],
+      pedal: [{ step: 0, mark: 'down' }, { step: 2, mark: 'change' }, { step: 4, mark: 'up' }],
+    } })).toBe('Treble staff, no key signature. 5 steps: C 4 (pedal down), D 4, E 4 (pedal changed), F 4, G 4 (pedal up).');
+  });
 });
 
 describe('ornaments and grace notes in words', () => {

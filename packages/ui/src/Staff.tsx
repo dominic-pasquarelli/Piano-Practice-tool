@@ -3,6 +3,7 @@ import type { ExpectedNote, Expression, Ornament, Step, StepStatus, TimeSignatur
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 import { type NoteValue, noteValue, restValue } from './rhythm';
+import { pedalSpans } from './pedal';
 import { staffLayout } from './staffLayout';
 import { describeStaff } from './staffText';
 
@@ -25,7 +26,8 @@ export interface StaffProps {
   pickup?: number;
   /**
    * How to play it: dynamics and hairpins between the staves, slurs over a hand's notes, staccato dots and accents;
-   * ornaments over a note and grace notes before it, small, with room made for them.
+   * ornaments over a note and grace notes before it, small, with room made for them; the sustain pedal under the
+   * bottom staff (`pedalSpans`).
    */
   expression?: Expression;
 }
@@ -70,6 +72,8 @@ export function fitMark(preferred: number, above: number, below: number): number
   const lo = above + DYN_UP, hi = below - DYN_DOWN;
   return lo <= hi ? Math.min(hi, Math.max(lo, preferred)) : (lo + hi) / 2;
 }
+/** The pedal line: room for it under the bottom staff, how far "Ped." runs past its note, a notch's half width, a tick's height. */
+const PEDAL_ROOM = 26, PEDAL_TEXT = 23, PEDAL_NOTCH = 5, PEDAL_TICK = 9;
 /** Half a crescendo or diminuendo wedge's height at its open end. */
 const WEDGE_OPEN = 5;
 /**
@@ -266,8 +270,10 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const lhBelow = labels === 'fingers' && hands.length === 2;
   // Room for the tallest left-hand chord's stacked fingers there (the whole drill's, so pages keep one height).
   const lhStack = lhBelow ? Math.max(...all.map((s) => s.expect.filter((n) => n.hand === 'L').length)) : 0;
-  // Room for dynamics under a single staff.
-  const height = above + below + 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
+  // Room for dynamics under a single staff, and for the pedal at the very bottom, under the left hand's fingers.
+  const pedalRoom = expression?.pedal?.length ? PEDAL_ROOM : 0;
+  const height = above + below + 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0)
+    + pedalRoom;
   const out: ReactElement[] = [];
 
   if (current != null && current < steps.length) {
@@ -498,7 +504,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (!notes.length || labels !== 'fingers' || !(h === 'R' || lhBelow || hands.length === 1)) return null;
     const x = mid(colOf(step));
     const fingers = notes.map((n) => ({ p: posOf(n, h), f: n.finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
-    const ly = h === 'L' && lhBelow ? height - 8 - (fingers.length - 1) * LAB_DY : 20;
+    const ly = h === 'L' && lhBelow ? height - 8 - pedalRoom - (fingers.length - 1) * LAB_DY : 20;
     return (
       <text key={`${h}lab`} className={`lab${fingers.length > 1 ? ' sm' : ''}`} x={x} y={ly}>
         {fingers.length === 1 ? fingers[0] : fingers.map((f, k) => <tspan key={k} x={x} dy={k ? LAB_DY : 0}>{f}</tspan>)}
@@ -558,7 +564,33 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       marks.push(<path key={`slur${h}${sl.voice ?? 0}:${sl.from}`} className="slur"
         d={`M${x1},${clamp(ends[0])} C${x1 + w * 0.2},${clamp(peak)} ${x2 - w * 0.2},${clamp(peak)} ${x2},${clamp(ends[ends.length - 1])}`} />);
     }
+    marks.push(...pedalLine());
     return [<g key="marks" className="marks">{marks}</g>];
+  }
+
+  /** The sustain pedal under the bottom staff: "Ped.", a line while it is held, a notch at a change, a tick where it lifts. */
+  function pedalLine(): ReactElement[] {
+    if (!expression?.pedal?.length) return [];
+    const y = height - 14, out: ReactElement[] = [];
+    for (const sp of pedalSpans(expression.pedal, first, steps.length, all.length)) {
+      const a = sp.from == null ? null : mid(colOf(sp.from)), key = `ped${sp.from ?? 'on'}`;
+      let d: string, from: number;
+      if (a == null) { from = x0 - 6; d = `M${from},${y}`; }
+      else if (sp.start === 'notch') { from = a + PEDAL_NOTCH; d = `M${a},${y - PEDAL_TICK} L${from},${y}`; }
+      else {
+        out.push(<text key={`${key}t`} className="ped" x={a - 7} y={y}>Ped.</text>);
+        from = a + PEDAL_TEXT;
+        d = `M${from},${y}`;
+      }
+      if (sp.to == null) d += ` L${width - 6},${y}`;
+      else {
+        const b = sp.to === 'end' ? edge(colOf(all.length)) - 6 : mid(colOf(sp.to));
+        if (sp.stop === 'notch') d += ` L${Math.max(from, b - PEDAL_NOTCH)},${y} L${b},${y - PEDAL_TICK}`;
+        else d += ` L${Math.max(from, b)},${y} L${Math.max(from, b)},${y - PEDAL_TICK}`;
+      }
+      out.push(<path key={key} className="pedal" d={d} />);
+    }
+    return out;
   }
 
   steps.forEach((s, i) => {

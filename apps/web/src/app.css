@@ -121,7 +121,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .slider input { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; accent-color: var(--rh); }
 .slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .hint { font-size: 13px; color: var(--muted); }
-.last-note { padding: 8px 12px; border-radius: 8px; background: var(--lane); border: 1px solid var(--line); }
+.last-note, .pedal-state { padding: 8px 12px; border-radius: 8px; background: var(--lane); border: 1px solid var(--line); }
 .offset { font-variant-numeric: tabular-nums; }
 .taptest { display: grid; gap: 10px; justify-items: start; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); }
 .tap-dots { display: flex; gap: 6px; }

@@ -343,7 +343,7 @@ export const PIECES: Piece[] = [
 
   // Stage 5: a famous opening, arranged: a slow tune over two chords that rock back and forth.
   {
-    id: 'gymnopedie', title: 'Gymnopédie No. 1', composer: 'Erik Satie', arranged: 'the opening, the chords an octave lower and the bass not held', stage: 5, key: 'D', mode: 'major', time: '3/4', bpm: 66,
+    id: 'gymnopedie', title: 'Gymnopédie No. 1', composer: 'Erik Satie', arranged: 'the opening, the chords an octave lower, with pedal marks added to hold the bass', stage: 5, key: 'D', mode: 'major', time: '3/4', bpm: 66,
     parts: {
       R: {
         thumb: 'D5',
@@ -351,17 +351,17 @@ export const PIECES: Piece[] = [
       },
       L: {
         thumb: 'D3',
-        notes: 'G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |'
-          + ' G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |'
-          + ' G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 | G2:4-5 <B2-3 D3-2 F#3-1>:2 | D2:4-5 <A2-5 C#3-3 F#3-1>:2 |',
+        // The pedal is changed on each low note, so the bass rings on under the chord.
+        notes: 'G2:4-5\\sustainOn <B2-3 D3-2 F#3-1>:2 | D2:4-5\\sustainOff\\sustainOn <A2-5 C#3-3 F#3-1>:2 |'
+          + ' G2:4-5\\sustainOff\\sustainOn <B2-3 D3-2 F#3-1>:2 | D2:4-5\\sustainOff\\sustainOn <A2-5 C#3-3 F#3-1>:2 |'.repeat(5),
       },
     },
-    together: true, uses: ['diatonic', 'prog.1564'],
+    together: true, uses: ['diatonic', 'prog.1564', 'touch.pedal'],
     source: {
       from: "Satie, Gymnopédie No. 1 (1888), from the Dover edition, as typeset for the Mutopia Project by Evin Robertson and placed in the public domain; set for this app",
       url: 'https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/gymnopedie_1.ly', licence: 'Public domain',
     },
-    about: 'Slow and sad ("lent et douloureux"). For four bars the left hand rocks alone: a low note, then a chord. Then the tune comes in, high and soft, and falls to a long F sharp. Count the long notes right through.',
+    about: 'Slow and sad ("lent et douloureux"). For four bars the left hand rocks alone: a low note, then a chord. Then the tune comes in, high and soft, and falls to a long F sharp. Count the long notes right through. Change the pedal on each low note: up as the note sounds, and straight down again.',
   },
 
   // Stage 6: two hands, two jobs: the left hand's octaves are a drone under the tune.

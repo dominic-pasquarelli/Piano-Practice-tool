@@ -1,5 +1,5 @@
 /** Turns devices into one normalised stream of note events. Knows nothing about exercises. */
-import { type ControlAction, ControlRouter, parseMidi } from './controls';
+import { type ControlAction, ControlRouter, SUSTAIN_CC, parseMidi, sustainDown } from './controls';
 
 export interface NoteEvent {
   kind: 'on' | 'off';
@@ -15,6 +15,12 @@ export interface NoteEvent {
 }
 
 export type NoteListener = (e: NoteEvent) => void;
+
+/** The sustain pedal down or up, at a time (ms, performance.now() timebase, as notes are). */
+export interface PedalMove {
+  down: boolean;
+  time: number;
+}
 
 /** A MIDI device's notes have the source 'webmidi:<device name>'. */
 const MIDI_PREFIX = 'webmidi:';
@@ -130,7 +136,20 @@ export class WebMidiSource extends Emitter {
   readonly router = new ControlRouter();
   private statusListeners = new Set<(s: MidiStatus) => void>();
   private controlListeners = new Set<(a: ControlAction) => void>();
+  private pedalListeners = new Set<(e: PedalMove) => void>();
+  private pedalState = { down: false, heard: false };
+  /** A sustain pedal that sends "down" when it is let up (some do): read it the other way round. */
+  pedalReversed = false;
   constructor() { super('webmidi'); }
+
+  /** The sustain pedal: down or up now, and whether one has been heard at all since the app started. */
+  get pedal(): { down: boolean; heard: boolean } { return this.pedalState; }
+
+  /** Each message from the sustain pedal (CC 64) not assigned to an action: down or up, read past `pedalReversed`. */
+  onPedal(listener: (e: PedalMove) => void): () => void {
+    this.pedalListeners.add(listener);
+    return () => this.pedalListeners.delete(listener);
+  }
 
   /** Actions from assigned controls. */
   onControl(listener: (a: ControlAction) => void): () => void {
@@ -145,6 +164,11 @@ export class WebMidiSource extends Emitter {
     const r = this.router.route(m);
     if (r.kind === 'action') this.controlListeners.forEach((l) => l(r.action));
     else if (r.kind === 'note' && m.type === 'note') this.emit({ kind: m.on ? 'on' : 'off', midi: m.number, velocity: m.on ? m.value / 127 : 0, time, source });
+    else if (m.type === 'cc' && m.number === SUSTAIN_CC && !this.router.isAssigned(m)) {
+      const down = sustainDown(m.value, this.pedalReversed);
+      this.pedalState = { down, heard: true };
+      this.pedalListeners.forEach((l) => l({ down, time }));
+    }
   }
 
   onStatus(listener: (s: MidiStatus) => void): () => void {

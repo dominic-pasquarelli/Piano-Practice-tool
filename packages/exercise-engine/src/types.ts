@@ -76,7 +76,16 @@ export interface Expression {
    * acciaccatura (crushed in), printed with a stroke. Shown, never judged.
    */
   graces?: { hand: Hand; voice?: Voice; step: number; notes: SpelledPitch[]; slash?: boolean }[];
+  /** The sustain pedal, for the whole keyboard: pressed, let up, or changed (let up and pressed again) at a step. */
+  pedal?: { step: number; mark: PedalMark }[];
 }
+
+/**
+ * A pedal mark: `down` (printed Ped.) presses the sustain pedal as the step's notes are played, `up` (✱) lets it up,
+ * and `change` (✱ Ped.) lets it up as the new notes sound and presses it again at once, so the old notes stop and
+ * the new ones are held (legato pedalling).
+ */
+export type PedalMark = 'down' | 'up' | 'change';
 
 /**
  * Ornaments a piece may mark on a note: a trill (tr, the note and the one above, quickly, for its length), a short
