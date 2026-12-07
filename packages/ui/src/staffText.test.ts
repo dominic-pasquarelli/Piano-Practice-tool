@@ -39,6 +39,16 @@ describe('describeStaff', () => {
     expect(describeStaff({ ...base, steps: cMajorUp, current: 2, status: ['hit', 'miss'] }))
       .toBe('Treble staff, no key signature. 5 steps: C 4, D 4, E 4, F 4, G 4. Now step 3: E 4, finger 3. 2 played, 1 missed.');
   });
+  it('names each of a hand\'s two voices, and the voice that rests', () => {
+    const v = (midi: number, finger: Finger, voice: 1 | 2, beats?: number): ExpectedNote => ({ ...note(midi, 'L', finger), voice, ...(beats ? { beats } : {}) });
+    // 3/4: << r4 D3 2 // B2 2 B2 4 >>
+    const steps = [step(v(47, 5, 2, 2)), step(v(50, 4, 1, 2)), step(v(47, 5, 2))];
+    expect(describeStaff({ ...base, steps, time: { top: 3, bottom: 4 }, current: 0 })).toBe(
+      'Bass staff, no key signature, 3/4 time. 3 steps: B 2 (lower voice) (upper voice rests), D 3 (upper voice), B 2 (lower voice). Now step 1: B 2, finger 5 (lower voice).',
+    );
+    expect(stepText(step(v(47, 5, 2), v(50, 4, 1)))).toBe('D 3, finger 4 (upper voice) and B 2, finger 5 (lower voice)');
+  });
+
   it('names both staves, chords and the page shown for long drills', () => {
     const steps = [...cMajorUp, step(note(48, 'L', 5), note(52, 'L', 3), note(55, 'L', 1))];
     expect(describeStaff({ ...base, steps, signature: { accidental: 1, count: 1 }, first: 4, count: 4 }))

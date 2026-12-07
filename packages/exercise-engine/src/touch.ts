@@ -1,5 +1,5 @@
 import type { Hand } from '@ppt/fingering';
-import type { Dynamic, Exercise } from './types';
+import type { Dynamic, Exercise, Voice } from './types';
 
 /**
  * Touch: how the notes were played, not only which and when. `TouchLog` records each step's notes as they are played
@@ -127,9 +127,11 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
   };
   if (!marks) return report;
   const byKey = new Map(notes.map((n) => [`${n.step}:${n.midi}`, n]));
+  /** A hand's note at a step (in `voice`, where it has two), if the step has one. */
+  const wanted = (step: number, hand: Hand, voice?: Voice) => steps[step].expect.find((n) => n.hand === hand && (voice == null || n.voice === voice));
   /** The note a hand played at a step, if it was played. */
-  const played = (step: number, hand: Hand): PlayedNote | undefined => {
-    const want = steps[step].expect.find((n) => n.hand === hand);
+  const played = (step: number, hand: Hand, voice?: Voice): PlayedNote | undefined => {
+    const want = wanted(step, hand, voice);
     return want && byKey.get(`${step}:${want.midi}`);
   };
   // Each hand's notes played, in order, with their velocity.
@@ -180,9 +182,9 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
   // Staccato: let go soon. A key still down when judged (the last of a looped part is judged as it goes down) that
   // has not yet been held too long cannot be told yet.
   for (const s of marks.staccato) {
-    const n = played(s.step, s.hand);
+    const n = played(s.step, s.hand, s.voice);
     if (!n) continue;
-    const written = steps[s.step].expect.find((e) => e.hand === s.hand)?.beats ?? steps[s.step].dur;
+    const written = wanted(s.step, s.hand, s.voice)?.beats ?? steps[s.step].dur;
     const limit = beatMs == null ? STACCATO_WAIT_MS : STACCATO_PART * written * beatMs, held = (n.off ?? now) - n.on;
     if (n.off == null && held <= limit) continue;
     tally(report.staccato, held <= limit, s.step);
@@ -190,9 +192,9 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
 
   for (const slur of marks.slurs) {
     const inSlur: number[] = [];
-    for (let i = slur.from; i <= slur.to; i++) if (steps[i].expect.some((e) => e.hand === slur.hand)) inSlur.push(i);
+    for (let i = slur.from; i <= slur.to; i++) if (wanted(i, slur.hand, slur.voice)) inSlur.push(i);
     for (let k = 1; k < inSlur.length; k++) {
-      const a = played(inSlur[k - 1], slur.hand), b = played(inSlur[k], slur.hand);
+      const a = played(inSlur[k - 1], slur.hand, slur.voice), b = played(inSlur[k], slur.hand, slur.voice);
       if (!a || !b || a.midi === b.midi) continue;                       // a repeated key cannot be joined
       tally(report.legato, a.off == null || a.off >= b.on - LEGATO_GAP_MS, inSlur[k - 1]);
     }

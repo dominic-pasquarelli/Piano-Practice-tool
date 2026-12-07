@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
+import { type Dynamic, type ExpectedNote, type Expression, type Step, type StepStatus, type TimeSignature, type Voice, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { staffLayout } from './staffLayout';
@@ -30,6 +30,19 @@ export function andList(words: string[]): string {
 }
 
 const handWord = (h: Hand): string => (h === 'R' ? 'right' : 'left');
+const VOICE_WORD: Record<Voice, string> = { 1: 'upper voice', 2: 'lower voice' };
+
+/**
+ * Notes in groups, each low to high: those of hands with one voice together, then each voice of a hand with two, the
+ * right hand's first and the upper voice before the lower.
+ */
+function byVoice(notes: ExpectedNote[]): { hand?: Hand; voice?: Voice; notes: ExpectedNote[] }[] {
+  const lines: { hand?: Hand; voice?: Voice }[] = [{}, ...(['R', 'L'] as Hand[]).flatMap((hand) => ([1, 2] as Voice[]).map((voice) => ({ hand, voice })))];
+  return lines.flatMap((l) => {
+    const these = notes.filter((n) => (l.voice ? n.hand === l.hand && n.voice === l.voice : !n.voice)).sort((a, b) => a.midi - b.midi);
+    return these.length ? [{ ...l, notes: these }] : [];
+  });
+}
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
 
@@ -42,15 +55,17 @@ export function signatureText(sig: KeySignature): string {
   return `key signature of ${letters.length} ${kind}${letters.length > 1 ? 's' : ''}: ${names.join(', ')}`;
 }
 
-/** One step's notes, low to high, with fingers: "C 4, finger 1" or "C 4, E 4 and G 4, fingers 1 3 5". */
+/**
+ * One step's notes, low to high, with fingers: "C 4, finger 1" or "C 4, E 4 and G 4, fingers 1 3 5"; in a hand of two
+ * voices, each voice's: "D 3, finger 4 (upper voice) and B 2, finger 5 (lower voice)".
+ */
 export function stepText(step: Step): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => step.expect.some((n) => n.hand === h));
-  return hands.map((h) => {
-    const notes = step.expect.filter((n) => n.hand === h).sort((a, b) => a.midi - b.midi);
+  return hands.map((h) => `${hands.length > 1 ? `${handWord(h)} hand ` : ''}${byVoice(step.expect.filter((n) => n.hand === h)).map(({ voice, notes }) => {
     const list = andList(notes.map((n) => spokenPitchName(n.spelling)));
     const fingers = `finger${notes.length > 1 ? 's' : ''} ${notes.map((n) => n.finger).join(' ')}`;
-    return `${hands.length > 1 ? `${handWord(h)} hand ` : ''}${list}, ${fingers}`;
-  }).join('; ');
+    return `${list}, ${fingers}${voice ? ` (${VOICE_WORD[voice]})` : ''}`;
+  }).join(' and ')}`).join('; ');
 }
 
 /**
@@ -84,16 +99,22 @@ export function describeStaff({ steps, status, current, signature, first, count,
   const range = first === 0 && last === steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `steps ${first + 1} to ${last} of ${steps.length}`;
   const layout = time ? staffLayout(steps, time, pickup) : null;
   const notes = shown.map((s, k) => {
-    const i = first + k, names = [...s.expect].sort((a, b) => a.midi - b.midi).map((n) => spokenPitchName(n.spelling));
+    const i = first + k;
+    // "C 4", "chord C 4 E 4"; a hand's voices each named: "D 3 (upper voice) and B 2 (lower voice)".
+    const groups = byVoice(s.expect).map(({ hand, voice, notes: ns }) => {
+      const names = ns.map((n) => spokenPitchName(n.spelling));
+      return (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + (voice ? ` (${hands.length > 1 ? `${handWord(hand!)} hand ` : ''}${VOICE_WORD[voice]})` : '');
+    });
     const rests = layout?.rests.filter((r) => r.step === i) ?? [];
     // Held over a bar line: "G 4 tied over the bar line"; written as two notes within a bar: "G 4 tied". A hand
     // resting while the other plays: "C 3 (right hand rests)". A rest after a note: "C 4, rest".
     const ties = layout?.parts.filter((p) => p.step === i && p.tiedFrom != null) ?? [];
     const tied = !ties.length ? '' : ties.some((p) => layout!.bars.includes(p.col)) ? ' tied over the bar line' : ' tied';
-    const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${handWord(r.hand)} hand rests)`).join('');
+    const resting = rests.filter((r) => r.col === layout!.cols[i])
+      .map((r) => ` (${r.voice ? `${hands.length > 1 ? `${handWord(r.hand)} hand ` : ''}${VOICE_WORD[r.voice]}` : `${handWord(r.hand)} hand`} rests)`).join('');
     // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato", "G 4 accented (crescendo begins)".
     const m = markWords(expression, s, i);
-    const note = m.dynamic + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + m.touch + tied + m.spans + resting;
+    const note = m.dynamic + (groups.join(' and ') || 'rest') + m.touch + tied + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';

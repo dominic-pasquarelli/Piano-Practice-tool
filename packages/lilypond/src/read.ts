@@ -1,7 +1,7 @@
 /**
  * Reading the LilyPond that public-domain editions are typeset in (the Mutopia Project's .ly files), as far as a
  * piece for this app needs: one staff's music, read into timed notes, chords and rests with their marks. What it
- * cannot keep (grace notes, ornaments, a hand's second voice, repeats) is noted, with where, so a person can check
+ * cannot keep (grace notes, ornaments, a hand's third voice, repeats) is noted, with where, so a person can check
  * the result against the printed page.
  *
  * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`);
@@ -39,11 +39,13 @@ export interface LyEvent {
   tie?: boolean;
   spacer?: boolean;
   grace?: boolean;
+  /** In two voices of one hand, each with its own rhythm: 1 the upper, 2 the lower. A passage's events are together, the upper voice's first. */
+  voice?: 1 | 2;
 }
 
 /** Something not kept as written, and the beat where it happened. */
 export interface LyNotice {
-  kind: 'ornament' | 'grace note' | 'two voices' | 'tuplet' | 'repeat' | 'bar check' | 'time change' | 'partial' | 'unknown command';
+  kind: 'ornament' | 'grace note' | 'voices' | 'tuplet' | 'repeat' | 'bar check' | 'time change' | 'partial' | 'unknown command';
   at: number;
   what?: string;
 }
@@ -389,13 +391,42 @@ function command(sc: Scanner, st: State, name: string): void {
   }
 }
 
-/** Two or more voices at once in one hand: played as one line of chords, each note until the next one starts. */
+/**
+ * Two voices at once in one hand, each with its own rhythm: kept as two, the higher one the upper voice, each with
+ * rests wherever it has no note from `start` to `end`.
+ */
+function twoVoices(voices: LyEvent[][], start: number, end: number): LyEvent[] {
+  const height = (v: LyEvent[]): number => {
+    const ps = v.flatMap((e) => e.pitches);
+    return ps.reduce((sum, p) => sum + stepOf(p), 0) / Math.max(1, ps.length);
+  };
+  const [upper, lower] = height(voices[0]) >= height(voices[1]) ? voices : [voices[1], voices[0]];
+  return [upper, lower].flatMap((v, k) => {
+    const out: LyEvent[] = [];
+    let t = start;
+    const rest = (to: number): void => { if (to > t + EPS) out.push({ at: t, beats: to - t, pitches: [], marks: {}, voice: (k + 1) as 1 | 2 }); };
+    for (const e of v.filter((x) => !x.grace).sort((a, b) => a.at - b.at)) {
+      rest(e.at);
+      const { spacer: _, ...kept } = e;
+      out.push({ ...kept, voice: (k + 1) as 1 | 2 });
+      t = Math.max(t, e.at + e.beats);
+    }
+    rest(end);
+    return out;
+  });
+}
+
+/**
+ * Two or more voices at once in one hand. Of one rhythm, they are played as chords; two of different rhythms are
+ * kept as two voices (`twoVoices`); more are played as one line of chords, each note until the next one starts.
+ */
 function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number): LyEvent[] {
   const notes = voices.flat().filter((e) => !e.grace && e.pitches.length);
   const onsets = [...new Set(notes.map((e) => e.at))].sort((a, b) => a - b);
   const pattern = (v: LyEvent[]): string => v.filter((e) => !e.grace && e.pitches.length).map((e) => `${e.at}+${e.beats}`).join();
   const same = voices.every((v) => pattern(v) === pattern(voices[0]));
-  if (!same) st.music.notices.push({ kind: 'two voices', at: start });
+  if (!same && voices.length === 2 && !voices.flat().some((e) => e.voice)) return twoVoices(voices, start, end);
+  if (!same) st.music.notices.push({ kind: 'voices', at: start });
   const out: LyEvent[] = [];
   const rest = (at: number, beats: number): void => { if (beats > EPS) out.push({ at, beats, pitches: [], marks: {} }); };
   rest(start, (onsets[0] ?? end) - start);

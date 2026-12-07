@@ -1,5 +1,5 @@
 import { type ReactElement, memo } from 'react';
-import type { ExpectedNote, Expression, Step, StepStatus, TimeSignature } from '@ppt/exercise-engine';
+import type { ExpectedNote, Expression, Step, StepStatus, TimeSignature, Voice } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 import { type NoteValue, noteValue, restValue } from './rhythm';
@@ -127,6 +127,34 @@ function restMark(beats: number, x: number, bottom: number): ReactElement[] {
   return out;
 }
 
+/**
+ * How far a rest of a hand's upper voice is raised (negative) or a lower voice's lowered, clear of the other voice's
+ * notes: a space for a whole or half rest, which keep to a line; two for the others.
+ */
+export const restLift = (beats: number, voice?: Voice): number => (voice ? (voice === 1 ? -1 : 1) * (beats >= 2 ? GAP : 2 * GAP) : 0);
+
+/** How far a rest reaches above (`top`) and below (`bottom`) its staff's bottom line, as `restMark` draws it (y grows down). */
+export function restSpan(beats: number): { top: number; bottom: number } {
+  const { kind } = restValue(beats);
+  return kind === 'whole' ? { top: -3 * GAP, bottom: -2.5 * GAP } : kind === 'half' ? { top: -2.5 * GAP, bottom: -2 * GAP }
+    : kind === 'quarter' ? { top: -3.5 * GAP, bottom: -0.5 * GAP } : kind === 'eighth' ? { top: -2.6 * GAP, bottom: -GAP } : { top: -2.6 * GAP, bottom: 0 };
+}
+
+/**
+ * Where a voice's rest goes (the y of its staff's bottom line, moved): raised for an upper voice and lowered for a
+ * lower one (`restLift`), and further until it clears the other voice's noteheads in its column (`others`, their y):
+ * by whole spaces for a whole or half rest, which keep to a line, else by half spaces.
+ */
+export function voiceRestY(bottom: number, beats: number, voice: Voice | undefined, others: number[]): number {
+  let lift = restLift(beats, voice);
+  if (voice && others.length) {
+    const span = restSpan(beats), unit = beats >= 2 ? GAP : GAP / 2, clear = 0.9 * GAP;
+    if (voice === 1) lift = Math.min(lift, Math.floor((Math.min(...others) - clear - bottom - span.bottom) / unit) * unit);
+    else lift = Math.max(lift, Math.ceil((Math.max(...others) + clear - bottom - span.top) / unit) * unit);
+  }
+  return bottom + lift;
+}
+
 /** A beamed note's stem: its direction and where it ends, and for the first of the group, the step whose stem the beam reaches. */
 interface Beam {
   up: boolean;
@@ -157,14 +185,27 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const x0 = timeX + (time ? TIME_W : 0) - (sigCount ? 2 : 0), width = Math.max(460, x0 + slots * 30 + 10), dx = (width - x0 - 10) / slots;
   /** The left edge and the centre of a column. */
   const edge = (c: number): number => x0 + dx * (c - c0), mid = (c: number): number => edge(c) + dx / 2;
+  const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - CLEF[h].bottomStep;   // 0 = bottom line
+  const inLine = (s: Step, h: Hand, v: 0 | Voice): ExpectedNote[] => s.expect.filter((n) => n.hand === h && (n.voice ?? 0) === v);
+  // A voice's rest, from its staff's bottom line: clear of the other voice's notes in its column.
+  const restAt = new Map(layout.rests.map((r) => {
+    const others = r.voice ? layout.parts.filter((q) => q.hand === r.hand && q.voice && q.voice !== r.voice && q.col === r.col)
+      .flatMap((q) => inLine(all[q.step], q.hand, q.voice!).map((n) => -(posOf(n, q.hand) * GAP) / 2)) : [];
+    return [r, voiceRestY(0, r.beats, r.voice, others)];
+  }));
+  // Room over the top staff for a rest raised that far, under the finger numbers; and under the bottom staff for one
+  // lowered (the whole drill's, so pages keep one height).
+  const room = (h: Hand, side: 'top' | 'bottom'): number => Math.max(0, ...layout.rests.filter((r) => r.hand === h)
+    .map((r) => (side === 'top' ? -(restAt.get(r)! + restSpan(r.beats).top) - 86 : restAt.get(r)! + restSpan(r.beats).bottom - 24)));
+  const above = room(hands[0], 'top'), below = room(hands[hands.length - 1], 'bottom');
   const bottoms: Partial<Record<Hand, number>> = {};
-  hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
+  hands.forEach((h, i) => { bottoms[h] = 112 + above + i * 104; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
   const lhBelow = labels === 'fingers' && hands.length === 2;
   // Room for the tallest left-hand chord's stacked fingers there (the whole drill's, so pages keep one height).
   const lhStack = lhBelow ? Math.max(...all.map((s) => s.expect.filter((n) => n.hand === 'L').length)) : 0;
   // Room for dynamics under a single staff.
-  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
+  const height = above + below + 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
   const out: ReactElement[] = [];
 
   if (current != null && current < steps.length) {
@@ -191,11 +232,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   for (const c of layout.bars) if (c > c0 && c < c1) out.push(<line key={`bar${c}`} className="ln bar" x1={edge(c)} x2={edge(c)} y1={top} y2={bot} />);
   for (const w of layout.wholeRests) {
     const from = Math.max(w.from, c0), to = Math.min(w.to, c1);
-    if (from < to) out.push(<rect key={`${w.hand}whole${w.from}`} className="rest" x={(edge(from) + edge(to)) / 2 - 6} y={bottoms[w.hand]! - 3 * GAP} width={12} height={GAP / 2} />);
+    if (from < to) out.push(<rect key={`${w.hand}${w.voice ?? 0}whole${w.from}`} className="rest" x={(edge(from) + edge(to)) / 2 - 6} y={bottoms[w.hand]! - 3 * GAP + restLift(4, w.voice)} width={12} height={GAP / 2} />);
   }
 
   const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
-  const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - CLEF[h].bottomStep;   // 0 = bottom line
+  /** The voices a hand has notes in at a step. */
+  const linesAt = (s: Step, h: Hand): (0 | Voice)[] => [...new Set(inHand(s, h).map((n) => n.voice ?? 0))];
   const yOf = (p: number, h: Hand): number => bottoms[h]! - (p * GAP) / 2;
   // Beamed notes, a group in one hand: one stem direction, and one end height for all their stems. Sixteenths have a
   // second beam between them; one alone has a stub, pointing into the beat (right if it comes first, else left).
@@ -205,72 +247,76 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const on = whole.steps.map((i) => i >= first && i < first + steps.length);
     const g = { ...whole, steps: whole.steps.filter((_, k) => on[k]), beats: whole.beats.filter((_, k) => on[k]) };
     if (g.steps.length < 2) continue;
-    const ps = g.steps.map((i) => inHand(all[i], g.hand).map((n) => posOf(n, g.hand))), flat = ps.flat();
-    const up = (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
+    const v = g.voice ?? 0, ps = g.steps.map((i) => inLine(all[i], g.hand, v).map((n) => posOf(n, g.hand))), flat = ps.flat();
+    const up = v ? v === 1 : (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
     const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - STEM : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + STEM;
     const two = g.beats.map((b) => noteValue(b).flags === 2);
-    g.steps.forEach((i, k) => beams.set(`${g.hand}${i}`, {
+    g.steps.forEach((i, k) => beams.set(`${g.hand}${v}:${i}`, {
       up, end,
       ...(k === 0 ? { to: g.steps[g.steps.length - 1] } : {}),
       ...(two[k] && two[k + 1] ? { subTo: g.steps[k + 1] } : two[k] && !two[k - 1] && !two[k + 1] ? { stub: k === 0 ? 1 : -1 } : {}),
     }));
   }
 
-  /** Whether a hand's stem at a step goes up: as its beam goes, or away from the middle line. */
-  const stemUp = (h: Hand, step: number, ps: number[]): boolean => {
-    const beam = beams.get(`${h}${step}`);
-    return beam ? beam.up : (Math.min(...ps) + Math.max(...ps)) / 2 < 4;
+  /** Whether a line's stem at a step goes up: an upper voice's up, a lower's down; else as its beam goes, or away from the middle line. */
+  const stemUp = (h: Hand, v: 0 | Voice, step: number, ps: number[]): boolean => {
+    const beam = beams.get(`${h}${v}:${step}`);
+    return v ? v === 1 : beam ? beam.up : (Math.min(...ps) + Math.max(...ps)) / 2 < 4;
   };
-  /** Where a hand's stem at a step ends: at its beam, or a stem's length past the notehead farthest along it. */
-  const stemEnd = (h: Hand, step: number, ps: number[], up: boolean): number =>
-    beams.get(`${h}${step}`)?.end ?? (up ? yOf(Math.max(...ps), h) - STEM : yOf(Math.min(...ps), h) + STEM);
-  const staccato = new Set(expression?.staccato.map((s) => `${s.hand}${s.step}`));
-  const accents = new Set(expression?.accents.map((s) => `${s.hand}${s.step}`));
+  /** Where a line's stem at a step ends: at its beam, or a stem's length past the notehead farthest along it. */
+  const stemEnd = (h: Hand, v: 0 | Voice, step: number, ps: number[], up: boolean): number =>
+    beams.get(`${h}${v}:${step}`)?.end ?? (up ? yOf(Math.max(...ps), h) - STEM : yOf(Math.min(...ps), h) + STEM);
+  const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
+  const staccato = new Set(expression?.staccato.map(markKey));
+  const accents = new Set(expression?.accents.map(markKey));
   /**
    * How far a staccato dot (`dot`) and an accent (`accent`) sit from the notehead at staff position `p`, on its side
    * away from the stem: the dot in the middle of the next space out (a space away from a head in a space, a space and
    * a half from one on a line), the accent in the space beyond the dot, or in the dot's place when there is none.
    */
-  const markOffsets = (h: Hand, step: number, p: number): { dot: number; accent: number } => {
+  const markOffsets = (key: string, p: number): { dot: number; accent: number } => {
     const dot = p % 2 === 0 ? 1.5 * GAP : GAP;
-    return { dot, accent: staccato.has(`${h}${step}`) ? dot + GAP : dot };
+    return { dot, accent: staccato.has(key) ? dot + GAP : dot };
   };
   /**
    * How far past the notehead (`ps` its staff positions, `up` its stem) a hand's marks reach on the notehead's side:
    * to the far edge of its staccato dot or accent, or 0 without either.
    */
-  const markReach = (h: Hand, step: number, ps: number[], up: boolean): number => {
-    const off = markOffsets(h, step, up ? Math.min(...ps) : Math.max(...ps));
-    return Math.max(0, accents.has(`${h}${step}`) ? off.accent + 4 : 0, staccato.has(`${h}${step}`) ? off.dot + 2 : 0);
+  const markReach = (key: string, ps: number[], up: boolean): number => {
+    const off = markOffsets(key, up ? Math.min(...ps) : Math.max(...ps));
+    return Math.max(0, accents.has(key) ? off.accent + 4 : 0, staccato.has(key) ? off.dot + 2 : 0);
   };
   /**
-   * How far a hand's notes at a step reach up (`top`) and down (`bottom`): the stem's end on its side, and on the
-   * notehead's side its staccato dot or accent, or at least `pad` past the head.
+   * How far a hand's notes at a step reach up (`top`) and down (`bottom`), in one voice (`v`) or all it has there:
+   * the stem's end on its side, and on the notehead's side its staccato dot or accent, or at least `pad` past the head.
    */
-  const extent = (h: Hand, step: number, pad = 5): { top: number; bottom: number } | null => {
-    const notes = inHand(all[step], h);
-    if (!notes.length) return null;
-    const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, step, ps), end = stemEnd(h, step, ps, up);
-    const reach = Math.max(pad, markReach(h, step, ps, up));
-    return up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end };
+  const extent = (h: Hand, step: number, pad = 5, only?: 0 | Voice): { top: number; bottom: number } | null => {
+    const each = (only == null ? linesAt(all[step], h) : [only]).flatMap((v) => {
+      const notes = inLine(all[step], h, v);
+      if (!notes.length) return [];
+      const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
+      const reach = Math.max(pad, markReach(`${h}${v}:${step}`, ps, up));
+      return [up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end }];
+    });
+    return each.length ? { top: Math.min(...each.map((e) => e.top)), bottom: Math.max(...each.map((e) => e.bottom)) } : null;
   };
 
   /**
-   * One hand's notes at a column, written `beats` long. The first part of a note has its accidentals and fingers (and
-   * a staccato dot or an accent, on the notehead's side); a part tied from an earlier one (`tiedFrom`) has a tie from
-   * it instead.
+   * One line's notes at a column (a hand's, or one of its voices'), written `beats` long. The first part of a note has
+   * its accidentals (and a staccato dot or an accent, on the notehead's side); a part tied from an earlier one
+   * (`tiedFrom`) has a tie from it instead.
    */
-  const drawPart = (h: Hand, step: number, notes: ExpectedNote[], c: number, beats: number, tiedFrom?: number): ReactElement[] => {
-    const x = mid(c), hp: ReactElement[] = [], k0 = `${h}${c}`;
+  const drawPart = (h: Hand, v: 0 | Voice, step: number, notes: ExpectedNote[], c: number, beats: number, tiedFrom?: number): ReactElement[] => {
+    const x = mid(c), hp: ReactElement[] = [], k0 = `${h}${v}:${c}`, key = `${h}${v}:${step}`;
     const value: NoteValue = time ? noteValue(beats) : { open: beats >= 2, stem: true, dotted: false, flags: 0 };
     const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), hi = Math.max(...ps);
     const y = (p: number): number => yOf(p, h);
     // A tied part continues a note written as a quarter or longer: never beamed.
-    const beam = tiedFrom == null ? beams.get(`${h}${step}`) : undefined, up = stemUp(h, step, ps);
+    const beam = tiedFrom == null ? beams.get(key) : undefined, up = stemUp(h, v, step, ps);
     if (tiedFrom == null) {
-      const p = up ? lo : hi, off = markOffsets(h, step, p), side = up ? 1 : -1;
-      if (staccato.has(`${h}${step}`)) hp.push(<circle key={`${k0}st`} className="dot stacc" cx={x} cy={y(p) + side * off.dot} r={1.9} />);
-      if (accents.has(`${h}${step}`)) {
+      const p = up ? lo : hi, off = markOffsets(key, p), side = up ? 1 : -1;
+      if (staccato.has(key)) hp.push(<circle key={`${k0}st`} className="dot stacc" cx={x} cy={y(p) + side * off.dot} r={1.9} />);
+      if (accents.has(key)) {
         const cy = y(p) + side * off.accent;
         hp.push(<path key={`${k0}acc`} className="accent" d={`M${x - 5},${cy - 3.5} L${x + 5},${cy} L${x - 5},${cy + 3.5}`} />);
       }
@@ -294,7 +340,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       if (acc !== null) hp.push(<text key={`${k0}x${k}`} className="acc" x={x - (anyLeft ? 20 : 9)} y={yy + 4.5}>{acc === 0 ? '♮' : accidentalSign(acc)}</text>);
     });
     if (value.stem) {
-      const sx = up ? x + 5.4 : x - 5.4, end = stemEnd(h, step, ps, up);
+      const sx = up ? x + 5.4 : x - 5.4, end = stemEnd(h, v, step, ps, up);
       hp.push(<line key={`${k0}s`} className="stem" x1={sx} x2={sx} y1={up ? y(lo) - 1 : y(hi) + 1} y2={end} />);
       for (let f = 0; f < (beam ? 0 : value.flags); f++) {
         const fy = end + (up ? f : -f) * BEAM_GAP;
@@ -307,17 +353,23 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       if (beam?.subTo != null) hp.push(<line key={`${k0}beam2`} className="beam" x1={sx} x2={mid(colOf(beam.subTo)) + (up ? 5.4 : -5.4)} y1={sub} y2={sub} />);
       if (beam?.stub) hp.push(<line key={`${k0}stub`} className="beam" x1={sx} x2={sx + beam.stub * 9} y1={sub} y2={sub} />);
     }
-    if (tiedFrom == null && labels === 'fingers' && (h === 'R' || lhBelow || hands.length === 1)) {
-      // A chord's fingers stack as printed music writes them, the top note's on top.
-      const fingers = ps.map((p, k) => ({ p, f: notes[k].finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
-      const ly = h === 'L' && lhBelow ? height - 8 - (fingers.length - 1) * LAB_DY : 20;
-      hp.push(
-        <text key={`${k0}lab`} className={`lab${fingers.length > 1 ? ' sm' : ''}`} x={x} y={ly}>
-          {fingers.length === 1 ? fingers[0] : fingers.map((f, k) => <tspan key={k} x={x} dy={k ? LAB_DY : 0}>{f}</tspan>)}
-        </text>,
-      );
-    }
     return hp;
+  };
+  /**
+   * A hand's fingers for the notes it starts at a step, over the treble staff (under the bass staff with both hands):
+   * a chord's, or two voices', stacked as printed music writes them, the top note's on top.
+   */
+  const fingerLabel = (h: Hand, step: number): ReactElement | null => {
+    const notes = inHand(all[step], h);
+    if (!notes.length || labels !== 'fingers' || !(h === 'R' || lhBelow || hands.length === 1)) return null;
+    const x = mid(colOf(step));
+    const fingers = notes.map((n) => ({ p: posOf(n, h), f: n.finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
+    const ly = h === 'L' && lhBelow ? height - 8 - (fingers.length - 1) * LAB_DY : 20;
+    return (
+      <text key={`${h}lab`} className={`lab${fingers.length > 1 ? ' sm' : ''}`} x={x} y={ly}>
+        {fingers.length === 1 ? fingers[0] : fingers.map((f, k) => <tspan key={k} x={x} dy={k ? LAB_DY : 0}>{f}</tspan>)}
+      </text>
+    );
   };
 
   /**
@@ -356,11 +408,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       marks.push(<path key={`hairpin${hp.from}`} className="hairpin" d={d} />);
     }
     for (const sl of expression.slurs) {
-      const h = sl.hand, above = h === 'R';
+      // Over the right hand's notes and under the left's; over an upper voice's and under a lower's.
+      const h = sl.hand, above = sl.voice ? sl.voice === 1 : h === 'R';
       const at: { x: number; edge: number }[] = [];
       for (let i = Math.max(sl.from, first); i <= Math.min(sl.to, first + steps.length - 1); i++) {
         // The note's outside edge on the slur's side: its stem's end, or its head (or an accent beyond it).
-        const e = extent(h, i, 6);
+        const e = extent(h, i, 6, sl.voice ?? 0);
         if (e) at.push({ x: mid(colOf(i)), edge: above ? e.top : e.bottom });
       }
       if (at.length < 2) continue;
@@ -368,7 +421,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const peak = (above ? Math.min(...at.map((a) => a.edge)) : Math.max(...at.map((a) => a.edge))) + s * 14;
       const clamp = (v: number): number => Math.min(height - 4, Math.max(6, v));
       const [x1, x2] = [at[0].x, at[at.length - 1].x], w = x2 - x1;
-      marks.push(<path key={`slur${h}${sl.from}`} className="slur"
+      marks.push(<path key={`slur${h}${sl.voice ?? 0}:${sl.from}`} className="slur"
         d={`M${x1},${clamp(ends[0])} C${x1 + w * 0.2},${clamp(peak)} ${x2 - w * 0.2},${clamp(peak)} ${x2},${clamp(ends[ends.length - 1])}`} />);
     }
     return [<g key="marks" className="marks">{marks}</g>];
@@ -377,12 +430,19 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   steps.forEach((s, i) => {
     const step = first + i, parts: ReactElement[] = [];
     for (const r of layout.rests) {
-      if (r.step === step && onPage(r.col)) parts.push(<g key={`rest${r.hand}${r.col}`} className={`hp h-${r.hand}`}>{restMark(r.beats, mid(r.col), bottoms[r.hand]!)}</g>);
+      if (r.step === step && onPage(r.col)) {
+        const y = bottoms[r.hand]! + restAt.get(r)!;
+        parts.push(<g key={`rest${r.hand}${r.voice ?? 0}:${r.col}`} className={`hp h-${r.hand}${r.voice ? ` v${r.voice}` : ''}`}>{restMark(r.beats, mid(r.col), y)}</g>);
+      }
     }
     for (const p of layout.parts) {
       if (p.step !== step) continue;
-      const notes = inHand(s, p.hand);
-      parts.push(<g key={`${p.hand}${p.col}`} className={`hp h-${p.hand}`}>{drawPart(p.hand, step, notes, p.col, p.beats, p.tiedFrom)}</g>);
+      const v = p.voice ?? 0;
+      parts.push(<g key={`${p.hand}${v}:${p.col}`} className={`hp h-${p.hand}${v ? ` v${v}` : ''}`}>{drawPart(p.hand, v, step, inLine(s, p.hand, v), p.col, p.beats, p.tiedFrom)}</g>);
+    }
+    for (const h of hands) {
+      const label = fingerLabel(h, step);
+      if (label) parts.push(<g key={`lab${h}`} className={`hp h-${h}`}>{label}</g>);
     }
     if (labels === 'names') parts.push(<text key="lab" className={`lab${dx < 60 ? ' sm' : ''}`} x={mid(colOf(step))} y={20}>{s.label}</text>);
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);

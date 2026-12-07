@@ -55,6 +55,24 @@ describe('staffLayout', () => {
     });
   });
 
+  it('gives each of a hand\'s two voices its own notes, rests and beams, only where it has two', () => {
+    const v = (midi: number, voice: 1 | 2, beats?: number): ExpectedNote => ({ ...note(midi, 'L', beats), voice });
+    // 3/4: G3 a bar | << r4 D3 2 // B2 2 B2 4 >> | << E3 8 F#3 8 G3 2 // C3 2. >> | a bar's rest
+    const steps = [
+      step(3, note(55, 'L')),
+      step(1, v(47, 2, 2)), step(1, v(50, 1, 2)), step(1, v(47, 2)),
+      step(0.5, v(52, 1), v(48, 2, 3)), step(0.5, v(54, 1)), step(2, v(55, 1)),
+      step(3),
+    ];
+    const l = staffLayout(steps, { top: 3, bottom: 4 });
+    expect(l.rests).toEqual([{ hand: 'L', voice: 1, col: 1, beats: 1, step: 1 }]);
+    expect(l.wholeRests).toEqual([{ hand: 'L', from: 7, to: 8 }]);                 // the hand's one voice again
+    expect(l.parts.filter((p) => p.voice).map((p) => [p.step, p.voice, p.beats])).toEqual([
+      [2, 1, 2], [4, 1, 0.5], [5, 1, 0.5], [6, 1, 2], [1, 2, 2], [3, 2, 1], [4, 2, 3],
+    ]);
+    expect(l.beams).toEqual([{ hand: 'L', voice: 1, steps: [4, 5], beats: [0.5, 0.5] }]);
+  });
+
   it('beams eighth notes a pair to a beat, and in threes to a dotted quarter in 6/8', () => {
     expect(staffLayout(line(0.5, 0.5, 1, 1, 1), FOUR).beams).toEqual([{ hand: 'R', steps: [0, 1], beats: [0.5, 0.5] }]);
     expect(staffLayout(line(1.5, 0.5, 0.5, 1.5), FOUR).beams).toEqual([]);      // the eighths sit across beats

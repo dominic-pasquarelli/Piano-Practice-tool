@@ -1,4 +1,4 @@
-import { type Step, type TimeSignature, barBeats, beatStarts, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
+import { type Step, type TimeSignature, type Voice, barBeats, beatStarts, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 
 /**
@@ -6,12 +6,17 @@ import type { Hand } from '@ppt/fingering';
  * rest), so a rest, a bar line in the middle of a held note, and the tied half of that note each get a place of
  * their own, as in printed music. Pure, so it can be tested and reused; `Staff` and `describeStaff` draw and read
  * from it. Without a time signature there are no bars, rests or beams: one column a step.
+ *
+ * Each hand is one line of notes, or two where it plays two voices (`ExpectedNote.voice`): there each voice has its
+ * own notes, rests and beams, from the first note of either voice to the last note's end.
  */
 
 /** A hand's note at one column: the whole note, or one part of a note tied over a bar line. */
 export interface NotePart {
   step: number;
   hand: Hand;
+  /** Its voice, where its hand has two there. */
+  voice?: Voice;
   col: number;
   /** Its written length: up to the bar line for a note that crosses one. */
   beats: number;
@@ -22,6 +27,7 @@ export interface NotePart {
 /** A rest in one hand, within a bar. `step` is the step it falls in, for its colour. */
 export interface RestMark {
   hand: Hand;
+  voice?: Voice;
   col: number;
   beats: number;
   step: number;
@@ -30,6 +36,7 @@ export interface RestMark {
 /** A bar a hand plays nothing in: a whole rest, centred between two columns. */
 export interface WholeRest {
   hand: Hand;
+  voice?: Voice;
   from: number;
   to: number;
 }
@@ -48,11 +55,29 @@ export interface StaffLayout {
    * Notes shorter than a beat beamed together in a hand, a beat's worth at a time (a dotted quarter's in 6/8): the
    * steps they start, and each one's written length (a sixteenth has a second beam).
    */
-  beams: { hand: Hand; steps: number[]; beats: number[] }[];
+  beams: { hand: Hand; voice?: Voice; steps: number[]; beats: number[] }[];
 }
 
 const EPS = 1e-6;
 const HANDS: Hand[] = ['R', 'L'];
+
+/** A line of notes on a staff: a hand's only voice (`voice` 0), or one of its two. */
+interface Line { hand: Hand; voice: 0 | Voice }
+/** `voice` for a line's marks: absent for a hand's only voice. */
+const voiceOf = (l: Line): { voice?: Voice } => (l.voice ? { voice: l.voice } : {});
+
+/** Times from `a` to `b` that none of `spans` cover, as spans. `spans` are in order. */
+function outside(spans: [number, number][], a: number, b: number): [number, number][] {
+  const out: [number, number][] = [];
+  let t = a;
+  for (const [x, y] of spans) {
+    if (x >= b - EPS) break;
+    if (x > t + EPS) out.push([t, x]);
+    t = Math.max(t, y);
+  }
+  if (t < b - EPS) out.push([t, b]);
+  return out;
+}
 
 /**
  * `pickup`: beats before the first bar line (an upbeat, or anacrusis), when the music starts part way through a bar.
@@ -60,14 +85,18 @@ const HANDS: Hand[] = ['R', 'L'];
 export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): StaffLayout {
   const durs = steps.map((s) => s.dur), starts = beatStarts(durs), total = totalBeats(durs);
   const hands = HANDS.filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
-  const written = (s: Step, h: Hand): number | null => {
-    const n = s.expect.find((x) => x.hand === h);
+  const lines: Line[] = hands.flatMap((hand) => ([0, 1, 2] as const)
+    .filter((v) => v === 0 || steps.some((s) => s.expect.some((n) => n.hand === hand && n.voice === v)))
+    .map((voice) => ({ hand, voice })));
+  /** A line's note at a step, written so long (`beats`), or null if it has none there. */
+  const written = (s: Step, l: Line): number | null => {
+    const n = s.expect.find((x) => x.hand === l.hand && (x.voice ?? 0) === l.voice);
     return n ? n.beats ?? s.dur : null;
   };
   if (!time) {
-    const parts = steps.flatMap((s, i) => hands.flatMap((hand) => {
-      const beats = written(s, hand);
-      return beats == null ? [] : [{ step: i, hand, col: i, beats }];
+    const parts = steps.flatMap((s, i) => lines.flatMap((l) => {
+      const beats = written(s, l);
+      return beats == null ? [] : [{ step: i, hand: l.hand, ...voiceOf(l), col: i, beats }];
     }));
     return { cols: steps.map((_, i) => i), total: steps.length, bars: [], parts, rests: [], wholeRests: [], beams: [] };
   }
@@ -99,20 +128,27 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
   });
   const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t + EPS) i++; return i; };
 
-  // Each hand's notes in time, and the gaps between them, split at bar lines.
-  const pieces = hands.flatMap((hand) => {
-    const notes = steps.flatMap((s, i) => {
-      const beats = written(s, hand);
-      return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats, parts: split(starts[i], starts[i] + beats) }];
-    });
-    const gaps: [number, number][] = [];
-    let until = 0;
-    for (const n of notes) {
-      if (n.at > until + EPS) gaps.push([until, n.at]);
-      until = Math.max(until, n.end);
+  const notesOf = (l: Line) => steps.flatMap((s, i) => {
+    const beats = written(s, l);
+    return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats, parts: split(starts[i], starts[i] + beats) }];
+  });
+  /** Where a hand plays two voices: from the first note of either to the end of the last, run together. */
+  const twoVoices = (hand: Hand): [number, number][] => {
+    const spans: [number, number][] = [];
+    for (const n of [...notesOf({ hand, voice: 1 }), ...notesOf({ hand, voice: 2 })].sort((a, b) => a.at - b.at)) {
+      const last = spans[spans.length - 1];
+      if (last && n.at <= last[1] + EPS) last[1] = Math.max(last[1], n.end);
+      else spans.push([n.at, n.end]);
     }
-    if (until < total - EPS) gaps.push([until, total]);
-    return [{ hand, notes, gaps: gaps.flatMap(([a, b]) => splitRest(a, b)) }];
+    return spans;
+  };
+  // Each line's notes in time, and its gaps, split at bar lines: a hand's only voice rests where it has no notes and
+  // no two voices, each of two voices where it has no notes within them.
+  const pieces = lines.map((line) => {
+    const notes = notesOf(line), voiced = twoVoices(line.hand);
+    const within: [number, number][] = line.voice ? voiced : outside(voiced, 0, total);
+    const gaps = within.flatMap(([a, b]) => outside(notes.map((n): [number, number] => [n.at, n.end]), a, b));
+    return { line, notes, gaps: gaps.flatMap(([a, b]) => splitRest(a, b)) };
   });
 
   const times = [...starts, ...barTimes, ...pieces.flatMap((p) => [...p.gaps, ...p.notes.flatMap((n) => n.parts)].map(([a]) => a))].sort((a, b) => a - b)
@@ -121,15 +157,16 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
   const isBar = (t: number): boolean => Math.abs((t - pickup) / meter - Math.round((t - pickup) / meter)) < EPS;
 
   const parts: NotePart[] = [], rests: RestMark[] = [], wholeRests: WholeRest[] = [], beams: StaffLayout['beams'] = [];
-  for (const { hand, notes, gaps } of pieces) {
+  for (const { line, notes, gaps } of pieces) {
+    const { hand } = line, v = voiceOf(line);
     for (const n of notes) {
       n.parts.forEach(([a, b], k, all) => parts.push({
-        step: n.step, hand, col: col(a), beats: b - a, ...(k ? { tiedFrom: col(all[k - 1][0]) } : {}),
+        step: n.step, hand, ...v, col: col(a), beats: b - a, ...(k ? { tiedFrom: col(all[k - 1][0]) } : {}),
       }));
     }
     for (const [a, b] of gaps) {
-      if (isBar(a) && Math.abs(b - a - meter) < EPS) wholeRests.push({ hand, from: col(a), to: col(b) });
-      else rests.push({ hand, col: col(a), beats: b - a, step: stepAt(a) });
+      if (isBar(a) && Math.abs(b - a - meter) < EPS) wholeRests.push({ hand, ...v, from: col(a), to: col(b) });
+      else rests.push({ hand, ...v, col: col(a), beats: b - a, step: stepAt(a) });
     }
     // Beams: notes shorter than a beat that fill one pulse between them, one after another, none tied. Pulses are
     // counted from the bar lines, so a pickup moves them. A half-note pulse (2/2) that is not filled beams a quarter
@@ -139,7 +176,7 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
       const fill = inPulse.length > 1 && Math.abs(inPulse[0].at - from) < EPS
         && inPulse.every((n, k) => n.end - n.at < 1 - EPS && (k === 0 || Math.abs(n.at - inPulse[k - 1].end) < EPS))
         && Math.abs(inPulse[inPulse.length - 1].end - from - span) < EPS;
-      if (fill) beams.push({ hand, steps: inPulse.map((n) => n.step), beats: inPulse.map((n) => n.end - n.at) });
+      if (fill) beams.push({ hand, ...v, steps: inPulse.map((n) => n.step), beats: inPulse.map((n) => n.end - n.at) });
       return fill;
     };
     for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {

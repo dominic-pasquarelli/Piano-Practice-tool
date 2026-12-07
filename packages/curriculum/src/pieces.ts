@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Step, type TimeSignature, type VoiceNote, barBeats, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -76,6 +76,8 @@ export interface WrittenNote {
   /** Low to high. */
   notes: { pitch: SpelledPitch; midi: number; finger: Finger }[];
   marks: NoteMarks;
+  /** Which voice it is in, where the hand plays two at once: 1 the upper, 2 the lower. */
+  voice?: Voice;
 }
 
 export interface WrittenPart {
@@ -87,8 +89,8 @@ export interface WrittenPart {
 const EPS = 1e-9;
 /** LilyPond's lengths: 1 a whole note, 4 a quarter, 16 a sixteenth; a dot after it adds half. */
 const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
-/** A token: a chord in angle brackets with what follows it, or anything up to a space. */
-const TOKEN = /<[^>]*>\S*|\S+/g;
+/** A token: `<<` or `>>` (two voices), a chord in angle brackets with what follows it, or anything up to a space. */
+const TOKEN = /<<|>>|<[^<>]*>\S*|\S+/g;
 const HEAD = /^(<[^>]*>|[A-G](?:##|#|bb|b)?\d|r)(?::(16|1|2|4|8)(\.?))?(.*)$/;
 const LENGTH_TEXT = /^(16|1|2|4|8)(\.?)$/;
 const PITCH = /^([A-G](?:##|#|bb|b)?)(\d)(?:-([1-5]))?$/;
@@ -118,6 +120,11 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  * diminuendo, which ends at `\!` or the next dynamic. A chord is its notes in angle brackets, each with its own
  * finger: `<C3-5 E3-3 G3-1>:2`. A rest is `r`, with its length.
  *
+ * Two voices in one hand, each with its own rhythm, are written `<< upper // lower >>`, as LilyPond writes
+ * `<< { } \\ { } >>`: the upper voice (stems up), then the lower (stems down), each with its own rests, the same
+ * length and the same bar lines. A tie cannot cross into or out of them. Fingers follow one hand position: the lower
+ * voice starts from the position the upper started from, and after them the position is the upper voice's.
+ *
  * With an upbeat (`pickup` beats), the first bar line comes after it, and the last bar may be short by as much, as
  * printed music does.
  *
@@ -131,8 +138,11 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   let thumbStep = staffStep(pitchOf(t[1], t[2]));
   // `bar` is the bar's number as printed: an upbeat is bar 0.
   let at = 0, length = 1, bar = pickup > 0 ? 0 : 1, barStart = 0, tied = false;
+  // Two voices: which one is being read (0 outside them), where they started, and where the upper one ended.
+  let voice: 0 | Voice = 0;
+  let started = { at, bar, barStart, thumbStep }, upperEnd = started;
   const out: WrittenNote[] = [];
-  const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, ${bar ? `bar ${bar}` : 'the upbeat'}`;
+  const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, ${bar ? `bar ${bar}` : 'the upbeat'}${voice ? `, ${voice === 1 ? 'upper' : 'lower'} voice` : ''}`;
   const barLong = (): number => (bar === 0 ? pickup : barLength);
   const fingerAt = (step: number): number => (hand === 'R' ? 1 + step - thumbStep : 1 + thumbStep - step);
   const moveTo = (step: number, finger: number): void => { thumbStep = hand === 'R' ? step - (finger - 1) : step + (finger - 1); };
@@ -142,6 +152,27 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   const lastBarOk = (inBar: number): boolean =>
     Math.abs(inBar - barLong()) < EPS || (pickup > 0 && bar > 0 && Math.abs(inBar - (barLength - pickup)) < EPS);
   for (const [k, token] of tokens.entries()) {
+    if (token === '<<' || token === '//' || token === '>>') {
+      if (tied) throw new Error(`${where()}: a tie cannot run into or out of two voices`);
+      if (token === '<<') {
+        if (voice) throw new Error(`${where()}: two voices inside two voices`);
+        voice = 1;
+        started = { at, bar, barStart, thumbStep };
+      } else if (token === '//') {
+        if (voice !== 1) throw new Error(`${where()}: "//" outside << >>`);
+        upperEnd = { at, bar, barStart, thumbStep };
+        ({ at, bar, barStart, thumbStep } = started);
+        voice = 2;
+      } else {
+        if (voice !== 2) throw new Error(`${where()}: ">>" without "<<" and "//"`);
+        if (Math.abs(at - upperEnd.at) > EPS || bar !== upperEnd.bar) {
+          throw new Error(`${where()}: the voices are of different lengths (upper ${upperEnd.at - started.at} beats, lower ${at - started.at})`);
+        }
+        thumbStep = upperEnd.thumbStep;
+        voice = 0;
+      }
+      continue;
+    }
     if (token === '|') {
       const inBar = at - barStart;
       if (k === tokens.length - 1 ? !lastBarOk(inBar) : Math.abs(inBar - barLong()) > EPS) throw new Error(`${where()}: ${inBar} beats, not ${barLong()}`);
@@ -212,12 +243,14 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       if (prev.notes.map((n) => n.midi).join() !== notes.map((n) => n.midi).join()) throw new Error(`${where()}: a tie joins different notes`);
       prev.beats += length;
     } else {
-      out.push({ at, beats: length, bar, notes, marks });
+      out.push({ at, beats: length, bar, notes, marks, ...(voice ? { voice } : {}) });
     }
     tied = tie;
     at += length;
   }
   if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
+  if (voice) throw new Error(`${where()}: two voices with no ">>"`);
+  out.sort((a, b) => a.at - b.at);
   const inBar = at - barStart;
   if (inBar > EPS && !lastBarOk(inBar)) throw new Error(`${where()}: the last bar has ${inBar} beats, not ${barLong()}`);
   return { notes: out, beats: at };
@@ -246,7 +279,7 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
     at: n.at,
     beats: n.beats,
     step: {
-      expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch })),
+      expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch, ...(n.voice ? { voice: n.voice } : {}) })),
       dur: n.beats,
       label: n.notes.map((x) => noteName(x.pitch)).join(' '),
       detail: n.bar ? `Bar ${n.bar}` : 'Upbeat',
@@ -269,15 +302,18 @@ export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, playe
       if (n.marks.dynamic && !e.dynamics.some((d) => d.step === step)) e.dynamics.push({ step, mark: n.marks.dynamic });
     }
     if (!played.includes(hand)) continue;
-    let slur: number | null = null, pin: { from: number; kind: 'cresc' | 'dim' } | null = null;
+    // A slur is in one voice: each voice's own, opened and closed.
+    const slurs = new Map<number, number>();
+    let pin: { from: number; kind: 'cresc' | 'dim' } | null = null;
     for (const n of part.notes) {
-      const step = stepAt(n.at), m = n.marks;
+      const step = stepAt(n.at), m = n.marks, line = { hand, ...(n.voice ? { voice: n.voice } : {}) };
       if (pin && (m.hairpinEnd || m.dynamic)) { e.hairpins.push({ hand, from: pin.from, to: step, kind: pin.kind }); pin = null; }
       if (m.hairpinStart) pin = { from: step, kind: m.hairpinStart };
-      if (m.slurStart) slur = step;
-      if (m.slurEnd && slur != null) { e.slurs.push({ hand, from: slur, to: step }); slur = null; }
-      if (m.staccato) e.staccato.push({ hand, step });
-      if (m.accent) e.accents.push({ hand, step });
+      if (m.slurStart) slurs.set(n.voice ?? 0, step);
+      const from = slurs.get(n.voice ?? 0);
+      if (m.slurEnd && from != null) { e.slurs.push({ ...line, from, to: step }); slurs.delete(n.voice ?? 0); }
+      if (m.staccato) e.staccato.push({ ...line, step });
+      if (m.accent) e.accents.push({ ...line, step });
     }
   }
   e.dynamics.sort((a, b) => a.step - b.step);
@@ -333,16 +369,23 @@ export function pieceProblems(p: Piece): string[] {
     }
   }
   for (const [hand, w] of Object.entries(parts) as [Hand, WrittenPart][]) {
-    let slur = false, pin = false;
+    const slurs = new Set<number>();
+    let pin = false;
     for (const n of w.notes) {
       if (n.marks.slurStart && n.marks.slurEnd) problems.push(`${hand}: a slur starts and ends on one note in bar ${n.bar}`);
-      if (n.marks.slurStart) slur = true;
-      if (n.marks.slurEnd) slur = false;
+      if (n.marks.slurStart) slurs.add(n.voice ?? 0);
+      if (n.marks.slurEnd) slurs.delete(n.voice ?? 0);
       if (n.marks.hairpinEnd || n.marks.dynamic) pin = false;
       if (n.marks.hairpinStart) pin = true;
     }
-    if (slur) problems.push(`${hand}: a slur is never closed`);
+    if (slurs.size) problems.push(`${hand}: a slur is never closed`);
     if (pin) problems.push(`${hand}: a hairpin is never closed`);
+    // A hand's two voices never sound one key at once.
+    const voiced = w.notes.filter((n) => n.voice === 1);
+    for (const a of voiced) for (const b of w.notes.filter((n) => n.voice === 2)) {
+      const shared = a.notes.find((x) => b.notes.some((y) => y.midi === x.midi));
+      if (shared && a.at < b.at + b.beats - EPS && b.at < a.at + a.beats - EPS) problems.push(`${hand}: both voices on ${pitchName(shared.pitch)} in bar ${a.bar}`);
+    }
   }
   if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a CC BY source needs a credit and a link');
   return problems;

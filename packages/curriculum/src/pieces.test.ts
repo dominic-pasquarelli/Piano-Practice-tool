@@ -60,6 +60,38 @@ describe('the notation of a part', () => {
     expect(parsePart('G4:4 | C5:2. | C5:2. |', 'R', 'G4', 3, 1).beats).toBe(7);    // a whole last bar is fine too
   });
 
+  it('reads two voices in one hand, each with its own rhythm and rests, from one hand position', () => {
+    // Minuet in G, bar 25: over B2 a half and a quarter, the upper voice rests a beat, then holds D3. D3 is fingered
+    // from the position before the voices (thumb on G3), and so is C3 after them.
+    const part = parsePart('G3:2. | << r:4 D3:2 // B2:2-5 B2:4 >> | C3:2. |', 'L', 'G3', 3);
+    expect(part.notes.map((n) => [n.at, n.beats, n.voice ?? 0, n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join()])).toEqual([
+      [0, 3, 0, 'G3-1'], [3, 2, 2, 'B2-5'], [4, 2, 1, 'D3-4'], [5, 1, 2, 'B2-5'], [6, 3, 0, 'C3-5'],
+    ]);
+    // Bar lines may fall inside them; each voice must match the other.
+    expect(parsePart('<< D3:2. | E3 // B2:2 B2:4 | C3:2 C3:4 >> |', 'L', 'E3', 3).beats).toBe(6);
+    expect(() => parsePart('<< D3:2. // B2:2-5 >> |', 'L', 'G3', 3)).toThrow('Left hand, bar 1, lower voice: the voices are of different lengths (upper 3 beats, lower 2)');
+    expect(parsePart('<< D3:2 // B2:2-5 >> B2:4-5 |', 'L', 'G3', 3).beats).toBe(3);        // the voices may end inside a bar
+    expect(() => parsePart('<< D3:2.~ // B2:2.-5 >> | D3:2. |', 'L', 'G3', 3)).toThrow(/tie cannot run into or out of two voices/);
+    expect(() => parsePart('<< D3:2. // B2:2.-5 |', 'L', 'G3', 3)).toThrow(/no ">>"/);
+  });
+
+  it('plays two voices in one hand as steps, each note marked with its voice and held its own length', () => {
+    // Parts are read once for each piece: a new piece for each change.
+    const tune = (notes: string): Piece => ({
+      id: 'test-voices', title: 'Voices', composer: 'Test', stage: 4, key: 'G', mode: 'major', time: '3/4', bpm: 90,
+      parts: { L: { thumb: 'D3', notes } }, together: false, uses: [], source: { from: 'test', licence: 'Public domain' },
+    });
+    expect(pieceProblems(tune('<< r:4 D3:2-1( // B2:2-3 B2:4-3) >> |'))).toEqual(['L: a slur is never closed']);   // each voice closes its own
+    const both = tune('<< r:4 D3:2-1-. // B2:2-3( B2:4-3) >> |');
+    expect(pieceProblems(both)).toEqual([]);
+    const { steps, expression } = pieceMusic(both, 'L');
+    expect(steps.map((s) => [s.dur, s.expect.map((n) => `${n.midi}v${n.voice}${n.beats ? `+${n.beats}` : ''}`).join(' ')])).toEqual([
+      [1, '47v2+2'], [1, '50v1+2'], [1, '47v2'],
+    ]);
+    expect(expression).toMatchObject({ staccato: [{ hand: 'L', voice: 1, step: 1 }], slurs: [{ hand: 'L', voice: 2, from: 0, to: 2 }] });
+    expect(pieceProblems(tune('<< D3:2. // D3:2 B2:4 >> |'))).toEqual(['L: both voices on D3 in bar 1']);
+  });
+
   it('plays an upbeat as written: the exercise starts before the first bar line', () => {
     const tune: Piece = {
       id: 'test-upbeat', title: 'Upbeat', composer: 'Test', stage: 3, key: 'C', mode: 'major', time: '3/4', pickup: '4', bpm: 90,

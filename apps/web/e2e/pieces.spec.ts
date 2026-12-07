@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { playPages } from './marks';
+import { pageSteps, playPages } from './marks';
 import { expect, test } from './fixtures';
-import { fakeMidi } from './midi';
+import { fakeMidi, sendMidi } from './midi';
 
 /** Saved stage test results with these stages passed. */
 const passed = (stages: number[]) => JSON.stringify({
@@ -101,5 +101,32 @@ test.describe('Pieces', () => {
     // Cut time beams by the half note, or by the quarter when the eighths fill only that: bars 1 and 2 have a pair
     // each, bar 3 four and then two more before the page ends.
     await expect(page.locator('svg.staff line.beam')).toHaveCount(4);
+  });
+
+  test('a hand playing two voices: stems up and down, each voice its own rests, read out voice by voice', async ({ app, page }) => {
+    await fakeMidi(page);
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([4]));
+    await page.reload();
+    await app.screen('Pieces');
+    await page.getByRole('group', { name: 'Practise Minuet in G major' }).getByRole('button', { name: 'Left hand' }).click();
+    const staff = page.locator('svg.staff');
+    // Play a page at a time until bar 25, where the left hand has two voices.
+    for (let turns = 0; !/upper voice/.test((await staff.getAttribute('aria-label')) ?? ''); turns++) {
+      expect(turns).toBeLessThan(8);
+      const [, to] = ((await staff.getAttribute('aria-label')) ?? '').match(/Steps \d+ to (\d+) of/)!;
+      for (const notes of await pageSteps(page)) {
+        for (const n of notes) await sendMidi(page, [0x90, n, 80]);
+        for (const n of notes) await sendMidi(page, [0x80, n, 0]);
+      }
+      await expect(staff).toHaveAttribute('aria-label', new RegExp(`Steps ${Number(to) + 1} to`));
+    }
+    await expect(staff).toHaveAttribute('aria-label',
+      /B 3 \(lower voice\) \(upper voice rests\), D 4 \(upper voice\), B 3 \(lower voice\), C 4 \(lower voice\) \(upper voice rests\), E 4 \(upper voice\), C 4 \(lower voice\)/);
+    // The upper voice's stems go up, the lower voice's down.
+    const stems = async (voice: 1 | 2) => staff.locator(`g.v${voice} line.stem`).evaluateAll((ls) => ls.map((l) => Number(l.getAttribute('y2')) - Number(l.getAttribute('y1'))));
+    expect((await stems(1)).length).toBeGreaterThan(0);
+    expect((await stems(1)).every((d) => d < 0)).toBe(true);
+    expect((await stems(2)).every((d) => d > 0)).toBe(true);
+    await expect(staff.locator('g.v1 .restp')).not.toHaveCount(0);                  // the upper voice's rests, raised
   });
 });

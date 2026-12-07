@@ -7,7 +7,12 @@ export interface ExpectedNote extends FingeredNote {
   spelling: SpelledPitch;
   /** Its written length in beats, when it differs from its step's: held past it (a left-hand note under a moving tune, a note tied over a bar line) or cut short by a rest. */
   beats?: number;
+  /** Which of a hand's two voices it is in, where the hand plays two lines at once (a piece): 1 the upper, stems up; 2 the lower, stems down. */
+  voice?: Voice;
 }
+
+/** One of two voices in one hand: 1 the upper, 2 the lower. */
+export type Voice = 1 | 2;
 
 export interface Step {
   /** One note = sequence step, several = chord step. All must be down to complete the step. */
@@ -51,14 +56,14 @@ export type Dynamic = 'p' | 'mp' | 'mf' | 'f';
 export interface Expression {
   /** A dynamic from a step on, until the next one. */
   dynamics: { step: number; mark: Dynamic }[];
-  /** Legato: a hand's notes from one step to another under one slur, each held until the next is played. */
-  slurs: { hand: Hand; from: number; to: number }[];
+  /** Legato: a hand's notes from one step to another under one slur, each held until the next is played. In a hand of two voices, `voice` says whose. */
+  slurs: { hand: Hand; voice?: Voice; from: number; to: number }[];
   /** Staccato: a hand's note at a step, played short. */
-  staccato: { hand: Hand; step: number }[];
+  staccato: { hand: Hand; voice?: Voice; step: number }[];
   /** Crescendo (getting louder) or diminuendo (getting softer) over a hand's notes from one step to another. */
   hairpins: { hand: Hand; from: number; to: number; kind: 'cresc' | 'dim' }[];
   /** Accents: a hand's note at a step, played harder than the notes around it. */
-  accents: { hand: Hand; step: number }[];
+  accents: { hand: Hand; voice?: Voice; step: number }[];
 }
 
 export type Mode = 'wait' | 'tempo';

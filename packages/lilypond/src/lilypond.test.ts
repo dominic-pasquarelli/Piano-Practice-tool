@@ -24,11 +24,15 @@ describe('reading LilyPond', () => {
     expect(notes("\\relative c' { \\time 2/4 <g' b d>4 c }")).toBe('<G4 B4 D5>:4 C5 |');
   });
 
-  it('plays voices of one rhythm as chords, and voices of different rhythms as one line, saying where', () => {
+  it('plays voices of one rhythm as chords, and keeps two of different rhythms as two, the higher one the upper', () => {
     expect(notes("\\relative c' { \\time 3/4 << { <b d>2 } \\\\ { g2 } >> a4 }")).toBe('<G3 B3 D4>:2 A3:4 |');
-    const two = "\\relative c' { \\time 3/4 g2. | << { r4 d'2 } \\\\ { b2 b4 } >> }";
-    expect(notes(two)).toBe('G3:2. | B3:4 D4 B3 |');
-    expect(changes(two)).toEqual(['two voices played as one line: bar 2']);
+    // Minuet in G, bar 25: the lower voice written first, as the edition has it; each voice starts with its length.
+    const two = "\\relative c' { \\time 3/4 g2. | << { b2 b4 } { r4 d2 } >> | c,2. | << { r4 e2 ~ | e8 d c2 } \\\\ { c2. ~ | c2. } >> }";
+    expect(notes(two)).toBe('G3:2. | << r:4 D4:2 // B3:2 B3:4 >> | C3:2. | << r:4 E3:2~ | E3:8 D3 C3:2 // C3:2.~ | C3 >> |');
+    expect(changes(two)).toEqual([]);
+    // Three voices are played as one line.
+    const three = "\\relative c' { \\time 3/4 << { g'2. } \\\\ { r4 e2 } \\\\ { c2 c4 } >> }";
+    expect([notes(three), changes(three)]).toEqual(['<C4 G4>:4 E4 C4 |', ['more than two voices played as one line: bar 1']]);
   });
 
   it('reads an upbeat, and a repeat\'s second half starting with one, played through once', () => {

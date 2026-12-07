@@ -4,13 +4,13 @@ import type { LyEvent, LyMarks, LyMusic, LyNotice, LyPitch } from './read';
  * Writing read LilyPond in the app's piece notation (`parsePart` in @ppt/curriculum): one hand's part, bar by bar.
  * Notes that cross a bar line are split and tied, slurs and ties that do not close are dropped, dynamics the app
  * does not judge are brought to the nearest it does, and everything changed is listed with its bar, for the piece's
- * notes on how it was set.
+ * notes on how it was set. Two voices in the hand are written `<< upper // lower >>`.
  */
 
 export interface WrittenText {
   /** The part, bars separated by `|`. */
   notes: string;
-  /** Its bars, each as text: for printing a few to a line. */
+  /** Its bars, each as text: for printing a few to a line. Two voices across a bar line stay in one. */
   bars: string[];
   /** What was left out or changed, by kind, with the bars: "ornaments left out: bars 3, 5". */
   changes: string[];
@@ -49,7 +49,7 @@ export function barAt(music: LyMusic, at: number): number {
 
 type ChangeKind = LyNotice['kind'] | 'tie' | 'slur' | 'dynamic' | 'sforzando' | 'short';
 const KIND_TEXT: Record<ChangeKind, string> = {
-  ornament: 'ornaments left out', 'grace note': 'grace notes left out', 'two voices': 'two voices played as one line',
+  ornament: 'ornaments left out', 'grace note': 'grace notes left out', voices: 'more than two voices played as one line',
   tuplet: 'tuplets (not writable here)', repeat: 'repeats played once', 'bar check': 'bar checks that failed',
   'time change': 'time changes left out', partial: 'a mid-piece upbeat that does not fit', 'unknown command': 'commands not read',
   tie: 'ties to a different note dropped', slur: 'slurs that did not close dropped', dynamic: 'dynamics brought to p, mp, mf or f',
@@ -71,11 +71,10 @@ export function writePart(music: LyMusic): WrittenText {
 
   // Bar lines: after the upbeat, then every bar.
   const lines: number[] = [];
-  const end = events.length ? events[events.length - 1].at + events[events.length - 1].beats : 0;
+  const end = Math.max(0, ...events.map((e) => e.at + e.beats));
   for (let at = music.pickup > EPS ? music.pickup : barLen; at < end - EPS; at += barLen) lines.push(at);
 
-  const bars: string[][] = [[]];
-  let length = 0, line = 0;
+  let length = 0;
   const token = (ev: LyEvent, beats: number, text: string, first: boolean, tie: boolean): string => {
     let out = ev.pitches.length === 0 ? 'r' : ev.pitches.length === 1 ? pitchText(ev.pitches[0])
       : `<${[...ev.pitches].sort((a, b) => a.octave * 7 + a.letter - (b.octave * 7 + b.letter) || a.alter - b.alter).map((p) => pitchText(p) + (p.finger ? `-${p.finger}` : '')).join(' ')}>`;
@@ -84,23 +83,58 @@ export function writePart(music: LyMusic): WrittenText {
     if (tie) out += '~';
     return out;
   };
-  for (const ev of events) {
-    // Cut at each bar line it crosses, then into lengths that can be written.
-    let at = ev.at, first = true;
-    const stop = ev.at + ev.beats;
-    while (at < stop - EPS) {
-      while (line < lines.length && lines[line] <= at + EPS) { bars.push([]); line++; }
-      const cut = Math.min(stop, lines[line] ?? Infinity);
-      const parts = asWritten(cut - at);
-      for (const [k, [beats, text]] of parts.entries()) {
-        const last = cut >= stop - EPS && k === parts.length - 1;
-        bars[bars.length - 1].push(token(ev, beats, text, first, ev.pitches.length > 0 && (!last || !!ev.tie)));
-        first = false;
+  /**
+   * One line of events (the hand's, or one of its voices') as tokens, with `|` at each bar line it passes from `line`,
+   * the first bar line not yet written: each event cut at the bar lines it crosses, then into lengths that can be
+   * written. Returns the next bar line not written.
+   */
+  const write = (evs: LyEvent[], out: string[], line: number): number => {
+    for (const ev of evs) {
+      let at = ev.at, first = true;
+      const stop = ev.at + ev.beats;
+      while (at < stop - EPS) {
+        for (; line < lines.length && lines[line] <= at + EPS; line++) if (out.length && out[out.length - 1] !== '|') out.push('|');
+        const cut = Math.min(stop, lines[line] ?? Infinity);
+        const parts = asWritten(cut - at);
+        for (const [k, [beats, text]] of parts.entries()) {
+          const last = cut >= stop - EPS && k === parts.length - 1;
+          out.push(token(ev, beats, text, first, ev.pitches.length > 0 && (!last || !!ev.tie)));
+          first = false;
+        }
+        at = cut;
       }
-      at = cut;
     }
+    return line;
+  };
+  const tokens: string[] = [];
+  let line = 0;
+  for (let k = 0; k < events.length;) {
+    if (!events[k].voice) { line = write([events[k]], tokens, line); k++; continue; }
+    // Two voices, from the first event of the upper to the last of the lower: bar lines before them written outside.
+    let j = k;
+    while (j < events.length && events[j].voice) j++;
+    const both = events.slice(k, j), from = Math.min(...both.map((e) => e.at)), to = Math.max(...both.map((e) => e.at + e.beats));
+    for (; line < lines.length && lines[line] <= from + EPS; line++) if (tokens.length && tokens[tokens.length - 1] !== '|') tokens.push('|');
+    // Each voice, and what comes after them, starts with its length written, for whoever reads it.
+    tokens.push('<<');
+    length = 0;
+    write(both.filter((e) => e.voice === 1), tokens, line);
+    tokens.push('//');
+    length = 0;
+    write(both.filter((e) => e.voice === 2), tokens, line);
+    tokens.push('>>');
+    length = 0;
+    while (line < lines.length && lines[line] < to - EPS) line++;
+    k = j;
   }
-  const barTexts = bars.filter((b) => b.length).map((b) => b.join(' '));
+  // Bars: split at the bar lines outside two voices.
+  const barTexts: string[] = [];
+  let bar: string[] = [], depth = 0;
+  for (const t of tokens) {
+    depth += t === '<<' ? 1 : t === '>>' ? -1 : 0;
+    if (t === '|' && !depth) { barTexts.push(bar.join(' ')); bar = []; } else bar.push(t);
+  }
+  if (bar.length) barTexts.push(bar.join(' '));
   return {
     notes: barTexts.map((b) => `${b} |`).join(' '),
     bars: barTexts,
@@ -130,7 +164,7 @@ function sixteenths(music: LyMusic, events: LyEvent[], change: (kind: ChangeKind
     let j = k;
     while (j < events.length && events[j].beats < 0.25 - EPS) j++;
     const run = events.slice(k, j), short = 0.25 * run.length - run.reduce((a, e) => a + e.beats, 0), before = events[k - 1];
-    if (before.beats - short < 0.25 - EPS) throw new Error(`Bar ${barAt(music, before.at)}: notes shorter than a sixteenth, with no room before them`);
+    if (before.voice !== events[k].voice || before.beats - short < 0.25 - EPS) throw new Error(`Bar ${barAt(music, before.at)}: notes shorter than a sixteenth, with no room before them`);
     before.beats -= short;
     for (const [i, e] of run.entries()) { e.at = before.at + before.beats + 0.25 * i; e.beats = 0.25; }
     change('short', before.at);
@@ -139,28 +173,33 @@ function sixteenths(music: LyMusic, events: LyEvent[], change: (kind: ChangeKind
   return events;
 }
 
-/** Ties to the same notes only, slurs that open and close, hairpins closed, dynamics the app judges. */
+/**
+ * Ties to the same notes in the same voice only (never into or out of two voices), slurs that open and close in one
+ * voice, hairpins closed, dynamics the app judges.
+ */
 function tidyMarks(events: LyEvent[], change: (kind: ChangeKind, at: number) => void): LyEvent[] {
-  let slur: LyEvent | null = null, pin = false;
+  const slurs = new Map<number, LyEvent>();
+  let pin = false;
   const notes = events.filter((e) => e.pitches.length);
   for (const [k, e] of events.entries()) {
     if (e.tie) {
       const next = events[k + 1];
-      if (!next || !next.pitches.length || !samePitches(next.pitches, e.pitches)) { delete e.tie; change('tie', e.at); }
+      if (!next || !next.pitches.length || next.voice !== e.voice || !samePitches(next.pitches, e.pitches)) { delete e.tie; change('tie', e.at); }
     }
     const m = e.marks;
     if (m.dynamic && !JUDGED.has(m.dynamic)) {
       if (SFORZANDO.has(m.dynamic)) { m.accent = true; change('sforzando', e.at); delete m.dynamic; }
       else { m.dynamic = NEAREST[m.dynamic] ?? 'mf'; change('dynamic', e.at); }
     }
+    const v = e.voice ?? 0, open = slurs.get(v);
     if (m.slurStart && m.slurEnd) { delete m.slurStart; delete m.slurEnd; change('slur', e.at); }
     if (m.slurEnd) {
-      if (slur) slur = null;
+      if (open) slurs.delete(v);
       else { delete m.slurEnd; change('slur', e.at); }
     }
     if (m.slurStart) {
-      if (slur) { delete slur.marks.slurStart; change('slur', slur.at); }
-      slur = e;
+      if (slurs.get(v)) { delete slurs.get(v)!.marks.slurStart; change('slur', slurs.get(v)!.at); }
+      slurs.set(v, e);
     }
     if (m.hairpinEnd && !pin) delete m.hairpinEnd;
     if (m.hairpinEnd || m.dynamic) pin = false;
@@ -169,7 +208,7 @@ function tidyMarks(events: LyEvent[], change: (kind: ChangeKind, at: number) => 
       pin = true;
     }
   }
-  if (slur) { delete slur.marks.slurStart; change('slur', slur.at); }
+  for (const s of slurs.values()) { delete s.marks.slurStart; change('slur', s.at); }
   if (pin && notes.length) notes[notes.length - 1].marks.hairpinEnd = true;
   return events;
 }

@@ -142,7 +142,7 @@ export const PIECES: Piece[] = [
         notes: '<G3 B3 D4>:2 A3:4 | B3:2. | C4 | B3 | A3 | G3 | D4:4 B3 G3 | D4 D3:8-5 C4-1 B3 A3 |'
           + ' B3:2-3 A3:4 | G3 B3 G3 | C4:2. | B3:4 C4:8 B3 A3 G3 | A3:2 F#3:4-5 | G3:2 B3:4 | C4 D4-1 D3-5 | G3:2-1 G2:4-5 |'
           + ' G3:2.-1 | F#3 | E3:4 G3 E3 | A3:2-1 A2:4-5 | A3:2.-4 | B3:4 D4 C#4 | D4 F#3-5 A3 | D4-1 D3-5 C4-1 |'
-          + ' B3-3 D4 B3 | C4 E4-1 C4 | B3-2 A3 G3 | D4:2-1 r:4 | D3:2-5 F#3:4 | E3 G3 F#3 | G3-1 B2-5 D3 | G3-1 D3 G2-5 |',
+          + ' << r:4 D4:2-1 | r:4 E4:2-1 // B3:2-3 B3:4 | C4:2 C4:4 >> | B3:4-2 A3 G3 | D4:2-1 r:4 | << r:4 r F#3-3 // D3:2.-5 >> | E3:4 G3 F#3 | G3-1 B2-5 D3 | G3-1 D3 G2-5 |',
       },
     },
     together: true, uses: ['scale.updown', 'diatonic'],
@@ -151,7 +151,7 @@ export const PIECES: Piece[] = [
       url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.ly', licence: 'Public domain',
     },
     about: 'Long thought to be by Bach, it was written by the Dresden organist Christian Petzold and copied into the notebook Bach gave his wife. Its chords are the key\'s own: G, C and D. The right hand moves like a scale, the thumb passing under and the fingers crossing over: play the fingers marked.',
-    changes: ['The ornaments (mordents in bars 3, 5, 11 and 13, a trill in bar 30) and the grace note in bar 8 are left out.', 'Each half is played once, not repeated.', 'Bars 25, 26 and 29 of the left hand are written in two voices; they are played as one line.'],
+    changes: ['The ornaments (mordents in bars 3, 5, 11 and 13, a trill in bar 30) and the grace note in bar 8 are left out.', 'Each half is played once, not repeated.'],
   },
 
   // Stage 5: its partner in G minor, travelling to B flat major and back: chords that lead from key to key.

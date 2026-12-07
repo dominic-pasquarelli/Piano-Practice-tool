@@ -135,6 +135,23 @@ describe('touch', () => {
     expect(judgeTouch(ex, log.notes, null).accents).toEqual({ right: 0, of: 2, missed: [2] });
   });
 
+  it('judges a mark in one of a hand\'s two voices on that voice\'s note', () => {
+    // The lower voice holds B2 for two beats; over it the upper voice plays G3 staccato, then A3 and B3 under a slur.
+    const note = (midi: number, voice: 1 | 2, beats?: number) => ({ midi, hand: 'L' as const, finger: 1 as const, spelling: spellMidi(midi), voice, ...(beats ? { beats } : {}) });
+    const steps: Step[] = [
+      { expect: [note(47, 2, 2), note(55, 1)], dur: 1, label: '' },
+      { expect: [note(57, 1)], dur: 1, label: '' },
+      { expect: [note(59, 1)], dur: 1, label: '' },
+    ];
+    const ex: Exercise = { ...tune(MARKS), steps, expression: { dynamics: [], slurs: [{ hand: 'L', voice: 1, from: 1, to: 2 }], staccato: [{ hand: 'L', voice: 1, step: 0 }], hairpins: [], accents: [] } };
+    const log = new TouchLog();
+    log.keyDown(47, 0, 0.6); log.keyDown(55, 0, 0.6); log.stepHit(0, [47, 55]); log.keyUp(55, 150);
+    log.keyDown(57, 500, 0.6); log.stepHit(1, [57]);
+    log.keyDown(59, 1000, 0.6); log.stepHit(2, [59]); log.keyUp(57, 1010); log.keyUp(47, 1100); log.keyUp(59, 1400);
+    const r = judgeTouch(ex, log.notes, null);
+    expect([r.staccato, r.legato]).toEqual([{ right: 1, of: 1, missed: [] }, { right: 1, of: 1, missed: [] }]);   // B2 held long is not the staccato note
+  });
+
   it('logs a key held on into a later step once, as the note it was played as', () => {
     const log = new TouchLog();
     log.keyDown(48, 0, 0.7);
