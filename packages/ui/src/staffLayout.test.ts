@@ -94,6 +94,23 @@ describe('staffLayout', () => {
     ]);
   });
 
+  it('beams the short notes after a rest within a beat, and those before one', () => {
+    // r8 G16 C16 | E G C E: Bach's Prelude in C. Then G8 A16 r16.
+    const s = [step(0.5), ...[67, 72, 76, 67, 72, 76].map((m) => step(0.25, note(m))), step(0.5, note(67)), step(0.25, note(69)), step(0.25), step(1, note(72))];
+    expect(staffLayout(s, FOUR).beams).toEqual([
+      { hand: 'R', steps: [1, 2], beats: [0.25, 0.25] },
+      { hand: 'R', steps: [3, 4, 5, 6], beats: [0.25, 0.25, 0.25, 0.25] },
+      { hand: 'R', steps: [7, 8], beats: [0.5, 0.25] },
+    ]);
+  });
+
+  it('ties a note where its notation does, when that adds up to its length', () => {
+    // r16 E4 8.~ E4 4: the dotted eighth to the beat, then a quarter (not a dotted quarter and a sixteenth).
+    const s = (tied: number[]): Step[] => [step(0.25), step(1.75, { ...note(64), tied }), step(2, note(67))];
+    expect(staffLayout(s([0.75, 1]), FOUR).parts.filter((p) => p.step === 1).map((p) => [p.col, p.beats, p.tiedFrom])).toEqual([[1, 0.75, undefined], [2, 1, 1]]);
+    expect(staffLayout(s([1, 1]), FOUR).parts.filter((p) => p.step === 1).map((p) => [p.col, p.beats, p.tiedFrom])).toEqual([[1, 1.5, undefined], [2, 0.25, 1]]);
+  });
+
   it('groups a triplet\'s three notes under one beam and one 3, against the other hand\'s quarter', () => {
     const third = 1 / 3;
     // 2/4: right hand A B C as a triplet, then D; left hand a quarter and a quarter.

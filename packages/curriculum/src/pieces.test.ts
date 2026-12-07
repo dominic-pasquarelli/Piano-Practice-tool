@@ -30,6 +30,9 @@ describe('the notation of a part', () => {
     expect(part.notes[3].marks).toEqual({ accent: true });
     expect(part.notes[6].marks).toEqual({ dynamic: 'f' });
     expect(part.beats).toBe(12);
+    // A tied note keeps its written notes' lengths, for the staff; its steps carry them.
+    expect(part.notes.map((n) => n.tied)).toEqual([undefined, [2, 1], undefined, undefined, undefined, undefined, undefined]);
+    expect(partVoice(part, 'R')[1].step.expect[0].tied).toEqual([2, 1]);
   });
 
   it('reads triplets, three in the time of two, in groups that fill a beat or half a beat', () => {

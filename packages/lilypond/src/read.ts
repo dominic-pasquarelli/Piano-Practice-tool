@@ -6,7 +6,7 @@
  *
  * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`), and
  * English and German ones when the file says so; lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
- * staccato, accents, fingering, dynamics and hairpins; the sustain pedal; `\partial`; `\repeat` (played through once, or unfolded);
+ * staccato, accents, fingering, dynamics and hairpins; the sustain pedal; `\transpose`; `\partial`; `\repeat` (played through once, or unfolded);
  * `\grace` and its kin, put before the note after them; `\trill`, `\prall`, `\mordent` and `\turn`; `<< >>` voices;
  * tuplets, scaled; and commands that only change how the page looks.
  */
@@ -163,8 +163,16 @@ class Scanner {
     this.i++;
     while ('\'`#$'.includes(this.s[this.i])) this.i++;
     if (this.s[this.i] === '(') this.group('(', ')');
-    else if (this.s[this.i] === '"') this.string(true);
+    else if (this.s[this.i] === '"') { this.i++; this.string(true); }
     else this.i += /^[^\s{}()<>]*/.exec(this.s.slice(this.i))![0].length;
+  }
+
+  /** What a command takes: a markup, a string, a Scheme value, or a word or number. */
+  value(): void {
+    if (this.take(/^\\markup/)) this.markup();
+    else if (this.at('"')) this.string();
+    else if (this.at('#')) this.scheme();
+    else this.take(/^[A-Za-z0-9.'-]+/);
   }
 
   /** A markup: commands and their Scheme values, then one braced group, string or word. */
@@ -173,7 +181,7 @@ class Scanner {
       this.space();
       const c = this.s[this.i];
       if (c === '\\') this.take(/^\\[a-zA-Z-]+/);
-      else if (c === '#') this.scheme();
+      else if (c === '#') { const text = this.s[this.i + 1] === '"'; this.scheme(); if (text) return; }    // #"…" is the text itself
       else if (c === '{') return this.group('{', '}');
       else if (c === '"') return this.string();
       else { this.take(/^[^\s{}]+/); return; }
@@ -199,6 +207,8 @@ interface State {
   /** Marks written on a rest, for the note after it. */
   pending: LyMarks;
   music: LyMusic;
+  /** Inside `\transpose`: how far every pitch moves, in letters and in half steps. */
+  shift?: { letters: number; semitones: number };
 }
 
 const stepOf = (p: LyPitch): number => p.octave * 7 + p.letter;
@@ -239,7 +249,19 @@ const notice = (st: State, kind: LyNotice['kind'], what?: string, at = st.pos): 
   st.music.notices.push({ kind, at, ...(what ? { what } : {}) });
 };
 
-function emit(st: State, pitches: LyPitch[], beats: number, spacer = false): void {
+/** Half steps above C of each letter, C to B. */
+const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+const semitoneOf = (p: LyPitch): number => p.octave * 12 + NATURAL[p.letter] + p.alter;
+
+/** A pitch moved by an interval, spelled by its letters: C moved up a major third is E, not F flat. */
+function shifted(p: LyPitch, by: { letters: number; semitones: number }): LyPitch {
+  const step = stepOf(p) + by.letters, letter = ((step % 7) + 7) % 7, octave = Math.floor(step / 7);
+  const plain = { letter, alter: 0, octave };
+  return { ...p, letter, octave, alter: semitoneOf(p) + by.semitones - semitoneOf(plain) };
+}
+
+function emit(st: State, written: LyPitch[], beats: number, spacer = false): void {
+  const pitches = st.shift ? written.map((p) => shifted(p, st.shift!)) : written;
   if (st.grace) {
     st.last = { at: st.pos, beats: 0, pitches, marks: {}, grace: true, ...(st.grace === 'slash' ? { slash: true } : {}) };
     st.events.push(st.last);
@@ -308,6 +330,19 @@ function command(sc: Scanner, st: State, name: string): void {
       return;
     }
     case 'absolute': st.ref = null; item(sc, st); return;
+    case 'transpose': {
+      // Two pitches, as written outside \relative: the music after them moves by the interval from the first to the second.
+      const ref = st.ref;
+      st.ref = null;
+      const from = readNote(sc, st), to = readNote(sc, st);
+      st.ref = ref;
+      if (!from || !to) throw new Error(`\transpose without two pitches, ${sc.here()}`);
+      const was = st.shift, by = { letters: stepOf(to) - stepOf(from), semitones: semitoneOf(to) - semitoneOf(from) };
+      st.shift = was ? { letters: was.letters + by.letters, semitones: was.semitones + by.semitones } : by;
+      item(sc, st);
+      st.shift = was;
+      return;
+    }
     case 'clef': if (sc.at('"')) sc.string(); else sc.take(/^[a-zA-Z_^0-9-]+/); return;
     case 'key': {
       const k = sc.take(st.names.re), mode = sc.take(/^\\([a-z]+)/);
@@ -420,6 +455,11 @@ function command(sc: Scanner, st: State, name: string): void {
     }
     case 'mark': if (sc.take(/^\\markup/)) sc.markup(); else if (sc.at('"')) sc.string(); else if (sc.at('#')) sc.scheme(); else sc.take(/^\\default|^\d+/); return;
     case 'markup': sc.markup(); return;
+    // A finger as a command: a number is a finger; a markup (a change of finger on a held key, "1~5") is only for the page.
+    case 'finger': { const d = sc.take(/^#?(\d)(?![\d~])/); if (d) mark(st, 'finger', Number(d[1])); else sc.value(); return; }
+    // How the next mark looks (`\tweak #'stencil ##f \mp`) or a slur's shape (`\shape #'(…) Slur`): only for the page.
+    case 'tweak': if (sc.at('#')) sc.scheme(); else sc.take(/^[A-Za-z.-]+/); sc.value(); return;
+    case 'shape': sc.value(); sc.take(/^[A-Z][A-Za-z.]*/); return;
     case 'barNumberCheck': if (sc.at('#')) sc.scheme(); return;
     case 'rest': {
       // A rest placed at a pitch: the note before it was a rest.
@@ -549,9 +589,11 @@ function chord(sc: Scanner, st: State): void {
     if (first === null) first = st.ref;
     // What may follow a note inside a chord: a finger above, below or either side; articulations and other marks, as on
     // the whole chord (a fermata only changes the page); a tie, kept when every note of the chord has one.
-    for (let m; (m = sc.take(/^[-^_](\d)|^[-^_][.>^!_+-]|^\\fermata|^[-^_]?~/));) {
+    // A finger written out (`\finger "1~5"`, a change of finger on a held key) is only for the page.
+    for (let m; (m = sc.take(/^[-^_](\d)|^[-^_][.>^!_+-]|^\\fermata|^[-^_]?~|^[-^_]?\\finger\b/));) {
       if (m[1]) p.finger = Number(m[1]);
       else if (m[0].endsWith('~')) tied++;
+      else if (m[0].endsWith('finger')) sc.value();
     }
     pitches.push(p);
   }
@@ -631,12 +673,17 @@ function item(sc: Scanner, st: State): boolean {
 
 /**
  * One staff's music: the expression after `name =` in a .ly file (see `lyVariable`), or any music expression.
- * Throws, saying where, on what it cannot read.
+ * `settings`: music read first, each for its key, time and upbeat only, as a file's `global = { \key g \major \time 3/4 }`
+ * is put before each staff. Throws, saying where, on what it cannot read.
  */
-export function readLy(text: string, language: LyLanguage = 'nederlands'): LyMusic {
-  const sc = new Scanner(text);
+export function readLy(text: string, language: LyLanguage = 'nederlands', settings: string[] = []): LyMusic {
   const music: LyMusic = { time: { top: 4, bottom: 4 }, pickup: 0, events: [], notices: [] };
   const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music };
+  for (const s of settings) item(new Scanner(s), st);
+  Object.assign(st, { ref: null, length: 1, pos: 0, events: [], pending: {} });
+  music.notices = [];
+  music.events = st.events;
+  const sc = new Scanner(text);
   item(sc, st);
   music.events = placeGraces(st, st.events);
   while (music.events.length && music.events[music.events.length - 1].spacer) music.events.pop();

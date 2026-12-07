@@ -19,7 +19,7 @@ test.describe('Pieces', () => {
     const credits = page.locator('.credits');
     await expect(credits).toContainText('Joy to the World: The hymn tune "Antioch" (1839), from the Mutopia Project edition');
     const links = credits.getByRole('link', { name: 'source' });
-    await expect(links).toHaveCount(16);                                           // Joy to the World, four famous openings and the eleven real pieces
+    await expect(links).toHaveCount(17);                                           // Joy to the World, four famous openings and the twelve real pieces
     for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^https:\/\/www\.mutopiaproject\.org\//);
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);

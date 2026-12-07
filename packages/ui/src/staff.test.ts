@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { fitMark, graceOffsets, ornamentPath, secondOffsets, signaturePositions, staffPage, tupletPart, wedgeOpen } from './Staff';
+import type { ExpectedNote, Step } from '@ppt/exercise-engine';
+import { spellMidi, staffStep } from '@ppt/theory';
+import { fitMark, graceOffsets, ornamentPath, secondOffsets, signaturePositions, staffPage, staffSpacing, tupletPart, wedgeOpen } from './Staff';
+import { staffLayout } from './staffLayout';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -87,5 +90,19 @@ describe('ornamentPath', () => {
     expect(ornamentPath('mordent', 50, 20).startsWith(ornamentPath('prall', 50, 20))).toBe(true);
     expect(ornamentPath('mordent', 50, 20)).toContain('M50,15 L50,25');
     expect(ornamentPath('turn', 50, 20)).toMatch(/^M42,21 C/);
+  });
+});
+
+describe('staffSpacing', () => {
+  const note = (midi: number, hand: 'R' | 'L', more: Partial<ExpectedNote> = {}): ExpectedNote => ({ midi, hand, finger: 1, spelling: spellMidi(midi), ...more });
+  const posOf = (n: ExpectedNote, h: 'R' | 'L'): number => staffStep(n.spelling) - (h === 'R' ? 30 : 18);
+  const spacing = (steps: Step[]): number => staffSpacing(steps, staffLayout(steps, { top: 4, bottom: 4 }), posOf);
+  it('keeps the usual distance when the hands stay apart', () => {
+    expect(spacing([{ expect: [note(72, 'R'), note(52, 'L')], dur: 4, label: '' }])).toBe(104);
+  });
+  it('moves the bass staff down where a beam under the treble meets a stem up from above the bass', () => {
+    // E5 G4 C5 E5 in sixteenths, stems down to 19px under the treble; the left hand's E4 stem up, 49px over the bass.
+    const steps: Step[] = [76, 67, 72, 76].map((m, i) => ({ expect: [note(m, 'R'), ...(i ? [] : [note(64, 'L', { voice: 1, beats: 1 })])], dur: 0.25, label: '' }));
+    expect(spacing(steps)).toBe(40 + 19 + 49 + 8);
   });
 });

@@ -588,6 +588,52 @@ export const PIECES: Piece[] = [
     about: 'Marked Spiritoso: with spirit. It is in cut time, two half-note beats a bar, so count in two. The first idea is a C major chord broken up; the second runs up the G major scale. In the middle the music turns to C minor, then the opening comes back an octave lower.',
     changes: ['Each half is played once, not repeated.'],
   },
+  // Stage 8: the whole Prelude as Bach wrote it: each bar's figure twice, in sixteenths, with the coda.
+  {
+    id: 'prelude-c-bwv846', title: 'Prelude in C major, BWV 846', composer: 'Johann Sebastian Bach', stage: 8, key: 'C', mode: 'major', time: '4/4', bpm: 60,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: 'r:8 G4:16-1 C5-3 E5-5 G4-1 C5-3 E5-5 r:8 G4:16-1 C5-3 E5-5 G4-1 C5-3 E5-5 | r:8 A4:16-1 D5-3 F5-5 A4-1 D5-3 F5-5 r:8 A4:16-1 D5-3 F5-5 A4-1 D5-3 F5-5 |'
+          + ' r:8 G4:16-1 D5-3 F5-5 G4-1 D5-3 F5-5 r:8 G4:16-1 D5-3 F5-5 G4-1 D5-3 F5-5 | r:8 G4:16-1 C5-3 E5-5 G4-1 C5-3 E5-5 r:8 G4:16-1 C5-3 E5-5 G4-1 C5-3 E5-5 |'
+          + ' r:8 A4:16-1 E5-3 A5-5 A4-1 E5-3 A5-5 r:8 A4:16-1 E5-3 A5-5 A4-1 E5-3 A5-5 | r:8 F#4:16-1 A4-2 D5-5 F#4-1 A4-2 D5-5 r:8 F#4:16-1 A4-2 D5-5 F#4-1 A4-2 D5-5 |'
+          + ' r:8 G4:16-1 D5-3 G5-5 G4-1 D5-3 G5-5 r:8 G4:16-1 D5-3 G5-5 G4-1 D5-3 G5-5 | r:8 E4:16-1 G4-2 C5-5 E4-1 G4-2 C5-5 r:8 E4:16-1 G4-2 C5-5 E4-1 G4-2 C5-5 |'
+          + ' r:8 E4:16-1 G4-2 C5-5 E4-1 G4-2 C5-5 r:8 E4:16-1 G4-2 C5-5 E4-1 G4-2 C5-5 | r:8 D4:16-1 F#4-2 C5-5 D4-1 F#4-2 C5-5 r:8 D4:16-1 F#4-2 C5-5 D4-1 F#4-2 C5-5 |'
+          + ' r:8 D4:16-1 G4-3 B4-5 D4-1 G4-3 B4-5 r:8 D4:16-1 G4-3 B4-5 D4-1 G4-3 B4-5 | r:8 E4:16-1 G4-2 C#5-5 E4-1 G4-2 C#5-5 r:8 E4:16-1 G4-2 C#5-5 E4-1 G4-2 C#5-5 |'
+          + ' r:8 D4:16-1 A4-3 D5-5 D4-1 A4-3 D5-5 r:8 D4:16-1 A4-3 D5-5 D4-1 A4-3 D5-5 | r:8 D4:16-1 F4-2 B4-5 D4-1 F4-2 B4-5 r:8 D4:16-1 F4-2 B4-5 D4-1 F4-2 B4-5 |'
+          + ' r:8 C4:16-1 G4-3 C5-5 C4-1 G4-3 C5-5 r:8 C4:16-1 G4-3 C5-5 C4-1 G4-3 C5-5 | r:8 A3:16-1 C4-2 F4-5 A3-1 C4-2 F4-5 r:8 A3:16-1 C4-2 F4-5 A3-1 C4-2 F4-5 |'
+          + ' r:8 A3:16-1 C4-2 F4-5 A3-1 C4-2 F4-5 r:8 A3:16-1 C4-2 F4-5 A3-1 C4-2 F4-5 | r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 |'
+          + ' r:8 G3:16-1 C4-3 E4-5 G3-1 C4-3 E4-5 r:8 G3:16-1 C4-3 E4-5 G3-1 C4-3 E4-5 | r:8 Bb3:16-1 C4-2 E4-4 Bb3-1 C4-2 E4-4 r:8 Bb3:16-1 C4-2 E4-4 Bb3-1 C4-2 E4-4 |'
+          + ' r:8 A3:16-1 C4-2 E4-4 A3-1 C4-2 E4-4 r:8 A3:16-1 C4-2 E4-4 A3-1 C4-2 E4-4 | r:8 A3:16-1 C4-2 Eb4-4 A3-1 C4-2 Eb4-4 r:8 A3:16-1 C4-2 Eb4-4 A3-1 C4-2 Eb4-4 |'
+          + ' r:8 B3:16-1 C4-2 D4-3 B3-1 C4-2 D4-3 r:8 B3:16-1 C4-2 D4-3 B3-1 C4-2 D4-3 | r:8 G3:16-1 B3-3 D4-5 G3-1 B3-3 D4-5 r:8 G3:16-1 B3-3 D4-5 G3-1 B3-3 D4-5 |'
+          + ' r:8 G3:16-1 C4-3 E4-5 G3-1 C4-3 E4-5 r:8 G3:16-1 C4-3 E4-5 G3-1 C4-3 E4-5 | r:8 G3:16-1 C4-2 F4-5 G3-1 C4-2 F4-5 r:8 G3:16-1 C4-2 F4-5 G3-1 C4-2 F4-5 |'
+          + ' r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 | r:8 A3:16-1 C4-2 F#4-5 A3-1 C4-2 F#4-5 r:8 A3:16-1 C4-2 F#4-5 A3-1 C4-2 F#4-5 |'
+          + ' r:8 G3:16-1 C4-2 G4-5 G3-1 C4-2 G4-5 r:8 G3:16-1 C4-2 G4-5 G3-1 C4-2 G4-5 | r:8 G3:16-1 C4-2 F4-5 G3-1 C4-2 F4-5 r:8 G3:16-1 C4-2 F4-5 G3-1 C4-2 F4-5 |'
+          + ' r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 r:8 G3:16-1 B3-2 F4-5 G3-1 B3-2 F4-5 | r:8 G3:16-1 Bb3-2 E4-5 G3-1 Bb3-2 E4-5 r:8 G3:16-1 Bb3-2 E4-5 G3-1 Bb3-2 E4-5 |'
+          + ' r:8 F3:16-1 A3-2 C4-3 F4-5 C4-3 A3-2 C4-5 A3-4 F3-2 A3-4 F3-2 D3-1 F3-2 D3-1 | r:8 G4:16-1 B4-2 D5-3 F5-5 D5-3 B4-2 D5-4 B4-2 G4-1 B4-2 D4-1 F4-3 E4-2 D4-1 |'
+          + ' <E4-1 G4-2 C5-5>:1 |',
+      },
+      L: {
+        thumb: 'G4',
+        notes: '<< r:16 E4:8.-3~ E4:4 r:16 E4:8.~ E4:4 // C4:2-5 C4:2 >> | << r:16 D4:8.-4~ D4:4 r:16 D4:8.~ D4:4 // C4:2-5 C4:2 >> | << r:16 D4:8.-3~ D4:4 r:16 D4:8.~ D4:4 // B3:2-5 B3:2 >> | << r:16 E4:8.-3~ E4:4 r:16 E4:8.~ E4:4 // C4:2-5 C4:2 >> |'
+          + ' << r:16 E4:8.-3~ E4:4 r:16 E4:8.~ E4:4 // C4:2-5 C4:2 >> | << r:16 D4:8.-4~ D4:4 r:16 D4:8.~ D4:4 // C4:2-5 C4:2 >> | << r:16 D4:8.-3~ D4:4 r:16 D4:8.~ D4:4 // B3:2-5 B3:2 >> | << r:16 C4:8.-4~ C4:4 r:16 C4:8.~ C4:4 // B3:2-5 B3:2 >> |'
+          + ' << r:16 C4:8.-3~ C4:4 r:16 C4:8.~ C4:4 // A3:2-5 A3:2 >> | << r:16 A3:8.-1~ A3:4 r:16 A3:8.~ A3:4 // D3:2-5 D3:2 >> | << r:16 B3:8.-3~ B3:4 r:16 B3:8.~ B3:4 // G3:2-5 G3:2 >> | << r:16 Bb3:8.-3~ Bb3:4 r:16 Bb3:8.~ Bb3:4 // G3:2-5 G3:2 >> |'
+          + ' << r:16 A3:8.-3~ A3:4 r:16 A3:8.~ A3:4 // F3:2-5 F3:2 >> | << r:16 Ab3:8.-3~ Ab3:4 r:16 Ab3:8.~ Ab3:4 // F3:2-5 F3:2 >> | << r:16 G3:8.-3~ G3:4 r:16 G3:8.~ G3:4 // E3:2-5 E3:2 >> | << r:16 F3:8.-4~ F3:4 r:16 F3:8.~ F3:4 // E3:2-5 E3:2 >> |'
+          + ' << r:16 F3:8.-3~ F3:4 r:16 F3:8.~ F3:4 // D3:2-5 D3:2 >> | << r:16 D3:8.-1~ D3:4 r:16 D3:8.~ D3:4 // G2:2-5 G2:2 >> | << r:16 E3:8.-3~ E3:4 r:16 E3:8.~ E3:4 // C3:2-5 C3:2 >> | << r:16 G3:8.-1~ G3:4 r:16 G3:8.~ G3:4 // C3:2-5 C3:2 >> |'
+          + ' << r:16 F3:8.-1~ F3:4 r:16 F3:8.~ F3:4 // F2:2-5 F2:2 >> | << r:16 C3:8.-2~ C3:4 r:16 C3:8.~ C3:4 // F#2:2-5 F#2:2 >> | << r:16 F3:8.-1~ F3:4 r:16 F3:8.~ F3:4 // Ab2:2-5 Ab2:2 >> | << r:16 F3:8.-1~ F3:4 r:16 F3:8.~ F3:4 // G2:2-5 G2:2 >> |'
+          + ' << r:16 E3:8.-1~ E3:4 r:16 E3:8.~ E3:4 // G2:2-5 G2:2 >> | << r:16 D3:8.-1~ D3:4 r:16 D3:8.~ D3:4 // G2:2-5 G2:2 >> | << r:16 D3:8.-1~ D3:4 r:16 D3:8.~ D3:4 // G2:2-5 G2:2 >> | << r:16 Eb3:8.-1~ Eb3:4 r:16 Eb3:8.~ Eb3:4 // G2:2-5 G2:2 >> |'
+          + ' << r:16 E3:8.-1~ E3:4 r:16 E3:8.~ E3:4 // G2:2-5 G2:2 >> | << r:16 D3:8.-1~ D3:4 r:16 D3:8.~ D3:4 // G2:2-5 G2:2 >> | << r:16 D3:8.-1~ D3:4 r:16 D3:8.~ D3:4 // G2:2-5 G2:2 >> | << r:16 C3:8.-1~ C3:4 r:16 C3:8.~ C3:4 // C2:2-5 C2:2 >> |'
+          + ' << r:16 C3:8.-1~ C3:4~ C3:2 // C2:1-5 >> | << r:16 B2:8.-1~ B2:4~ B2:2 // C2:1-5 >> | <C2-5 C3-1>:1 |',
+      },
+    },
+    together: true, uses: ['triad.broken', 'seventh.diatonic', 'kinds.sevenths'],
+    source: {
+      from: "Bach, The Well-Tempered Clavier, Book 1 (1722), Prelude 1, BWV 846, as typeset for the Mutopia Project by Tobias Erbsland and placed in the public domain",
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.ly', licence: 'Public domain',
+    },
+    about: 'The Prelude you met at stage 4, now as written: each bar\'s figure twice, in sixteenths, all 35 bars. The left hand\'s second note comes a sixteenth after the bass and is held to the half bar. From bar 24 the bass stays on G for eight bars under tense chords, sevenths and diminished sevenths; then a low C is held while the right hand winds down. Keep it even and quiet, and let the harmony do the work.',
+    changes: ['The last chord is played together, not spread from the bottom up.', 'The pause on the last chord is not shown.'],
+  },
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

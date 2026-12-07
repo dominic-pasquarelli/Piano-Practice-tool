@@ -7,6 +7,11 @@ export interface ExpectedNote extends FingeredNote {
   spelling: SpelledPitch;
   /** Its written length in beats, when it differs from its step's: held past it (a left-hand note under a moving tune, a note tied over a bar line) or cut short by a rest. */
   beats?: number;
+  /**
+   * Where its notation writes it as tied notes (a piece's `E4:8.~ E4:4`), their lengths in order, adding up to its
+   * written length; the staff ties them as written. Without it the staff writes the length as best fits the bar.
+   */
+  tied?: number[];
   /** Which of a hand's two voices it is in, where the hand plays two lines at once (a piece): 1 the upper, stems up; 2 the lower, stems down. */
   voice?: Voice;
 }

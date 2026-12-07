@@ -97,6 +97,29 @@ describe('reading LilyPond', () => {
     expect(notes("\\relative c { c2\\sustainOn r\\sustainOff | g'1\\sustainOn }")).toBe('C3:2\\sustainOn r | G3:1\\sustainOff\\sustainOn |');
   });
 
+  it('moves music by \\transpose\'s interval, spelled by letters, after \\relative has placed it', () => {
+    expect(notes("\\transpose c d \\relative c' { c4 e g fis }")).toBe('D4:4 F#4 A4 G#4 |');
+    expect(notes("\\transpose c es { c'4 e' g' b' }")).toBe('Eb4:4 G4 Bb4 D5 |');        // E up a minor third is G, not F##
+    expect(notes("{ \\transpose a c' { a4 } \\transpose c c' { c'4 } }")).toBe('C4:4 C5 |');
+    // Inside \relative, the next note is placed from the written one.
+    expect(notes("\\relative c' { c4 \\transpose c d { e } f }")).toBe('C4:4 F#4 F4 |');
+  });
+
+  it('takes the key, time and upbeat from settings read before the music, as a file\'s global is', () => {
+    const m = readLy("{ c'4 d' e' }", 'nederlands', ['{ \\key g \\major \\time 3/4 \\partial 4 }']);
+    expect([writePart(m).notes, m.key, m.time, m.pickup]).toEqual(['C4:4 | D4 E4 |', 'G major', { top: 3, bottom: 4 }, 1]);
+  });
+
+  it('reads \\finger: a number is a finger, a change of finger written out only changes the page', () => {
+    expect(notes("\\relative c' { c4\\finger 3 d\\finger \\markup \"1~5\" e-\\finger #\"2-1\" f }")).toBe('C4:4-3 D4 E4 F4 |');
+    expect(notes("\\relative c' { <c\\finger \"1~5\" e-3 g^\\finger \\markup { \\finger \"5\" }>2 }")).toBe('<C4 E4-3 G4>:2 |');
+  });
+
+  it('reads past \\tweak and \\shape, keeping the mark or slur they change', () => {
+    expect(notes("\\relative c' { c4-\\tweak X-offset #-1 \\p d \\tweak #'stencil ##f \\mf e f }")).toBe('C4:4\\p D4\\mf E4 F4 |');
+    expect(notes("\\relative c' { \\shape #'((0 . 0) (0 . 1) (0 . 1) (0 . 0)) Slur c4( d e) f }")).toBe('C4:4( D4 E4) F4 |');
+  });
+
   it('reads past what only changes the page', () => {
     const ly = `\\relative c'' { \\clef "treble" \\key g \\major \\time 3/4 \\override Score.RehearsalMark #'extra-offset = #'( -0.6 . 0.0 )
       d4^\\markup { \\italic dolce } g,8[ a] \\stemUp b4 | % a comment

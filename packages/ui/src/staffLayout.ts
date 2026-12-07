@@ -1,4 +1,4 @@
-import { type Step, type TimeSignature, type Voice, barBeats, beatStarts, isTriplet, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
+import { type ExpectedNote, type Step, type TimeSignature, type Voice, barBeats, beatStarts, isTriplet, pulseOf, totalBeats, writtenLengths } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 
 /**
@@ -52,8 +52,8 @@ export interface StaffLayout {
   rests: RestMark[];
   wholeRests: WholeRest[];
   /**
-   * Notes shorter than a beat beamed together in a hand, a beat's worth at a time (a dotted quarter's in 6/8): the
-   * steps they start, and each one's written length (a sixteenth has a second beam).
+   * Notes shorter than a beat beamed together in a hand, within a beat (a dotted quarter in 6/8), a rest before or
+   * after them or not: the steps they start, and each one's written length (a sixteenth has a second beam).
    */
   beams: { hand: Hand; voice?: Voice; steps: number[]; beats: number[] }[];
   /** Triplets, three notes in the time of two: the steps each group starts, in a hand or one of its voices. */
@@ -90,9 +90,11 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
   const lines: Line[] = hands.flatMap((hand) => ([0, 1, 2] as const)
     .filter((v) => v === 0 || steps.some((s) => s.expect.some((n) => n.hand === hand && n.voice === v)))
     .map((voice) => ({ hand, voice })));
+  /** A line's note at a step, if it has one there. */
+  const noteOf = (s: Step, l: Line): ExpectedNote | undefined => s.expect.find((x) => x.hand === l.hand && (x.voice ?? 0) === l.voice);
   /** A line's note at a step, written so long (`beats`), or null if it has none there. */
   const written = (s: Step, l: Line): number | null => {
-    const n = s.expect.find((x) => x.hand === l.hand && (x.voice ?? 0) === l.voice);
+    const n = noteOf(s, l);
     return n ? n.beats ?? s.dur : null;
   };
   if (!time) {
@@ -116,8 +118,12 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
     const cuts = [a, ...barTimes.filter((t) => t > a + EPS && t < b - EPS), b];
     return cuts.slice(1).map((t, k) => [cuts[k], t]);
   };
-  /** A note: cut at bar lines, then written (tied parts). */
-  const split = (a: number, b: number): [number, number][] => atBars(a, b).flatMap(([x, y]) => asWritten(x, y));
+  /** A note: cut where its notation ties it (`ExpectedNote.tied`, when that adds up to it), at bar lines, then written (tied parts). */
+  const split = (a: number, b: number, tied?: number[]): [number, number][] => {
+    let x = a;
+    const given = tied && Math.abs(tied.reduce((m, t) => m + t, 0) - (b - a)) < EPS ? tied.map((t): [number, number] => [x, (x += t)]) : [[a, b] as [number, number]];
+    return given.flatMap(([p, q]) => atBars(p, q)).flatMap(([p, q]) => asWritten(p, q));
+  };
   /**
    * A rest: split at bar lines, then at the first and last pulse it crosses, so that a rest starting off the beat
    * ends on it and the whole pulses after it are one rest (on "1 e" a sixteenth and an eighth rest, then beats).
@@ -132,7 +138,7 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
 
   const notesOf = (l: Line) => steps.flatMap((s, i) => {
     const beats = written(s, l);
-    return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats, parts: split(starts[i], starts[i] + beats) }];
+    return beats == null ? [] : [{ step: i, at: starts[i], end: starts[i] + beats, parts: split(starts[i], starts[i] + beats, noteOf(s, l)!.tied) }];
   });
   /** Where a hand plays two voices: from the first note of either to the end of the last, run together. */
   const twoVoices = (hand: Hand): [number, number][] => {
@@ -170,19 +176,28 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
       if (isBar(a) && Math.abs(b - a - meter) < EPS) wholeRests.push({ hand, ...v, from: col(a), to: col(b) });
       else rests.push({ hand, ...v, col: col(a), beats: b - a, step: stepAt(a) });
     }
-    // Beams: notes shorter than a beat that fill one pulse between them, one after another, none tied. Pulses are
-    // counted from the bar lines, so a pickup moves them. A half-note pulse (2/2) that is not filled beams a quarter
-    // at a time, as cut time is printed.
-    const beam = (from: number, span: number): boolean => {
-      const inPulse = notes.filter((n) => n.at >= from - EPS && n.at < from + span - EPS);
-      const fill = inPulse.length > 1 && Math.abs(inPulse[0].at - from) < EPS
-        && inPulse.every((n, k) => n.end - n.at < 1 - EPS && (k === 0 || Math.abs(n.at - inPulse[k - 1].end) < EPS))
-        && Math.abs(inPulse[inPulse.length - 1].end - from - span) < EPS;
-      if (fill) beams.push({ hand, ...v, steps: inPulse.map((n) => n.step), beats: inPulse.map((n) => n.end - n.at) });
-      return fill;
+    // Beams: notes shorter than a beat, none tied, one straight after another within one pulse, two or more of them
+    // (after a rest on the beat too: "r8 g16 c"). Pulses are counted from the bar lines, so a pickup moves them. A
+    // half-note pulse (2/2) that one run does not fill beams a quarter at a time, as cut time is printed.
+    const runs = (from: number, span: number): typeof notes[] => {
+      const out: typeof notes[] = [];
+      let run: typeof notes = [];
+      const close = (): void => { if (run.length > 1) out.push(run); run = []; };
+      for (const n of notes.filter((m) => m.at >= from - EPS && m.at < from + span - EPS)) {
+        const last = run[run.length - 1];
+        if (last && Math.abs(n.at - last.end) > EPS) close();
+        if (n.end - n.at < 1 - EPS && n.end <= from + span + EPS && n.parts.length === 1) run.push(n);
+        else close();
+      }
+      close();
+      return out;
     };
+    const beam = (run: typeof notes): void => { beams.push({ hand, ...v, steps: run.map((n) => n.step), beats: run.map((n) => n.end - n.at) }); };
     for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {
-      if (!beam(p, pulse) && pulse === 2) { beam(p, 1); beam(p + 1, 1); }
+      const all = runs(p, pulse);
+      const fills = all.length === 1 && Math.abs(all[0][0].at - p) < EPS && Math.abs(all[0][all[0].length - 1].end - p - pulse) < EPS;
+      if (pulse === 2 && !fills) [...runs(p, 1), ...runs(p + 1, 1)].forEach(beam);
+      else all.forEach(beam);
     }
     // Triplets: notes of triplet lengths one after another, a group until they fill a half beat or a whole number of
     // them (three thirds of a beat make one; a third and two thirds too).

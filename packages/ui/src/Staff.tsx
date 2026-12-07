@@ -4,7 +4,7 @@ import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 import { type NoteValue, noteValue, restValue } from './rhythm';
 import { pedalSpans } from './pedal';
-import { staffLayout } from './staffLayout';
+import { type StaffLayout, staffLayout } from './staffLayout';
 import { describeStaff } from './staffText';
 
 export interface StaffProps {
@@ -200,6 +200,40 @@ export function ornamentPath(kind: Exclude<Ornament, 'trill'>, x: number, y: num
   return `M${x - 8},${y + 1} C${x - 9},${y - 5} ${x - 3},${y - 5} ${x},${y} S${x + 9},${y + 5} ${x + 8},${y - 1}`;
 }
 
+/** How far apart the two staves' bottom lines are, at least, and how far a hand's notes keep from the other's. */
+const STAFF_SPACING = 104, STAFF_CLEAR = 8;
+
+/**
+ * How far apart the two staves' bottom lines go: as far as usual, or further where in one column the right hand's
+ * notes, stems and beams reach down towards the bass staff as far as the left hand's reach up, so that they would
+ * meet (a beam under the treble over a stem up from above the bass). For the whole drill, so pages keep one height.
+ * `posOf`: a note's staff position in its hand's staff (0 = bottom line).
+ */
+export function staffSpacing(steps: Step[], layout: StaffLayout, posOf: (n: ExpectedNote, h: Hand) => number): number {
+  const reach: Record<Hand, Map<number, number>> = { R: new Map(), L: new Map() };
+  const set = (h: Hand, col: number, px: number): void => { reach[h].set(col, Math.max(reach[h].get(col) ?? -Infinity, px)); };
+  const at = (step: number, h: Hand, v: 0 | Voice): number[] => steps[step].expect.filter((n) => n.hand === h && (n.voice ?? 0) === v).map((n) => posOf(n, h));
+  /** How far past its staff's inner line (the treble's bottom, the bass's top) a position is, towards the other staff. */
+  const past = (h: Hand, ps: number[]): number => (h === 'R' ? -(Math.min(...ps) * GAP) / 2 : (Math.max(...ps) * GAP) / 2 - 4 * GAP);
+  /** Whether stems go towards the other staff: the treble's down, the bass's up (as `Staff` decides them). */
+  const inward = (h: Hand, v: 0 | Voice, ps: number[]): boolean => (v ? v === 1 : (Math.min(...ps) + Math.max(...ps)) / 2 < 4) === (h === 'L');
+  const beamed = new Set<string>();
+  for (const b of layout.beams) {
+    const v = b.voice ?? 0, ps = b.steps.map((i) => at(i, b.hand, v));
+    b.steps.forEach((i) => beamed.add(`${b.hand}${v}:${i}`));
+    if (!inward(b.hand, v, ps.flat())) continue;
+    const px = Math.max(...ps.map((q) => past(b.hand, q))) + STEM;
+    for (let c = layout.cols[b.steps[0]]; c <= layout.cols[b.steps[b.steps.length - 1]]; c++) set(b.hand, c, px);
+  }
+  for (const part of layout.parts) {
+    const v = part.voice ?? 0, ps = at(part.step, part.hand, v);
+    set(part.hand, part.col, past(part.hand, ps) + GAP / 2);
+    if (!beamed.has(`${part.hand}${v}:${part.step}`) && noteValue(part.beats).stem && inward(part.hand, v, ps)) set(part.hand, part.col, past(part.hand, ps) + STEM);
+  }
+  const meet = Math.max(-Infinity, ...[...reach.R].map(([c, r]) => r + (reach.L.get(c) ?? -Infinity)));
+  return Math.max(STAFF_SPACING, 4 * GAP + meet + STAFF_CLEAR);
+}
+
 /** A beamed note's stem: its direction and where it ends, and for the first of the group, the step whose stem the beam reaches. */
 interface Beam {
   up: boolean;
@@ -265,14 +299,15 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     .map((r) => (side === 'top' ? -(restAt.get(r)! + restSpan(r.beats).top) - 86 : restAt.get(r)! + restSpan(r.beats).bottom - 24)));
   const above = room(hands[0], 'top'), below = room(hands[hands.length - 1], 'bottom');
   const bottoms: Partial<Record<Hand, number>> = {};
-  hands.forEach((h, i) => { bottoms[h] = 112 + above + i * 104; });
+  const spacing = hands.length > 1 ? staffSpacing(all, layout, posOf) : STAFF_SPACING;
+  hands.forEach((h, i) => { bottoms[h] = 112 + above + i * spacing; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
   const lhBelow = labels === 'fingers' && hands.length === 2;
   // Room for the tallest left-hand chord's stacked fingers there (the whole drill's, so pages keep one height).
   const lhStack = lhBelow ? Math.max(...all.map((s) => s.expect.filter((n) => n.hand === 'L').length)) : 0;
   // Room for dynamics under a single staff, and for the pedal at the very bottom, under the left hand's fingers.
   const pedalRoom = expression?.pedal?.length ? PEDAL_ROOM : 0;
-  const height = above + below + 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0)
+  const height = above + below + 112 + (hands.length - 1) * spacing + 36 + (lhBelow ? 14 + (lhStack - 1) * LAB_DY : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0)
     + pedalRoom;
   const out: ReactElement[] = [];
 

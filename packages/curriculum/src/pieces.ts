@@ -83,6 +83,8 @@ export interface WrittenNote {
   /** When it starts and how long it is written, in quarter beats from the start (a tied note as one). */
   at: number;
   beats: number;
+  /** A tied note's written notes, their lengths in order: `E4:8.~ E4:4` is [0.75, 1]. */
+  tied?: number[];
   /** Its bar as printed: 1 for the first whole bar, 0 for an upbeat before it. */
   bar: number;
   /** Low to high. */
@@ -302,6 +304,7 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
     if (tied) {
       const prev = out[out.length - 1];
       if (prev.notes.map((n) => n.midi).join() !== notes.map((n) => n.midi).join()) throw new Error(`${where()}: a tie joins different notes`);
+      prev.tied = [...(prev.tied ?? [prev.beats]), length];
       prev.beats += length;
     } else {
       out.push({ at, beats: length, bar, notes, marks, ...(voice ? { voice } : {}) });
@@ -468,7 +471,7 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
       at: n.at,
       beats: n.beats,
       step: {
-        expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch, ...(n.voice ? { voice: n.voice } : {}) })),
+        expect: n.notes.map((x) => ({ midi: x.midi, hand, finger: x.finger, spelling: x.pitch, ...(n.voice ? { voice: n.voice } : {}), ...(n.tied ? { tied: n.tied } : {}) })),
         dur: n.beats,
         label: n.notes.map((x) => noteName(x.pitch)).join(' '),
         detail: n.bar ? `Bar ${n.bar}` : 'Upbeat',
