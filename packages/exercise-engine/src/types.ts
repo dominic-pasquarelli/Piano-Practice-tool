@@ -52,9 +52,9 @@ export interface Expression {
   /** Staccato: a hand's note at a step, played short. */
   staccato: { hand: Hand; step: number }[];
   /** Crescendo (getting louder) or diminuendo (getting softer) over a hand's notes from one step to another. */
-  hairpins?: { hand: Hand; from: number; to: number; kind: 'cresc' | 'dim' }[];
+  hairpins: { hand: Hand; from: number; to: number; kind: 'cresc' | 'dim' }[];
   /** Accents: a hand's note at a step, played harder than the notes around it. */
-  accents?: { hand: Hand; step: number }[];
+  accents: { hand: Hand; step: number }[];
 }
 
 export type Mode = 'wait' | 'tempo';

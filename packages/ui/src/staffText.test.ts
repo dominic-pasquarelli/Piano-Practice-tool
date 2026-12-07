@@ -53,13 +53,14 @@ describe('describeStaff with marks for how to play', () => {
       dynamics: [{ step: 0, mark: 'f' as const }, { step: 3, mark: 'p' as const }],
       slurs: [{ hand: 'R' as const, from: 0, to: 2 }],
       staccato: [{ hand: 'R' as const, step: 3 }],
+      hairpins: [], accents: [],
     };
     expect(describeStaff({ ...base, expression })).toBe(
       'Treble staff, no key signature. 5 steps: forte C 4 (slur begins), D 4, E 4 (slur ends), piano F 4 staccato, G 4.',
     );
     // With both hands at a step, the staccato note's hand is named.
     const together = [step(note(48, 'L', 5), note(67, 'R', 5)), step(note(65, 'R', 4))];
-    expect(describeStaff({ ...base, steps: together, expression: { dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'R', step: 1 }] } }))
+    expect(describeStaff({ ...base, steps: together, expression: { dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'R', step: 1 }], hairpins: [], accents: [] } }))
       .toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (right hand staccato), F 4 staccato.');
   });
 

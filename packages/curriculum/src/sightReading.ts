@@ -6,9 +6,9 @@
  * only: the tune's rhythm, its notes as scale degrees, which hand plays each, and the other hand's part. `expand`
  * turns them into steps in a key.
  */
-import { DYNAMIC_ORDER, type Dynamic, type TimeSignature, barBeats, parseTime, pulseOf } from '@ppt/exercise-engine';
+import { DYNAMIC_ORDER, type Dynamic, type TimeSignature, barBeats, dynamicLevel, parseTime, pulseOf } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
-import { pick } from './random';
+import { pick, shuffle } from './random';
 
 /** The time signatures tunes are written in. Beats are quarter notes: a bar of 6/8 lasts three. */
 export type TimeName = '4/4' | '3/4' | '2/4' | '6/8';
@@ -241,9 +241,9 @@ export interface TuneMarks {
   /** Notes played staccato. */
   staccato: number[];
   /** A crescendo or diminuendo over notes from one to another, leading into the next dynamic (`more` marks). */
-  hairpins?: { from: number; to: number; kind: 'cresc' | 'dim' }[];
+  hairpins: { from: number; to: number; kind: 'cresc' | 'dim' }[];
   /** Notes accented (`more` marks). */
-  accents?: number[];
+  accents: number[];
 }
 
 /**
@@ -353,12 +353,11 @@ export function sightAbove(harmony: number[], meter: number): PartNote[] {
  */
 export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => number, kind: 'basic' | 'more' = 'basic'): TuneMarks {
   const { durs, rests, bars, degrees, hands } = tune;
-  const level = (d: Dynamic): number => DYNAMIC_ORDER.indexOf(d);
   const first = kind === 'more' ? pick(DYNAMIC_ORDER, rand) : pick<Dynamic>(['f', 'p'], rand);
-  const second = kind === 'more' ? pick(DYNAMIC_ORDER.filter((d) => Math.abs(level(d) - level(first)) >= 2), rand) : first === 'f' ? 'p' : 'f';
+  const second = kind === 'more' ? pick(DYNAMIC_ORDER.filter((d) => Math.abs(dynamicLevel(d) - dynamicLevel(first)) >= 2), rand) : first === 'f' ? 'p' : 'f';
   const legatoFirst = rand() < 0.5;
   const halves = [0, 1].map((h) => durs.map((_, i) => i).filter((i) => (bars[i] < barCount / 2) === (h === 0)));
-  const marks: TuneMarks = { dynamics: [], slurs: [], staccato: [] };
+  const marks: TuneMarks = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
   halves.forEach((notes, h) => {
     if (!notes.length) return;
     marks.dynamics.push({ note: notes[0], mark: h === 0 ? first : second });
@@ -371,25 +370,19 @@ export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => numb
         from = notes[k + 1];
       });
     } else {
-      marks.staccato.push(...notes.filter((i) => i < durs.length - 1 && durs[i] - (rests[i] ?? 0) <= 1));
+      marks.staccato.push(...notes.filter((i) => i < durs.length - 1 && durs[i] - rests[i] <= 1));
     }
   });
   if (kind !== 'more') return marks;
 
   const lead = barCount / 2 - 1, leading = halves[0].filter((i) => bars[i] === lead);
-  marks.hairpins = leading.length >= 2 && rand() < 0.5
-    ? [{ from: leading[0], to: leading[leading.length - 1], kind: level(second) > level(first) ? 'cresc' : 'dim' }]
-    : [];
+  if (leading.length >= 2 && rand() < 0.5) {
+    marks.hairpins.push({ from: leading[0], to: leading[leading.length - 1], kind: dynamicLevel(second) > dynamicLevel(first) ? 'cresc' : 'dim' });
+  }
   const legato = halves[legatoFirst ? 0 : 1];
   const candidates = legato.filter((i, k) => k > 0 && k < legato.length - 1 && i < durs.length - 1 && bars[i] !== bars[i - 1]
-    && !(marks.hairpins!.length && bars[i] === lead));
-  marks.accents = [];
-  for (let n = 0; n < (barCount >= 8 ? 2 : 1) && candidates.length; n++) {
-    const i = pick(candidates, rand);
-    marks.accents.push(i);
-    candidates.splice(candidates.indexOf(i), 1);
-  }
-  marks.accents.sort((a, b) => a - b);
+    && !(marks.hairpins.length && bars[i] === lead));
+  marks.accents = shuffle(candidates, rand).slice(0, barCount >= 8 ? 2 : 1).sort((a, b) => a - b);
   return marks;
 }
 

@@ -1,4 +1,4 @@
-import { type Expression, type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
+import { type Dynamic, type Expression, type Step, type StepStatus, type TimeSignature, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { staffLayout } from './staffLayout';
@@ -18,8 +18,16 @@ export interface StaffText {
   expression?: Expression;
 }
 
-const DYNAMIC_WORD = { f: 'forte', mf: 'mezzo forte', mp: 'mezzo piano', p: 'piano' } as const;
-const HAIRPIN_WORD = { cresc: 'crescendo', dim: 'diminuendo' } as const;
+/** Dynamics and hairpins in words. */
+export const DYNAMIC_WORD: Record<Dynamic, string> = { p: 'piano', mp: 'mezzo piano', mf: 'mezzo forte', f: 'forte' };
+export const HAIRPIN_WORD = { cresc: 'crescendo', dim: 'diminuendo' } as const;
+
+/** "a", "a and b", "a, b and c". */
+export function andList(words: string[]): string {
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '';
+}
+
+const handWord = (h: Hand): string => (h === 'R' ? 'right' : 'left');
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
 
@@ -37,11 +45,28 @@ export function stepText(step: Step): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => step.expect.some((n) => n.hand === h));
   return hands.map((h) => {
     const notes = step.expect.filter((n) => n.hand === h).sort((a, b) => a.midi - b.midi);
-    const names = notes.map((n) => spokenPitchName(n.spelling));
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    const list = andList(notes.map((n) => spokenPitchName(n.spelling)));
     const fingers = `finger${notes.length > 1 ? 's' : ''} ${notes.map((n) => n.finger).join(' ')}`;
-    return `${hands.length > 1 ? (h === 'R' ? 'right hand ' : 'left hand ') : ''}${list}, ${fingers}`;
+    return `${hands.length > 1 ? `${handWord(h)} hand ` : ''}${list}, ${fingers}`;
   }).join('; ');
+}
+
+/**
+ * A step's marks in words: a dynamic before its notes ("forte "), how they are touched after them (" staccato",
+ * " accented", or with both hands playing " (right hand staccato)"), and slurs and hairpins beginning or ending there.
+ */
+function markWords(e: Expression | undefined, step: Step, i: number): { dynamic: string; touch: string; spans: string } {
+  if (!e) return { dynamic: '', touch: '', spans: '' };
+  const dyn = e.dynamics.find((d) => d.step === i), both = step.expect.some((n) => n.hand !== step.expect[0].hand);
+  const onNote = (marks: { hand: Hand; step: number }[], word: string): string => marks.filter((x) => x.step === i)
+    .map((x) => (both ? ` (${handWord(x.hand)} hand ${word})` : ` ${word}`)).join('');
+  const span = (word: string, from: boolean, to: boolean): string => (from ? ` (${word} begins)` : '') + (to ? ` (${word} ends)` : '');
+  return {
+    dynamic: dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '',
+    touch: onNote(e.staccato, 'staccato') + onNote(e.accents, 'accented'),
+    spans: span('slur', e.slurs.some((x) => x.from === i), e.slurs.some((x) => x.to === i))
+      + e.hairpins.map((h) => span(HAIRPIN_WORD[h.kind], h.from === i, h.to === i)).join(''),
+  };
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
@@ -58,19 +83,10 @@ export function describeStaff({ steps, status, current, signature, first, count,
     // Held over a bar line: "G 4 tied over the bar line". A hand resting while the other plays: "C 3 (right hand
     // rests)". A rest after a note: "C 4, rest".
     const tied = layout?.parts.some((p) => p.step === i && p.tiedFrom != null) ? ' tied over the bar line' : '';
-    const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${r.hand === 'R' ? 'right' : 'left'} hand rests)`).join('');
+    const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${handWord(r.hand)} hand rests)`).join('');
     // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato", "G 4 accented (crescendo begins)".
-    const dyn = expression?.dynamics.find((d) => d.step === i), mark = dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '';
-    // With both hands playing, the marked note's hand: "chord C 3 G 4 (right hand staccato)".
-    const both = new Set(s.expect.map((n) => n.hand)).size > 1;
-    const onNote = (marks: { hand: Hand; step: number }[] | undefined, word: string): string => (marks ?? []).filter((x) => x.step === i)
-      .map((x) => (both ? ` (${x.hand === 'R' ? 'right' : 'left'} hand ${word})` : ` ${word}`)).join('');
-    const short = onNote(expression?.staccato, 'staccato') + onNote(expression?.accents, 'accented');
-    const slur = (expression?.slurs.some((s) => s.from === i) ? ' (slur begins)' : '') + (expression?.slurs.some((s) => s.to === i) ? ' (slur ends)' : '');
-    const hairpin = (expression?.hairpins ?? []).flatMap((h) => [
-      ...(h.from === i ? [` (${HAIRPIN_WORD[h.kind]} begins)`] : []), ...(h.to === i ? [` (${HAIRPIN_WORD[h.kind]} ends)`] : []),
-    ]).join('');
-    const note = mark + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + short + tied + slur + hairpin + resting;
+    const m = markWords(expression, s, i);
+    const note = m.dynamic + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + m.touch + tied + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time` : '';

@@ -14,6 +14,7 @@ const MARKS: Expression = {
   dynamics: [{ step: 0, mark: 'f' }, { step: 3, mark: 'p' }],
   slurs: [{ hand: 'R', from: 0, to: 2 }],
   staccato: [{ hand: 'R', step: 3 }, { hand: 'R', step: 4 }],
+  hairpins: [], accents: [],
 };
 
 /** Play the tune into a log: each note's velocity, how long it is held (ms), and the time to the next note (ms). */
@@ -103,10 +104,10 @@ describe('touch', () => {
 
   it('judges an accent against plain notes at its own dynamic, and leaves a staccato note still held at the end of a pass', () => {
     // f C D E, then p F (accented) G A: E is louder for being forte, not a neighbour of the accent.
-    const ex = tune({ dynamics: [{ step: 0, mark: 'f' }, { step: 3, mark: 'p' }], slurs: [], staccato: [], accents: [{ hand: 'R', step: 3 }] });
+    const ex = tune({ dynamics: [{ step: 0, mark: 'f' }, { step: 3, mark: 'p' }], slurs: [], staccato: [], hairpins: [], accents: [{ hand: 'R', step: 3 }] });
     const r = judgeTouch(ex, play(ex, (i) => [0.8, 0.8, 0.8, 0.5, 0.3, 0.3][i], () => 520).notes, null);
     expect(r.accents).toEqual({ right: 1, of: 1, missed: [] });
-    // A looped part, steps 1 to 5, judged as the last key goes down: its staccato E is not "not short" for that.
+    // A looped part, steps 1 to 5, judged as the last key goes down: its staccato G, still down, cannot be told yet.
     const part = tune(MARKS), log = new TouchLog();
     part.steps.slice(0, 5).forEach((st, i) => {
       const m = st.expect[0].midi;
@@ -114,9 +115,10 @@ describe('touch', () => {
       log.stepHit(i, [m]);
       if (i < 4) log.keyUp(m, i * 500 + 100);
     });
-    expect(judgeTouch(part, log.notes, null).staccato).toEqual({ right: 1, of: 1, missed: [] });
-    // Held on through the next note, it is not short.
+    expect(judgeTouch(part, log.notes, null, 2000).staccato).toEqual({ right: 1, of: 1, missed: [] });
+    // Held on through the next note, it is not short; nor is a key still down without a time to judge it by.
     log.keyDown(69, 2500, 0.6); log.stepHit(5, [69]);
+    expect(judgeTouch(part, log.notes, null, 2500).staccato).toEqual({ right: 1, of: 2, missed: [4] });
     expect(judgeTouch(part, log.notes, null).staccato).toEqual({ right: 1, of: 2, missed: [4] });
   });
 

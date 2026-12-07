@@ -3,13 +3,7 @@
  * Pure, so it can be tested and reused; `staffLayout` places them and `Staff` draws them.
  */
 
-/** Where each note starts, in beats from the first. */
-export function beatStarts(durs: number[]): number[] {
-  const out: number[] = [];
-  let at = 0;
-  for (const d of durs) { out.push(at); at += d; }
-  return out;
-}
+export { beatStarts } from '@ppt/exercise-engine';
 
 /** How a note of a length is written: open or filled head, stem, dot, flag. */
 export interface NoteValue {

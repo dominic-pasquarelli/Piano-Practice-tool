@@ -18,6 +18,14 @@ export const pulseOf = (t: TimeSignature): number => (t.bottom === 8 && t.top % 
 /** "6/8". */
 export const timeName = (t: TimeSignature): string => `${t.top}/${t.bottom}`;
 
+/** Where each note starts, in beats from the first, from the notes' lengths. */
+export function beatStarts(durs: number[]): number[] {
+  const out: number[] = [];
+  let at = 0;
+  for (const d of durs) { out.push(at); at += d; }
+  return out;
+}
+
 /** A time signature from its name: "3/4", "6/8". */
 export function parseTime(name: string): TimeSignature {
   const [top, bottom] = name.split('/').map(Number);

@@ -33,6 +33,7 @@ export function staffPage(n: number, current: number | null, pageSize: number): 
 }
 
 const GAP = 10;                       // distance between staff lines
+const STEM = 29;                      // a stem's length past the farthest notehead
 const CLEF = {
   R: { glyph: '\u{1D11E}', bottomStep: 30, dy: 1 },   // treble: bottom line is E4
   L: { glyph: '\u{1D122}', bottomStep: 18, dy: -9 },  // bass: bottom line is G2
@@ -175,7 +176,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (g.steps.some((i) => i < first || i >= first + steps.length)) continue;
     const ps = g.steps.map((i) => inHand(all[i], g.hand).map((n) => posOf(n, g.hand))), flat = ps.flat();
     const up = (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
-    const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - 29 : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + 29;
+    const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - STEM : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + STEM;
     g.steps.forEach((i, k) => beams.set(`${g.hand}${i}`, { up, end, ...(k === 0 ? { to: g.steps[g.steps.length - 1] } : {}) }));
   }
 
@@ -184,8 +185,11 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const beam = beams.get(`${h}${step}`);
     return beam ? beam.up : (Math.min(...ps) + Math.max(...ps)) / 2 < 4;
   };
-  const staccato = new Set((expression?.staccato ?? []).map((s) => `${s.hand}${s.step}`));
-  const accents = new Set((expression?.accents ?? []).map((s) => `${s.hand}${s.step}`));
+  /** Where a hand's stem at a step ends: at its beam, or a stem's length past the notehead farthest along it. */
+  const stemEnd = (h: Hand, step: number, ps: number[], up: boolean): number =>
+    beams.get(`${h}${step}`)?.end ?? (up ? yOf(Math.max(...ps), h) - STEM : yOf(Math.min(...ps), h) + STEM);
+  const staccato = new Set(expression?.staccato.map((s) => `${s.hand}${s.step}`));
+  const accents = new Set(expression?.accents.map((s) => `${s.hand}${s.step}`));
   /**
    * How far a staccato dot (`dot`) and an accent (`accent`) sit from the notehead at staff position `p`, on its side
    * away from the stem: the dot in the middle of the next space out (a space away from a head in a space, a space and
@@ -203,18 +207,30 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const off = markOffsets(h, step, up ? Math.min(...ps) : Math.max(...ps));
     return Math.max(0, accents.has(`${h}${step}`) ? off.accent + 4 : 0, staccato.has(`${h}${step}`) ? off.dot + 2 : 0);
   };
+  /**
+   * How far a hand's notes at a step reach up (`top`) and down (`bottom`): the stem's end on its side, and on the
+   * notehead's side its staccato dot or accent, or at least `pad` past the head.
+   */
+  const extent = (h: Hand, step: number, pad = 5): { top: number; bottom: number } | null => {
+    const notes = inHand(all[step], h);
+    if (!notes.length) return null;
+    const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, step, ps), end = stemEnd(h, step, ps, up);
+    const reach = Math.max(pad, markReach(h, step, ps, up));
+    return up ? { top: end, bottom: yOf(Math.min(...ps), h) + reach } : { top: yOf(Math.max(...ps), h) - reach, bottom: end };
+  };
 
   /**
    * One hand's notes at a column, written `beats` long. The first part of a note has its accidentals and fingers (and
    * a staccato dot or an accent, on the notehead's side); a part tied from an earlier one (`tiedFrom`) has a tie from
    * it instead.
    */
-  const drawPart = (h: Hand, step: number, notes: ExpectedNote[], c: number, beats: number, beam: Beam | undefined, tiedFrom?: number): ReactElement[] => {
+  const drawPart = (h: Hand, step: number, notes: ExpectedNote[], c: number, beats: number, tiedFrom?: number): ReactElement[] => {
     const x = mid(c), hp: ReactElement[] = [], k0 = `${h}${c}`;
     const value = time ? noteValue(beats) : { open: beats >= 2, stem: true, dotted: false, flag: false };
     const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), hi = Math.max(...ps);
     const y = (p: number): number => yOf(p, h);
-    const up = beam ? beam.up : stemUp(h, step, ps);
+    // A tied part continues a note written as a quarter or longer: never beamed.
+    const beam = tiedFrom == null ? beams.get(`${h}${step}`) : undefined, up = stemUp(h, step, ps);
     if (tiedFrom == null) {
       const p = up ? lo : hi, off = markOffsets(h, step, p), side = up ? 1 : -1;
       if (staccato.has(`${h}${step}`)) hp.push(<circle key={`${k0}st`} className="dot stacc" cx={x} cy={y(p) + side * off.dot} r={1.9} />);
@@ -242,7 +258,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       if (acc !== null) hp.push(<text key={`${k0}x${k}`} className="acc" x={x - (anyLeft ? 20 : 9)} y={yy + 4.5}>{acc === 0 ? '♮' : accidentalSign(acc)}</text>);
     });
     if (value.stem) {
-      const sx = up ? x + 5.4 : x - 5.4, end = beam ? beam.end : up ? y(hi) - 29 : y(lo) + 29;
+      const sx = up ? x + 5.4 : x - 5.4, end = stemEnd(h, step, ps, up);
       hp.push(<line key={`${k0}s`} className="stem" x1={sx} x2={sx} y1={up ? y(lo) - 1 : y(hi) + 1} y2={end} />);
       if (value.flag && !beam) {
         hp.push(<path key={`${k0}f`} className="flag" d={up
@@ -266,28 +282,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (!expression) return [];
     const marks: ReactElement[] = [];
     const dynY = hands.length === 2 ? (bottoms.R! + bottoms.L! - 4 * GAP) / 2 + 5 : bottoms[hands[0]]! + 30;
-    /** The lowest point of a hand's note at a step: its head, a stem going down, or a staccato dot or accent under it. */
-    const lowest = (h: Hand, i: number): number => {
-      const notes = inHand(all[i], h);
-      if (!notes.length) return -Infinity;
-      const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), head = yOf(lo, h), up = stemUp(h, i, ps);
-      const stem = up ? head : beams.get(`${h}${i}`)?.end ?? head + 29;
-      return Math.max(head + 5, stem, up ? head + markReach(h, i, ps, up) : -Infinity);
-    };
-    /** The highest point of a hand's note at a step: its head, a stem going up, or a staccato dot or accent over it. */
-    const highest = (h: Hand, i: number): number => {
-      const notes = inHand(all[i], h);
-      if (!notes.length) return Infinity;
-      const ps = notes.map((n) => posOf(n, h)), hi = Math.max(...ps), head = yOf(hi, h), up = stemUp(h, i, ps);
-      const stem = up ? beams.get(`${h}${i}`)?.end ?? head - 29 : head;
-      return Math.min(head - 5, stem, up ? Infinity : head - markReach(h, i, ps, up));
-    };
     /** Where a dynamic (or a wedge) over steps `a` to `b` goes: between the staves, clear of both hands' notes. */
     const markY = (a: number, b: number): number => {
       let above = -Infinity, below = Infinity;
       for (let i = a; i <= b; i++) {
-        above = Math.max(above, lowest(hands[0], i));
-        if (hands.length === 2) below = Math.min(below, highest(hands[1], i));
+        above = Math.max(above, extent(hands[0], i)?.bottom ?? -Infinity);
+        if (hands.length === 2) below = Math.min(below, extent(hands[1], i)?.top ?? Infinity);
       }
       return fitMark(dynY, above, below);
     };
@@ -296,7 +296,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const y = markY(d.step, d.step);
       marks.push(<text key={`dyn${d.step}`} className="dyn" x={mid(colOf(d.step)) - 6} y={y}>{d.mark}</text>);
     }
-    for (const hp of expression.hairpins ?? []) {
+    for (const hp of expression.hairpins) {
       const a = Math.max(hp.from, first), b = Math.min(hp.to, first + steps.length - 1);
       if (a > b) continue;
       // From its first note to just short of the next column (where the dynamic it leads to stands), at the dynamics'
@@ -309,16 +309,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const h = sl.hand, above = h === 'R';
       const at: { x: number; edge: number }[] = [];
       for (let i = Math.max(sl.from, first); i <= Math.min(sl.to, first + steps.length - 1); i++) {
-        const notes = inHand(all[i], h);
-        if (!notes.length) continue;
-        const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, i, ps), beam = beams.get(`${h}${i}`);
-        const head = above ? yOf(Math.max(...ps), h) : yOf(Math.min(...ps), h);
-        const stemEnd = beam ? beam.end : up ? head - 29 : head + 29;
-        // The note's outside edge on the slur's side: its stem's end when the stem points that way, else its head (or
-        // an accent beyond it).
-        const reach = Math.max(6, markReach(h, i, ps, up));
-        const edge = above ? (up ? stemEnd : head - reach) : (up ? head + reach : stemEnd);
-        at.push({ x: mid(colOf(i)), edge });
+        // The note's outside edge on the slur's side: its stem's end, or its head (or an accent beyond it).
+        const e = extent(h, i, 6);
+        if (e) at.push({ x: mid(colOf(i)), edge: above ? e.top : e.bottom });
       }
       if (at.length < 2) continue;
       const s = above ? -1 : 1, ends = at.map((a) => a.edge + s * 5);
@@ -339,7 +332,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     for (const p of layout.parts) {
       if (p.step !== step) continue;
       const notes = inHand(s, p.hand);
-      parts.push(<g key={`${p.hand}${p.col}`} className={`hp h-${p.hand}`}>{drawPart(p.hand, step, notes, p.col, p.beats, p.tiedFrom == null ? beams.get(`${p.hand}${step}`) : undefined, p.tiedFrom)}</g>);
+      parts.push(<g key={`${p.hand}${p.col}`} className={`hp h-${p.hand}`}>{drawPart(p.hand, step, notes, p.col, p.beats, p.tiedFrom)}</g>);
     }
     if (labels === 'names') parts.push(<text key="lab" className={`lab${dx < 60 ? ' sm' : ''}`} x={mid(colOf(step))} y={20}>{s.label}</text>);
     out.push(<g key={i} className={`n ${status[i] ?? (i === current ? 'now' : '')}`}>{parts}</g>);

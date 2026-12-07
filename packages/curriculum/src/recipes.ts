@@ -1,4 +1,4 @@
-import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Exercise, type ExpectedNote, type Expression, type Step, type TimeSignature, type VoiceNote, beatStarts, stepsFromVoices } from '@ppt/exercise-engine';
 import { type Finger, type Hand, chordFingering, fiveFingerFingering, scaleFingering, twoOctaveFingering } from '@ppt/fingering';
 import {
   type ChordQuality, type DiatonicChord, type ScaleType, type Spelled, CHORD_NAME, INVERSION_LABEL, buildChord, chordFromNumeral, chordSymbol, closeVoicing, closestVoicing,
@@ -284,15 +284,16 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
 
 /** A tune's marks (by note) on its steps: `at` is when each of the tune's notes starts, `handOf` which hand plays it. */
 function expressionOf(marks: TuneMarks, steps: Step[], at: number[], handOf: (note: number) => Hand): Expression {
-  const starts: number[] = [];
-  steps.reduce((t, s) => { starts.push(t); return t + s.dur; }, 0);
+  const starts = beatStarts(steps.map((s) => s.dur));
   const stepOf = (note: number): number => starts.findIndex((t) => Math.abs(t - at[note]) < 1e-9);
+  const onNote = (n: number): { hand: Hand; step: number } => ({ hand: handOf(n), step: stepOf(n) });
+  const span = (from: number, to: number): { hand: Hand; from: number; to: number } => ({ hand: handOf(from), from: stepOf(from), to: stepOf(to) });
   return {
     dynamics: marks.dynamics.map((d) => ({ step: stepOf(d.note), mark: d.mark })),
-    slurs: marks.slurs.map((s) => ({ hand: handOf(s.from), from: stepOf(s.from), to: stepOf(s.to) })),
-    staccato: marks.staccato.map((n) => ({ hand: handOf(n), step: stepOf(n) })),
-    ...(marks.hairpins ? { hairpins: marks.hairpins.map((h) => ({ hand: handOf(h.from), from: stepOf(h.from), to: stepOf(h.to), kind: h.kind })) } : {}),
-    ...(marks.accents ? { accents: marks.accents.map((n) => ({ hand: handOf(n), step: stepOf(n) })) } : {}),
+    slurs: marks.slurs.map((s) => span(s.from, s.to)),
+    staccato: marks.staccato.map(onNote),
+    hairpins: marks.hairpins.map((h) => ({ ...span(h.from, h.to), kind: h.kind })),
+    accents: marks.accents.map(onNote),
   };
 }
 

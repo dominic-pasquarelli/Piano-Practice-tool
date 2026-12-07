@@ -46,7 +46,7 @@ describe('touchLines', () => {
 });
 
 describe('marksKey', () => {
-  const basic: Expression = { dynamics: [{ step: 0, mark: 'f' }, { step: 6, mark: 'p' }], slurs: [{ hand: 'R', from: 0, to: 3 }], staccato: [{ hand: 'R', step: 6 }] };
+  const basic: Expression = { dynamics: [{ step: 0, mark: 'f' }, { step: 6, mark: 'p' }], slurs: [{ hand: 'R', from: 0, to: 3 }], staccato: [{ hand: 'R', step: 6 }], hairpins: [], accents: [] };
   it('says what each mark in the exercise means, and only those, dynamics soft to loud', () => {
     expect(marksKey(basic)).toBe('p soft, f loud · a dot over or under a note: short (staccato) · a curved line over or under notes: smooth, each key held until the next (legato)');
     expect(marksKey({

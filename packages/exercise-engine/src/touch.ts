@@ -1,3 +1,4 @@
+import type { Hand } from '@ppt/fingering';
 import type { Dynamic, Exercise } from './types';
 
 /**
@@ -19,17 +20,17 @@ export interface PlayedNote {
 
 export class TouchLog {
   readonly notes: PlayedNote[] = [];
-  private down = new Map<number, { on: number; velocity: number | null; logged?: boolean }>();
+  /** Keys down now: when and how hard, and the note logged for the key once a step counts it. */
+  private down = new Map<number, { on: number; velocity: number | null; note?: PlayedNote }>();
 
   /** A key went down. `velocity` is null for an input that has none (a computer keyboard). */
   keyDown(midi: number, time: number, velocity: number | null): void { this.down.set(midi, { on: time, velocity }); }
 
   /** A key came up: the note it played ends. */
   keyUp(midi: number, time: number): void {
+    const note = this.down.get(midi)?.note;
     this.down.delete(midi);
-    for (let k = this.notes.length - 1; k >= 0; k--) {
-      if (this.notes[k].midi === midi && this.notes[k].off == null) { this.notes[k].off = time; return; }
-    }
+    if (note) note.off = time;
   }
 
   /**
@@ -39,9 +40,9 @@ export class TouchLog {
   stepHit(step: number, midis: number[]): void {
     for (const midi of midis) {
       const d = this.down.get(midi);
-      if (!d || d.logged) continue;
-      d.logged = true;
-      this.notes.push({ step, midi, on: d.on, off: null, velocity: d.velocity });
+      if (!d || d.note) continue;
+      d.note = { step, midi, on: d.on, off: null, velocity: d.velocity };
+      this.notes.push(d.note);
     }
   }
 
@@ -51,6 +52,8 @@ export class TouchLog {
 
 /** Dynamics soft to loud. */
 export const DYNAMIC_ORDER: Dynamic[] = ['p', 'mp', 'mf', 'f'];
+/** How loud a dynamic is: 0 for p up to 3 for f. */
+export const dynamicLevel = (d: Dynamic): number => DYNAMIC_ORDER.indexOf(d);
 /**
  * A change of dynamic must change the average key speed (0 to 1) by this much for each step between the two marks:
  * about 5 of MIDI's 127 from mp to mf, 15 from p to f.
@@ -100,81 +103,89 @@ export interface TouchReport {
   legato: MarkCount;
 }
 
+const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** At least `min`, allowing for rounding. */
+const atLeast = (x: number, min: number): boolean => x >= min - 1e-9;
+const noMarks = (): MarkCount => ({ right: 0, of: 0, missed: [] });
+/** Count a mark played: right, or missed at a step. */
+function tally(count: MarkCount, ok: boolean, step: number): void {
+  count.of++;
+  if (ok) count.right++; else count.missed.push(step);
+}
+
 /**
- * Holds the notes played against the exercise's marks. `beatMs` is a beat's length in tempo mode, null in wait mode.
+ * Holds the notes played against the exercise's marks. `beatMs` is a beat's length in tempo mode, null in wait mode;
+ * `now` is when it is judged (ms, the key events' clock): a key still down then has been held at least until now.
  * Loudness (dynamics, hairpins, accents) is judged only from notes with a velocity. A step that was not played
  * (missed) is not judged.
  */
-export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: number | null): TouchReport {
+export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: number | null, now = Infinity): TouchReport {
   const marks = exercise.expression, steps = exercise.steps;
   const report: TouchReport = {
     notes: notes.length, withVelocity: notes.filter((n) => n.velocity != null).length,
-    dynamics: [], hairpins: { right: 0, of: 0, missed: [] }, accents: { right: 0, of: 0, missed: [] },
-    staccato: { right: 0, of: 0, missed: [] }, legato: { right: 0, of: 0, missed: [] },
+    dynamics: [], hairpins: noMarks(), accents: noMarks(), staccato: noMarks(), legato: noMarks(),
   };
   if (!marks) return report;
-  const played = (step: number, hand: 'L' | 'R'): PlayedNote | undefined => {
+  const byKey = new Map(notes.map((n) => [`${n.step}:${n.midi}`, n]));
+  /** The note a hand played at a step, if it was played. */
+  const played = (step: number, hand: Hand): PlayedNote | undefined => {
     const want = steps[step].expect.find((n) => n.hand === hand);
-    return want && notes.find((p) => p.step === step && p.midi === want.midi);
+    return want && byKey.get(`${step}:${want.midi}`);
+  };
+  // Each hand's notes played, in order, with their velocity.
+  const lines = new Map<Hand, { step: number; velocity: number }[]>();
+  const line = (hand: Hand): { step: number; velocity: number }[] => {
+    if (!lines.has(hand)) lines.set(hand, steps.flatMap((_, i) => {
+      const n = played(i, hand);
+      return n?.velocity != null ? [{ step: i, velocity: n.velocity }] : [];
+    }));
+    return lines.get(hand)!;
   };
 
-  const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const level = (d: Dynamic): number => DYNAMIC_ORDER.indexOf(d);
-  const hairpins = marks.hairpins ?? [], accents = marks.accents ?? [];
-  // A hand's notes played, in order, with their velocity.
-  const handNotes = (hand: 'L' | 'R'): { step: number; velocity: number }[] => steps.flatMap((_, i) => {
-    const n = played(i, hand);
-    return n?.velocity != null ? [{ step: i, velocity: n.velocity }] : [];
-  });
-
   // Dynamics: the notes from one mark to the next against the notes after it, leaving out accents and hairpins.
-  const shaped = (step: number): boolean => accents.some((a) => a.step === step) || hairpins.some((h) => step >= h.from && step <= h.to);
+  const shaped = new Set([
+    ...marks.accents.map((a) => a.step), ...marks.hairpins.flatMap((h) => Array.from({ length: h.to - h.from + 1 }, (_, k) => h.from + k)),
+  ]);
   const marked = [...marks.dynamics].sort((a, b) => a.step - b.step);
   const speeds = (from: number, to: number): number[] =>
-    notes.filter((n) => n.velocity != null && n.step >= from && n.step < to && !shaped(n.step)).map((n) => n.velocity!);
+    notes.filter((n) => n.velocity != null && n.step >= from && n.step < to && !shaped.has(n.step)).map((n) => n.velocity!);
   for (let k = 1; k < marked.length; k++) {
     const before = speeds(marked[k - 1].step, marked[k].step), after = speeds(marked[k].step, marked[k + 1]?.step ?? Infinity);
     if (!before.length || !after.length) continue;
-    const from = marked[k - 1].mark, to = marked[k].mark, change = level(to) - level(from);
+    const from = marked[k - 1].mark, to = marked[k].mark, change = dynamicLevel(to) - dynamicLevel(from);
     const b = avg(before), a = avg(after);
-    report.dynamics.push({ step: marked[k].step, from, to, before: b, after: a, ok: Math.sign(change) * (a - b) >= DYNAMIC_STEP * Math.abs(change) - 1e-9 });
+    report.dynamics.push({ step: marked[k].step, from, to, before: b, after: a, ok: atLeast(Math.sign(change) * (a - b), DYNAMIC_STEP * Math.abs(change)) });
   }
 
   // Hairpins: the first notes (two, or one in a short hairpin) against the last.
-  for (const h of hairpins) {
-    const inside = handNotes(h.hand).filter((n) => n.step >= h.from && n.step <= h.to);
+  for (const h of marks.hairpins) {
+    const inside = line(h.hand).filter((n) => n.step >= h.from && n.step <= h.to);
     if (inside.length < 2) continue;
     const k = inside.length >= 4 ? 2 : 1;
     const rise = avg(inside.slice(-k).map((n) => n.velocity)) - avg(inside.slice(0, k).map((n) => n.velocity));
-    const ok = (h.kind === 'cresc' ? rise : -rise) >= HAIRPIN_GAP - 1e-9;
-    report.hairpins.of++;
-    if (ok) report.hairpins.right++; else report.hairpins.missed.push(h.from);
+    tally(report.hairpins, atLeast(h.kind === 'cresc' ? rise : -rise, HAIRPIN_GAP), h.from);
   }
 
   // Accents: harder than the nearest plain notes either side of them in their hand, at the same dynamic (from the same
   // mark, not in a hairpin): a note across a change of dynamic is louder or softer for another reason.
   const section = (step: number): number => marked.filter((d) => d.step <= step).length;
-  for (const a of accents) {
-    const line = handNotes(a.hand), k = line.findIndex((n) => n.step === a.step);
+  for (const a of marks.accents) {
+    const notesOf = line(a.hand), k = notesOf.findIndex((n) => n.step === a.step);
     if (k < 0) continue;
-    const plain = (n: { step: number }): boolean => !shaped(n.step) && section(n.step) === section(a.step);
-    const around = [line.slice(0, k).reverse().find(plain), line.slice(k + 1).find(plain)].filter((n) => n != null).map((n) => n.velocity);
-    if (!around.length) continue;
-    const ok = line[k].velocity >= avg(around) + ACCENT_GAP - 1e-9;
-    report.accents.of++;
-    if (ok) report.accents.right++; else report.accents.missed.push(a.step);
+    const at = section(a.step), plain = (n: { step: number }): boolean => !shaped.has(n.step) && section(n.step) === at;
+    const around = [notesOf.slice(0, k).reverse().find(plain), notesOf.slice(k + 1).find(plain)].filter((n) => n != null).map((n) => n.velocity);
+    if (around.length) tally(report.accents, atLeast(notesOf[k].velocity, avg(around) + ACCENT_GAP), a.step);
   }
 
-  // The last step played may still be held when the pass is judged (a looped part ends at its key going down).
-  const last = Math.max(-1, ...notes.map((n) => n.step));
+  // Staccato: let go soon. A key still down when judged (the last of a looped part is judged as it goes down) that
+  // has not yet been held too long cannot be told yet.
   for (const s of marks.staccato) {
     const n = played(s.step, s.hand);
-    if (!n || (n.off == null && s.step === last)) continue;
-    const written = (steps[s.step].expect.find((e) => e.hand === s.hand)?.beats ?? steps[s.step].dur);
-    const limit = beatMs == null ? STACCATO_WAIT_MS : STACCATO_PART * written * beatMs;
-    const ok = n.off != null && n.off - n.on <= limit;
-    report.staccato.of++;
-    if (ok) report.staccato.right++; else report.staccato.missed.push(s.step);
+    if (!n) continue;
+    const written = steps[s.step].expect.find((e) => e.hand === s.hand)?.beats ?? steps[s.step].dur;
+    const limit = beatMs == null ? STACCATO_WAIT_MS : STACCATO_PART * written * beatMs, held = (n.off ?? now) - n.on;
+    if (n.off == null && held <= limit) continue;
+    tally(report.staccato, held <= limit, s.step);
   }
 
   for (const slur of marks.slurs) {
@@ -183,9 +194,7 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
     for (let k = 1; k < inSlur.length; k++) {
       const a = played(inSlur[k - 1], slur.hand), b = played(inSlur[k], slur.hand);
       if (!a || !b || a.midi === b.midi) continue;                       // a repeated key cannot be joined
-      const ok = a.off == null || a.off >= b.on - LEGATO_GAP_MS;
-      report.legato.of++;
-      if (ok) report.legato.right++; else report.legato.missed.push(inSlur[k - 1]);
+      tally(report.legato, a.off == null || a.off >= b.on - LEGATO_GAP_MS, inSlur[k - 1]);
     }
   }
   for (const c of [report.staccato, report.legato, report.hairpins, report.accents]) c.missed.sort((x, y) => x - y);

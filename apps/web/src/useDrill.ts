@@ -67,9 +67,9 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useMemo(() => new DrillRun(exercise, { mode, bpm: bpmNow.current, loop, range: range ?? undefined }), [exercise, mode, rangeKey, nonce]);
   // How the keys are played (velocity, when each comes up), for drills marked forte and piano, staccato and legato.
+  // Judged when the drill finishes; a report belongs to the run it was made in, so a new run starts without one.
   const touchLog = useMemo(() => new TouchLog(), [run]);
-  const [touch, setTouch] = useState<TouchReport | null>(null);
-  useEffect(() => setTouch(null), [run]);
+  const [touched, setTouched] = useState<{ run: DrillRun; report: TouchReport } | null>(null);
   run.loop = loop;
   run.offsetMs = offsetMs;
   useEffect(() => { run.setBpm(bpm, performance.now()); }, [run, bpm]);
@@ -84,13 +84,8 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
     }), FLASH_MS);
   }, []);
 
-  const judged = useCallback(() => {
-    if (!exercise.expression) return;
-    setTouch(judgeTouch(exercise, touchLog.notes, run.mode === 'tempo' ? run.beatMs : null));
-    touchLog.clear();
-  }, [exercise, run, touchLog]);
-
-  const handle = useCallback((events: RunEvent[]) => {
+  /** Events from the run, at `time` (the key events' clock). */
+  const handle = useCallback((events: RunEvent[], time: number) => {
     let changed = false;
     for (const e of events) {
       if (e.type === 'beat') continue;
@@ -100,16 +95,16 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
         e.notes.forEach((m) => flashKey(m, 'hit'));
         touchLog.stepHit(e.result.stepIndex, e.notes);
       } else if (e.type === 'pass') {
-        judged();
+        touchLog.clear();                        // only the finished drill's touch is shown
         attempt.current({ accuracy: e.clean / run.stepCount, end: 'pass', partial: run.isRange, steps: run.stepCount });
       } else if (e.type === 'finish') {
         audio.cancelClicks();                    // beats past the end may already be scheduled
-        judged();
+        if (exercise.expression) setTouched({ run, report: judgeTouch(exercise, touchLog.notes, run.mode === 'tempo' ? run.beatMs : null, time) });
         attempt.current({ accuracy: run.passClean / run.stepCount, end: 'finish', partial: run.isRange, steps: run.stepCount });
       }
     }
     if (changed) bump();
-  }, [run, flashKey, touchLog, judged]);
+  }, [exercise, run, flashKey, touchLog]);
 
   const down = useNotes((e) => {
     // Mouse and touch input cannot hold or soften a note: its touch is not judged. Only MIDI keys have velocity.
@@ -117,7 +112,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
       if (e.kind === 'on') touchLog.keyDown(e.midi, e.time, e.source.startsWith('webmidi') ? e.velocity : null);
       else touchLog.keyUp(e.midi, e.time);
     }
-    if (e.kind === 'on') handle(run.noteOn(e.midi, e.time, !!e.latch));
+    if (e.kind === 'on') handle(run.noteOn(e.midi, e.time, !!e.latch), e.time);
     else run.noteOff(e.midi);
     bump();
   });
@@ -132,7 +127,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
     let raf = 0, shown = '', playhead = run.playhead;
     const still = reduceMotion();
     const frame = (now: number): void => {
-      handle(run.tick(now));
+      handle(run.tick(now), now);
       if (run.mode === 'tempo') playhead = run.playhead;
       else playhead = still ? run.restPlayhead : playhead + (run.restPlayhead - playhead) * 0.2;
       waterfall.current?.setPlayhead(playhead);
@@ -146,5 +141,5 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
 
   const start = useCallback(() => { audio.resume(); pendingStart.current = true; setNonce((n) => n + 1); }, []);
   const reset = useCallback(() => setNonce((n) => n + 1), []);
-  return { run, down, flash, overlay, touch, start, reset };
+  return { run, down, flash, overlay, touch: touched?.run === run ? touched.report : null, start, reset };
 }

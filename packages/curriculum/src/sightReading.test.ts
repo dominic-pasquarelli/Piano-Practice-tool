@@ -376,21 +376,21 @@ describe('sight-reading past stage 2', () => {
         if (id < 4) firsts.add(`${marks.dynamics[0].mark}${slurred.has(0) ? 'legato' : 'staccato'}`);
         else {
           // A crescendo or diminuendo over the first half's last bar, into the second dynamic.
-          for (const h of marks.hairpins!) {
+          for (const h of marks.hairpins) {
             expect([bars[h.from], bars[h.to]]).toEqual([half - 1, half - 1]);
             expect(h.to).toBe(firstOfSecond - 1);
             expect(h.kind).toBe(b > a ? 'cresc' : 'dim');
           }
           // Accents: the first note of a bar in the legato half, not the half's first or last note.
-          expect(marks.accents!.length).toBeLessThanOrEqual(half >= 4 ? 2 : 1);
-          for (const i of marks.accents!) {
+          expect(marks.accents.length).toBeLessThanOrEqual(half >= 4 ? 2 : 1);
+          for (const i of marks.accents) {
             expect(bars[i]).not.toBe(bars[i - 1]);
             expect(slurred.has(inHalf(i)) || !short.has(inHalf(i))).toBe(true);
             expect(i).not.toBe(0);
             expect(i).not.toBe(firstOfSecond);
             expect(i).toBeLessThan(tune.durs.length - 1);
             expect(marks.staccato).not.toContain(i);
-            if (marks.hairpins!.length) expect(bars[i]).not.toBe(half - 1);
+            if (marks.hairpins.length) expect(bars[i]).not.toBe(half - 1);
           }
         }
       }
@@ -404,10 +404,10 @@ describe('sight-reading past stage 2', () => {
     const degrees = [0, 1, 2, 3, 4, 3, 2, 1, 2, 1, 0], notes = { durs, rests, bars, degrees };
     const draws = (...r: number[]) => () => r.shift() ?? 0;
     expect(sightMarks(notes, 4, draws(0, 0))).toEqual({
-      dynamics: [{ note: 0, mark: 'f' }, { note: 7, mark: 'p' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8],
+      dynamics: [{ note: 0, mark: 'f' }, { note: 7, mark: 'p' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8], hairpins: [], accents: [],
     });
     expect(sightMarks(notes, 4, draws(0.9, 0.9))).toEqual({
-      dynamics: [{ note: 0, mark: 'p' }, { note: 7, mark: 'f' }], slurs: [{ from: 7, to: 10 }], staccato: [0, 1, 2, 3, 4, 5, 6],
+      dynamics: [{ note: 0, mark: 'p' }, { note: 7, mark: 'f' }], slurs: [{ from: 7, to: 10 }], staccato: [0, 1, 2, 3, 4, 5, 6], hairpins: [], accents: [],
     });
     // Over a repeated note alone a slur would look like a tie: none there.
     expect(sightMarks({ ...notes, degrees: [0, 0, 2, 3, 4, 3, 2, 1, 2, 1, 0] }, 4, draws(0, 0)).slurs).toEqual([{ from: 2, to: 6 }]);
