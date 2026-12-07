@@ -5,7 +5,7 @@ import {
   diatonicChords, intervalOf, intervalsText, keyLandmark, keySignature, mod, noteName, parseNote, pcOf, pcOfName, scaleMidi, scaleNotes, spellMidi,
 } from '@ppt/theory';
 import { seeded } from './random';
-import { SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
+import { type PartNote, SIGHT_LEVELS, type SightLevelId, sightTune } from './sightReading';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -124,6 +124,8 @@ export const skillId = (drill: string, key: string, hand: HandChoice): string =>
 
 /** Octave of the tonic for single-line drills, and the pitch chords are voiced around. */
 const OCTAVE: Record<Hand, number> = { L: 3, R: 4 };
+/** The highest key note (E3) a tune in the left hand starts its octave from: higher keys go an octave down. */
+const LOW_TUNE_TOP = 52;
 const CENTRE: Record<Hand, number> = { L: 52, R: 64 };
 const handsOf = (h: HandChoice): Hand[] => (h === 'B' ? ['L', 'R'] : [h]);
 
@@ -283,8 +285,8 @@ const SIGHT_WHAT: Record<SightLevelId, string> = {
   3: 'a new tune each time, passed between the hands',
   4: 'a new tune each time, between the hands and past five notes',
   5: 'a new tune each time, hands together',
-  6: 'a new piece each time: eight bars, hands together',
-  7: 'a new piece each time: eight bars, hands together, in 6/8 too',
+  6: 'a new piece each time: eight bars, hands together, the tune in either hand',
+  7: 'a new piece each time: eight bars, the tune in either hand, in 6/8 too',
 };
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
@@ -471,16 +473,22 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;
     // A tune: each note is its hand's step for its degree, in the five-finger position or a scale's octave, lasting
-    // its length. Hands together, the left hand is a second voice in its five-finger position, and a step starts
-    // wherever either hand starts a note.
+    // its length. Hands together, the other hand is a second voice in its five-finger position (under the tune, or
+    // over it when the tune is in the left hand), and a step starts wherever either hand starts a note.
     case 'sightRead': {
       const level = SIGHT_LEVELS[recipe.level];
       const fingers = level.span === 5 ? fiveFingerFingering
         : (h: Hand): Finger[] => scaleFingering(scale === 'harmonicMinor' ? 'harmonicMinor' : 'major', pcOfName(tonic), h)!;
-      const position = (h: Hand): Step[] => lineSteps(tonic, scale, level.span, fingers, h, 'up', ctx);
-      const lines: Record<Hand, Step[]> = { R: position('R'), L: position('L') };
-      const bass = lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx);
       const tune = sightTune(level, seeded(opts.variant ?? 0), scale === 'harmonicMinor');
+      // A tune in the left hand sits in the bass staff, as printed: its key note from F2 to E3, so the octave above
+      // it needs two ledger lines at most (A minor's from A2, not A3).
+      const octave = (h: Hand): number => (h === 'L' && tune.right && scaleMidi(tonic, scale, OCTAVE.L, 1)[0] > LOW_TUNE_TOP ? OCTAVE.L - 1 : OCTAVE[h]);
+      const position = (h: Hand): Step[] => lineSteps(tonic, scale, level.span, fingers, h, 'up', ctx, octave);
+      const lines: Record<Hand, Step[]> = { R: position('R'), L: position('L') };
+      // The other hand's part, in its five-finger position: under the tune in the left hand, over it in the right.
+      const part: Record<Hand, Step[]> = {
+        L: lineSteps(tonic, scale, 5, fiveFingerFingering, 'L', 'up', ctx), R: lineSteps(tonic, scale, 5, fiveFingerFingering, 'R', 'up', ctx),
+      };
       const alone: Hand = hand === 'L' ? 'L' : 'R';
       let at = 0;
       // A note with a rest after it is written shorter than the time until the next note.
@@ -489,8 +497,8 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
         at += tune.durs[i];
         return n;
       });
-      const left: VoiceNote[] = (tune.left ?? []).map((n) => ({ at: n.at, beats: n.beats, step: bass[n.degree] }));
-      steps = stepsFromVoices([melody, left], at);
+      const voice = (notes: PartNote[] | undefined, h: Hand): VoiceNote[] => (notes ?? []).map((n) => ({ at: n.at, beats: n.beats, step: part[h][n.degree] }));
+      steps = stepsFromVoices([melody, voice(tune.left, 'L'), voice(tune.right, 'R')], at);
       time = tune.time;
       break;
     }

@@ -103,12 +103,14 @@ test.describe('Sight-reading', () => {
     await app.screen('Practice');
     await app.drill('Sight-reading: eight bars, hands together').click();
     const staff = page.locator('svg.staff');
-    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: chord C 3 /);
-    // Eight bars of 2/4 can fit on one page: ask for new tunes until one needs two.
-    for (let i = 0; i < 12 && !(await staff.getAttribute('aria-label'))!.includes('Steps 1 to 16 of'); i++) {
+    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: chord [A-G] [34] /);
+    // Eight bars of 2/4 can fit on one page, and one tune in three is in the left hand: ask for new tunes until one
+    // needs two pages and starts with one note in each hand (the left hand's C 3 under the tune's first note).
+    const twoPagesRight = /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: chord C 3 [A-G] \d, /;
+    for (let i = 0; i < 30 && !twoPagesRight.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
-    await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. Steps 1 to 16 of \d+: chord C 3 /);
+    await expect(staff).toHaveAttribute('aria-label', twoPagesRight);
     await expect(staff.locator('text.page')).toHaveText('1 / 2');
     await expect(staff.locator('rect.rest')).toHaveCount(0);                     // no hand is silent for a whole bar
     await expect(staff.locator('.hp.h-L .head').first()).toBeVisible();
@@ -123,6 +125,39 @@ test.describe('Sight-reading', () => {
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
     const n = first.length + rest.length;
     await expect(page.locator('.summary')).toContainText(`${n} of ${n} steps clean`);
+  });
+
+  test('the tune in the left hand: read in the bass clef under chord notes held in the right hand', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: eight bars, hands together').click();
+    const staff = page.locator('svg.staff');
+    // One tune in three: its first step is three notes, the tune's first note under two in the right hand.
+    const lowTune = /: chord [A-G] [34] [A-G] 4 [A-G] 4, /;
+    for (let i = 0; i < 30 && !lowTune.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+      await page.getByRole('button', { name: 'New tune' }).click();
+    }
+    await expect(staff).toHaveAttribute('aria-label', lowTune);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const { violations } = await new AxeBuilder({ page }).include('svg.staff').analyze();
+      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+    }
+    const all: number[][] = [];
+    for (let p = 0; p < 2 && !(await page.getByRole('heading', { name: 'Drill complete' }).isVisible()); p++) {
+      const steps = await pageSteps(page);
+      all.push(...steps);
+      await playSteps(page, steps);
+    }
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(page.locator('.summary')).toContainText(`${all.length} of ${all.length} steps clean`);
+    // The right hand: E 4 and G 4 (I) or D 4 and F 4 (V7), eight bars of them; the tune: C 3 to C 4, ending on C 3.
+    const high = all.map((s) => s.filter((m) => m > 60)).filter((s) => s.length);
+    expect(high.every((s) => ['64,67', '62,65'].includes([...s].sort((a, b) => a - b).join()))).toBe(true);
+    expect(high).toHaveLength(8);
+    const low = all.flatMap((s) => s.filter((m) => m <= 60));
+    expect(low.every((m) => m >= 48)).toBe(true);
+    expect(low[low.length - 1]).toBe(48);
   });
 
   test('rests inside a tune: drawn in their own place, read out, and nothing to play for them', async ({ app, page }) => {
@@ -175,7 +210,8 @@ test.describe('Sight-reading', () => {
     await app.drill('Sight-reading: hands together in minor').click();
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     const staff = page.locator('svg.staff');
-    for (let i = 0; i < 20 && !/6\/8 time/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
+    // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 3 and one note.
+    for (let i = 0; i < 40 && !/6\/8 time\. [^:]+: chord A 3 [A-G] \d, /.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
     }
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, 6\/8 time\. /);
