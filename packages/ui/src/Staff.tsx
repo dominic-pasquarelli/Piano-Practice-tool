@@ -64,6 +64,17 @@ export function fitMark(preferred: number, above: number, below: number): number
   const lo = above + DYN_UP, hi = below - DYN_DOWN;
   return lo <= hi ? Math.min(hi, Math.max(lo, preferred)) : (lo + hi) / 2;
 }
+/** Half a crescendo or diminuendo wedge's height at its open end. */
+const WEDGE_OPEN = 5;
+/**
+ * How far open a wedge is (half its height) at each end of the part drawn on this page: `start` and `end` are where
+ * that part begins and ends along the whole wedge, which is `length` long (in columns). A wedge running on from the
+ * page before, or onto the next, is drawn partly open at the page's edge, as engraved, not closed up within the page.
+ */
+export function wedgeOpen(kind: 'cresc' | 'dim', start: number, end: number, length: number): [number, number] {
+  const at = (p: number): number => WEDGE_OPEN * (kind === 'cresc' ? p / length : 1 - p / length);
+  return [at(start), at(end)];
+}
 /** Room for the time signature, after the key signature. */
 const TIME_W = 22;
 /**
@@ -301,9 +312,12 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       if (a > b) continue;
       // From its first note to just short of the next column (where the dynamic it leads to stands), at the dynamics'
       // height, clear of the notes around it; open at the louder end.
-      const x1 = mid(colOf(a)) - 6, x2 = mid(colOf(b)) + dx / 2 - 6;
-      const cy = markY(a, b) - 6, [narrow, wide] = hp.kind === 'cresc' ? [x1, x2] : [x2, x1];
-      marks.push(<path key={`hairpin${hp.from}`} className="hairpin" d={`M${wide},${cy - 5} L${narrow},${cy} L${wide},${cy + 5}`} />);
+      const x1 = mid(colOf(a)) - 6, x2 = mid(colOf(b)) + dx / 2 - 6, cy = markY(a, b) - 6;
+      const c = colOf(hp.from), [g1, g2] = wedgeOpen(hp.kind, colOf(a) - c, colOf(b) - c + 0.5, colOf(hp.to) - c + 0.5);
+      const d = g1 === 0 ? `M${x2},${cy - g2} L${x1},${cy} L${x2},${cy + g2}`
+        : g2 === 0 ? `M${x1},${cy - g1} L${x2},${cy} L${x1},${cy + g1}`
+        : `M${x1},${cy - g1} L${x2},${cy - g2} M${x1},${cy + g1} L${x2},${cy + g2}`;
+      marks.push(<path key={`hairpin${hp.from}`} className="hairpin" d={d} />);
     }
     for (const sl of expression.slurs) {
       const h = sl.hand, above = h === 'R';

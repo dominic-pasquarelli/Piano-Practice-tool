@@ -6,7 +6,7 @@ import {
 } from '@ppt/theory';
 import { seeded } from './random';
 import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTune } from './sightReading';
-import { TOUCH_WHAT, type TouchPattern, touchMarks } from './touchDrills';
+import { TOUCH_TEXT, type TouchPattern, touchMarks } from './touchDrills';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -313,8 +313,11 @@ const SIGHT_WHAT: Record<SightLevelId, string> = {
 
 /** Title and subtitle of a drill in a key for a hand, without building its steps. */
 export function describeSkill(template: DrillTemplate, key: string, hand: HandChoice): { title: string; subtitle: string } {
-  const d = describe(template.recipe, key), what = template.touch ? `${d.what}, ${TOUCH_WHAT[template.touch]}` : d.what;
-  return { title: d.title, subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${what}` };
+  const d = describe(template.recipe, key), touch = template.touch && TOUCH_TEXT[template.touch];
+  return {
+    title: touch ? `${d.title}, ${touch.name}` : d.title,
+    subtitle: `${handFree(template) ? 'By ear' : HAND_LABEL[hand]} · ${touch ? `${d.what}, ${touch.what}` : d.what}`,
+  };
 }
 
 export interface ExpandOptions {

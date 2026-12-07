@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitMark, secondOffsets, signaturePositions, staffPage } from './Staff';
+import { fitMark, secondOffsets, signaturePositions, staffPage, wedgeOpen } from './Staff';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -45,5 +45,19 @@ describe('fitMark', () => {
     expect(fitMark(100, 60, 102)).toBe(96);                 // a high note below: pushed up, 6 above it
     expect(fitMark(100, 90, 108)).toBe(103.5);              // no room: halfway
     expect(fitMark(100, -Infinity, Infinity)).toBe(100);    // nothing at that step
+  });
+});
+
+describe('wedgeOpen', () => {
+  it('closes a whole wedge at its soft end and opens it at its loud end', () => {
+    expect(wedgeOpen('cresc', 0, 6.5, 6.5)).toEqual([0, 5]);
+    expect(wedgeOpen('dim', 0, 6.5, 6.5)).toEqual([5, 0]);
+  });
+  it('leaves a wedge cut by a page partly open at the page edge, as far as it has come', () => {
+    // A diminuendo over 12.5 columns, its first half column at the end of one page, the rest on the next.
+    const near = (got: [number, number], want: [number, number]): void => got.forEach((g, i) => expect(g).toBeCloseTo(want[i], 6));
+    near(wedgeOpen('dim', 0, 0.5, 12.5), [5, 4.8]);
+    near(wedgeOpen('dim', 1, 12.5, 12.5), [4.6, 0]);
+    near(wedgeOpen('cresc', 0, 5, 10), [0, 2.5]);
   });
 });

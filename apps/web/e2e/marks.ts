@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { type Page, expect } from '@playwright/test';
 import { sendMidi } from './midi';
 
 /**
@@ -54,11 +54,14 @@ function markedSpeeds(steps: MarkedStep[]): number[] {
  * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
  * dynamic at its key speed, growing or fading through a crescendo or diminuendo, accents harder (or, without
  * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down.
+ * With `from`, the steps before it were played already (on an earlier page) and only set the key speeds of the rest;
+ * `at` carries on the clock from there. Returns the clock where the next step would be played.
  */
-export async function playMarked(page: Page, steps: MarkedStep[], marked: boolean): Promise<void> {
-  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [];
+export async function playMarked(page: Page, steps: MarkedStep[], marked: boolean, opts: { from?: number; at?: number } = {}): Promise<number> {
+  let t = opts.at ?? (await page.evaluate(() => performance.now())) + 50, held: number[] = [];
   const speeds = marked ? markedSpeeds(steps) : steps.map(() => 80);
   for (const [i, s] of steps.entries()) {
+    if (i < (opts.from ?? 0)) continue;
     const velocity = speeds[i];
     for (const m of held.filter((x) => s.notes.includes(x))) await sendMidi(page, [0x80, m, 0], t - 10);   // a key played again
     held = held.filter((x) => !s.notes.includes(x));
@@ -70,5 +73,24 @@ export async function playMarked(page: Page, steps: MarkedStep[], marked: boolea
     t += 500;
   }
   for (const m of held) await sendMidi(page, [0x80, m, 0], t);
+  return t;
+}
+
+/**
+ * Play a drill longer than a page as marked (see `playMarked`), reading each page from the staff as it turns, so a
+ * wedge that starts on one page and ends on the next is played as one.
+ */
+export async function playPages(page: Page, marked: boolean): Promise<void> {
+  const staff = page.locator('svg.staff');
+  let steps: MarkedStep[] = [], at: number | undefined;
+  for (;;) {
+    const label = (await staff.getAttribute('aria-label')) ?? '';
+    const from = steps.length;
+    steps = [...steps, ...(await markedSteps(page))];
+    at = await playMarked(page, steps, marked, { from, at });
+    const [, to, of] = label.match(/Steps \d+ to (\d+) of (\d+)/) ?? [];
+    if (!to || to === of) return;
+    await expect(staff).toHaveAttribute('aria-label', new RegExp(`Steps ${Number(to) + 1} to`));
+  }
 }
 

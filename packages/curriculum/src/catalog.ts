@@ -40,6 +40,7 @@ const LRB: HandChoice[] = ['R', 'L', 'B'];
 /** Touch drills are in three keys: the touch is the same in every key, and each key's fingering has its own drill. */
 const TOUCH_KEYS = ['C', 'G', 'F'];
 const SCALE_UPDOWN = { kind: 'scale', direction: 'upDown' } as const;
+const FIVE_UPDOWN = { kind: 'fiveFinger', quality: 'major', direction: 'upDown' } as const;
 const prog = (id: string, numerals: string[]): DrillTemplate[] => [
   { id: `prog.${id}`, stage: 5, title: numerals.join(' – '), recipe: { kind: 'progression', numerals }, hands: ['R', 'L'] },
   { id: `bass.${id}`, stage: 6, title: `${numerals.join(' – ')} with bass`, recipe: { kind: 'progression', numerals, bass: true }, hands: ['B'], requires: [`prog.${id}`, 'lh.root.1451'] },
@@ -70,9 +71,12 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'sight.rhythm', stage: 2, title: 'Sight-reading: tunes with rhythm', recipe: { kind: 'sightRead', level: 2 }, hands: ['R', 'L'], requires: ['sight.five', 'scale.up'] },
   // Minor tunes in the minor five-finger position, from A and D minor as the exam boards start (MINOR_KEY_ORDER).
   { id: 'sight.minor', stage: 2, title: 'Sight-reading: minor tunes', recipe: { kind: 'sightRead', level: 2, mode: 'minor' }, hands: ['R', 'L'], requires: ['sight.rhythm', 'five.minor'] },
-  // Touch: the marks sight-reading brings in (legato and staccato, accents, then crescendo and diminuendo), practised
-  // on the scale, on their own unlock line. Judged from a MIDI keyboard's key speed and key releases (`touchMarks`).
-  { id: 'touch.legato', stage: 2, title: 'Scale: legato up, staccato down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'legatoStaccato', requires: ['scale.updown'] },
+  // Touch: the marks sight-reading brings in (legato and staccato, forte and piano, accents, then crescendo and
+  // diminuendo), practised on the five-finger pattern, the scale, broken chords and two octaves, on their own unlock
+  // line. Judged from a MIDI keyboard's key speed and key releases (`touchMarks`).
+  { id: 'touch.five.legato', stage: 2, title: 'Five-finger pattern: legato up, staccato down', recipe: FIVE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'legatoStaccato', requires: ['five.major'] },
+  { id: 'touch.five.terrace', stage: 2, title: 'Five-finger pattern: forte up, piano down', recipe: FIVE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'terrace' },
+  { id: 'touch.legato', stage: 2, title: 'Scale: legato up, staccato down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'legatoStaccato', requires: ['scale.updown', 'touch.five.terrace'] },
   { id: 'touch.accent3', stage: 2, title: 'Scale in threes, accented', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'accents3' },
   { id: 'triad.I', stage: 3, title: 'Major triad inversions (I)', recipe: { kind: 'triadInversions', numeral: 'I' }, hands: LRB },
   { id: 'triad.vi', stage: 3, title: 'Minor triad inversions (vi)', recipe: { kind: 'triadInversions', numeral: 'vi' }, hands: LRB },
@@ -109,6 +113,7 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'hear.chords4', stage: 6, title: 'Which chords? Four chords (by ear)', recipe: { kind: 'hearChords', chords: 4 }, hands: ['R'], requires: ['hear.cadence', 'bass.1451'] },
   // Stage 6 exit check: the left hand keeps the bass going while the right hand plays chord tones in time.
   { id: 'tones.1564', stage: 6, title: 'Bass and chord tones: I – V – vi – IV', recipe: { kind: 'bassAndTones', numerals: ['I', 'V', 'vi', 'IV'] }, hands: ['B'], requires: ['bass.1564', 'lh.broken.1451'] },
+  { id: 'touch.broken', stage: 6, title: 'Broken chords, roots accented: I – IV – V – I', recipe: { kind: 'bassLine', numerals: ['I', 'IV', 'V', 'I'], pattern: 'broken' }, hands: ['L'], keys: TOUCH_KEYS, touch: 'brokenChords', requires: ['lh.broken.1451', 'touch.accent4'] },
   { id: 'minor.up', stage: 8, title: 'Harmonic minor scale, up', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'up' }, hands: LRB, requires: ['scale.updown'] },
   { id: 'minor.updown', stage: 8, title: 'Harmonic minor scale, up and down', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown' }, hands: LRB },
   { id: 'seventh.diatonic', stage: 8, title: 'Seventh chords of the key', recipe: { kind: 'diatonic', sevenths: true }, hands: LRB, requires: ['diatonic'] },
@@ -149,6 +154,9 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'mprog6.251', stage: 8, title: 'iiø7 – V7 – im6 (minor)', recipe: { kind: 'progression', numerals: ['iiø7', 'V7', 'im6'], mode: 'minor' }, hands: ['R', 'L'], requires: ['mprog7.251'] },
   { id: 'lh.shell10.251', stage: 8, title: 'Shells with tenths: ii7 – V7 – Imaj7', recipe: { kind: 'bassLine', numerals: ['ii7', 'V7', 'Imaj7'], pattern: 'shellTenth' }, hands: ['L'], requires: ['lh.shell.251'] },
   { id: 'minor2.updown', stage: 8, title: 'Harmonic minor scale, two octaves', recipe: { kind: 'scale', quality: 'harmonicMinor', direction: 'upDown', octaves: 2 }, hands: LRB, requires: ['minor.updown', 'scale2.updown'] },
+  // Touch over two octaves: the accent falls on a different finger each octave, and the swell is twice as long.
+  { id: 'touch2.accent3', stage: 8, title: 'Two-octave scale in threes, accented', recipe: { ...SCALE_UPDOWN, octaves: 2 }, hands: LRB, keys: TOUCH_KEYS, touch: 'accents3', requires: ['scale2.updown', 'touch.accent4'] },
+  { id: 'touch2.swell', stage: 8, title: 'Two-octave scale: crescendo up, diminuendo down', recipe: { ...SCALE_UPDOWN, octaves: 2 }, hands: LRB, keys: TOUCH_KEYS, touch: 'swell' },
 ];
 
 export const drillById = (id: string): DrillTemplate | undefined => DRILLS.find((d) => d.id === id);
