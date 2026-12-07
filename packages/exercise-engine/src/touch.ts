@@ -19,7 +19,7 @@ export interface PlayedNote {
 
 export class TouchLog {
   readonly notes: PlayedNote[] = [];
-  private down = new Map<number, { on: number; velocity: number | null }>();
+  private down = new Map<number, { on: number; velocity: number | null; logged?: boolean }>();
 
   /** A key went down. `velocity` is null for an input that has none (a computer keyboard). */
   keyDown(midi: number, time: number, velocity: number | null): void { this.down.set(midi, { on: time, velocity }); }
@@ -32,11 +32,16 @@ export class TouchLog {
     }
   }
 
-  /** A step was played: its notes are the keys now down for it. Call after `keyDown`, when the drill counts the step. */
+  /**
+   * A step was played: its notes are the keys now down for it. Call after `keyDown`, when the drill counts the step.
+   * A key still held from an earlier step (tempo mode can count it again) was not played again: it is logged once.
+   */
   stepHit(step: number, midis: number[]): void {
     for (const midi of midis) {
       const d = this.down.get(midi);
-      if (d) this.notes.push({ step, midi, on: d.on, off: null, velocity: d.velocity });
+      if (!d || d.logged) continue;
+      d.logged = true;
+      this.notes.push({ step, midi, on: d.on, off: null, velocity: d.velocity });
     }
   }
 
@@ -146,20 +151,25 @@ export function judgeTouch(exercise: Exercise, notes: PlayedNote[], beatMs: numb
     if (ok) report.hairpins.right++; else report.hairpins.missed.push(h.from);
   }
 
-  // Accents: harder than the notes either side of them in their hand.
+  // Accents: harder than the nearest plain notes either side of them in their hand, at the same dynamic (from the same
+  // mark, not in a hairpin): a note across a change of dynamic is louder or softer for another reason.
+  const section = (step: number): number => marked.filter((d) => d.step <= step).length;
   for (const a of accents) {
     const line = handNotes(a.hand), k = line.findIndex((n) => n.step === a.step);
     if (k < 0) continue;
-    const around = [line[k - 1], line[k + 1]].filter((n) => n && !accents.some((x) => x.step === n.step)).map((n) => n.velocity);
+    const plain = (n: { step: number }): boolean => !shaped(n.step) && section(n.step) === section(a.step);
+    const around = [line.slice(0, k).reverse().find(plain), line.slice(k + 1).find(plain)].filter((n) => n != null).map((n) => n.velocity);
     if (!around.length) continue;
     const ok = line[k].velocity >= avg(around) + ACCENT_GAP - 1e-9;
     report.accents.of++;
     if (ok) report.accents.right++; else report.accents.missed.push(a.step);
   }
 
+  // The last step played may still be held when the pass is judged (a looped part ends at its key going down).
+  const last = Math.max(-1, ...notes.map((n) => n.step));
   for (const s of marks.staccato) {
     const n = played(s.step, s.hand);
-    if (!n) continue;
+    if (!n || (n.off == null && s.step === last)) continue;
     const written = (steps[s.step].expect.find((e) => e.hand === s.hand)?.beats ?? steps[s.step].dur);
     const limit = beatMs == null ? STACCATO_WAIT_MS : STACCATO_PART * written * beatMs;
     const ok = n.off != null && n.off - n.on <= limit;

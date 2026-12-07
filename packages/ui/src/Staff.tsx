@@ -52,6 +52,17 @@ export function signaturePositions(sig: KeySignature, hand: Hand): number[] {
 }
 
 const HEAD_W = 11;
+
+/** How far a dynamic reaches above its baseline (y grows down the staff), and below it. */
+const DYN_UP = 15, DYN_DOWN = 6;
+/**
+ * Where a dynamic's baseline goes: at `preferred` when it fits between the notes above, which reach down to `above`,
+ * and the notes below, which reach up to `below`; else as near it as fits; and halfway when nothing fits.
+ */
+export function fitMark(preferred: number, above: number, below: number): number {
+  const lo = above + DYN_UP, hi = below - DYN_DOWN;
+  return lo <= hi ? Math.min(hi, Math.max(lo, preferred)) : (lo + hi) / 2;
+}
 /** Room for the time signature, after the key signature. */
 const TIME_W = 22;
 /**
@@ -263,21 +274,35 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
       const stem = up ? head : beams.get(`${h}${i}`)?.end ?? head + 29;
       return Math.max(head + 5, stem, up ? head + markReach(h, i, ps, up) : -Infinity);
     };
+    /** The highest point of a hand's note at a step: its head, a stem going up, or a staccato dot or accent over it. */
+    const highest = (h: Hand, i: number): number => {
+      const notes = inHand(all[i], h);
+      if (!notes.length) return Infinity;
+      const ps = notes.map((n) => posOf(n, h)), hi = Math.max(...ps), head = yOf(hi, h), up = stemUp(h, i, ps);
+      const stem = up ? beams.get(`${h}${i}`)?.end ?? head - 29 : head;
+      return Math.min(head - 5, stem, up ? Infinity : head - markReach(h, i, ps, up));
+    };
+    /** Where a dynamic (or a wedge) over steps `a` to `b` goes: between the staves, clear of both hands' notes. */
+    const markY = (a: number, b: number): number => {
+      let above = -Infinity, below = Infinity;
+      for (let i = a; i <= b; i++) {
+        above = Math.max(above, lowest(hands[0], i));
+        if (hands.length === 2) below = Math.min(below, highest(hands[1], i));
+      }
+      return fitMark(dynY, above, below);
+    };
     for (const d of expression.dynamics) {
       if (d.step < first || d.step >= first + steps.length) continue;
-      // Under the upper staff's notes at that step, clear of anything hanging below them.
-      const y = Math.max(dynY, lowest(hands[0], d.step) + 15);
+      const y = markY(d.step, d.step);
       marks.push(<text key={`dyn${d.step}`} className="dyn" x={mid(colOf(d.step)) - 6} y={y}>{d.mark}</text>);
     }
     for (const hp of expression.hairpins ?? []) {
       const a = Math.max(hp.from, first), b = Math.min(hp.to, first + steps.length - 1);
       if (a > b) continue;
       // From its first note to just short of the next column (where the dynamic it leads to stands), at the dynamics'
-      // height, clear of the notes above it; open at the louder end.
+      // height, clear of the notes around it; open at the louder end.
       const x1 = mid(colOf(a)) - 6, x2 = mid(colOf(b)) + dx / 2 - 6;
-      let low = dynY;
-      for (let i = a; i <= b; i++) low = Math.max(low, lowest(hands[0], i) + 15);
-      const cy = low - 6, [narrow, wide] = hp.kind === 'cresc' ? [x1, x2] : [x2, x1];
+      const cy = markY(a, b) - 6, [narrow, wide] = hp.kind === 'cresc' ? [x1, x2] : [x2, x1];
       marks.push(<path key={`hairpin${hp.from}`} className="hairpin" d={`M${wide},${cy - 5} L${narrow},${cy} L${wide},${cy + 5}`} />);
     }
     for (const sl of expression.slurs) {

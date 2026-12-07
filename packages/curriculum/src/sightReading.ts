@@ -218,7 +218,7 @@ export interface SightTune {
   left?: PartNote[];
   /** Hands together, the tune in the left hand: the right hand's chord notes over it, as degrees of its five-finger position. */
   right?: PartNote[];
-  /** How to play the tune: its dynamics and touch, by note (from level 5). */
+  /** How to play the tune: its dynamics and touch, by note (from level 2; `sightMarks`). */
   marks?: TuneMarks;
 }
 

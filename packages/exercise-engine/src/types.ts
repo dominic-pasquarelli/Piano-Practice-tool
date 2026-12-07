@@ -36,7 +36,7 @@ export interface Exercise {
   steps: Step[];
   /** The time signature, for drills written with one and with bar lines (sight-reading). */
   time?: TimeSignature;
-  /** How to play it, marked on the staff: loud or soft, smooth or short (sight-reading from stage 5). */
+  /** How to play it, marked on the staff: loud or soft, smooth or short, growing or fading, accented (sight-reading from stage 2). */
   expression?: Expression;
 }
 

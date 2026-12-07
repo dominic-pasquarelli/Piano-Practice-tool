@@ -101,6 +101,37 @@ describe('touch', () => {
     });
   });
 
+  it('judges an accent against plain notes at its own dynamic, and leaves a staccato note still held at the end of a pass', () => {
+    // f C D E, then p F (accented) G A: E is louder for being forte, not a neighbour of the accent.
+    const ex = tune({ dynamics: [{ step: 0, mark: 'f' }, { step: 3, mark: 'p' }], slurs: [], staccato: [], accents: [{ hand: 'R', step: 3 }] });
+    const r = judgeTouch(ex, play(ex, (i) => [0.8, 0.8, 0.8, 0.5, 0.3, 0.3][i], () => 520).notes, null);
+    expect(r.accents).toEqual({ right: 1, of: 1, missed: [] });
+    // A looped part, steps 1 to 5, judged as the last key goes down: its staccato E is not "not short" for that.
+    const part = tune(MARKS), log = new TouchLog();
+    part.steps.slice(0, 5).forEach((st, i) => {
+      const m = st.expect[0].midi;
+      log.keyDown(m, i * 500, 0.6);
+      log.stepHit(i, [m]);
+      if (i < 4) log.keyUp(m, i * 500 + 100);
+    });
+    expect(judgeTouch(part, log.notes, null).staccato).toEqual({ right: 1, of: 1, missed: [] });
+    // Held on through the next note, it is not short.
+    log.keyDown(69, 2500, 0.6); log.stepHit(5, [69]);
+    expect(judgeTouch(part, log.notes, null).staccato).toEqual({ right: 1, of: 2, missed: [4] });
+  });
+
+  it('logs a key held on into a later step once, as the note it was played as', () => {
+    const log = new TouchLog();
+    log.keyDown(48, 0, 0.7);
+    log.stepHit(0, [48]);
+    log.stepHit(1, [48]);                                                   // tempo mode counting a held key again
+    log.keyUp(48, 900);
+    expect(log.notes).toEqual([{ step: 0, midi: 48, on: 0, off: 900, velocity: 0.7 }]);
+    log.keyDown(48, 1000, 0.5);                                             // played again: a new note
+    log.stepHit(2, [48]);
+    expect(log.notes.map((n) => n.step)).toEqual([0, 2]);
+  });
+
   it('works beside a drill run: a step\'s notes are logged when the run counts it', () => {
     const ex = tune(MARKS), run = new DrillRun(ex, { mode: 'wait', bpm: 60, loop: false }), log = new TouchLog();
     ex.steps.forEach((s, i) => {

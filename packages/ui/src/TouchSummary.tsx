@@ -42,7 +42,7 @@ function dynamicLine(c: DynamicChange): TouchLine {
  * be tested and reused.
  */
 export function touchLines(r: TouchReport): TouchLine[] {
-  if (!r.notes) return [{ text: 'Touch is judged when you play on keys: a mouse cannot hold or soften a note.', ok: false }];
+  if (!r.notes) return [{ text: 'No notes were counted for touch: it is judged from the notes you play on keys (a mouse cannot hold or soften a note).', ok: false }];
   const lines: TouchLine[] = r.withVelocity
     ? r.dynamics.map(dynamicLine)
     : [{ text: 'Loud and soft are judged from a MIDI keyboard, which tells how hard each key is struck.', ok: false }];

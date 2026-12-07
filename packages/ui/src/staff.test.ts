@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secondOffsets, signaturePositions, staffPage } from './Staff';
+import { fitMark, secondOffsets, signaturePositions, staffPage } from './Staff';
 
 describe('secondOffsets', () => {
   it('leaves chords without seconds in one column', () => {
@@ -35,5 +35,15 @@ describe('staffPage', () => {
     expect(staffPage(29, 15, 16)).toEqual({ first: 0, page: 0, pages: 2 });
     expect(staffPage(29, 16, 16)).toEqual({ first: 16, page: 1, pages: 2 });
     expect(staffPage(29, null, 16)).toEqual({ first: 0, page: 0, pages: 2 });
+  });
+});
+
+describe('fitMark', () => {
+  it('puts a dynamic at its place between the staves when it fits, else as near as it can, clear of the notes either side', () => {
+    expect(fitMark(100, 60, 140)).toBe(100);                // room above and below
+    expect(fitMark(100, 90, 140)).toBe(105);                // a low note above: pushed down, 15 below it
+    expect(fitMark(100, 60, 102)).toBe(96);                 // a high note below: pushed up, 6 above it
+    expect(fitMark(100, 90, 108)).toBe(103.5);              // no room: halfway
+    expect(fitMark(100, -Infinity, Infinity)).toBe(100);    // nothing at that step
   });
 });
