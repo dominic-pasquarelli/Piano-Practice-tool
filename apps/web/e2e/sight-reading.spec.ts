@@ -23,24 +23,51 @@ async function pageSteps(page: Page): Promise<number[][]> {
     [...s.matchAll(/([A-G])(?: (sharp|flat))? (\d)/g)].map(([, l, acc, oct]) => 12 * (Number(oct) + 1) + LETTER_PC[l] + (acc === 'sharp' ? 1 : acc === 'flat' ? -1 : 0)));
 }
 
-/** A step on the staff's page with its marks: its notes, the dynamic starting there if any, and whether it is staccato. */
-interface MarkedStep { notes: number[]; dynamic?: 'forte' | 'piano'; staccato: boolean }
+type DynamicWord = 'piano' | 'mezzo piano' | 'mezzo forte' | 'forte';
+/**
+ * A step on the staff's page with its marks: its notes, the dynamic starting there if any, whether it is staccato or
+ * accented, and a crescendo or diminuendo beginning or ending there.
+ */
+interface MarkedStep { notes: number[]; dynamic?: DynamicWord; staccato: boolean; accent: boolean; begins?: 'crescendo' | 'diminuendo'; ends: boolean }
 async function markedSteps(page: Page): Promise<MarkedStep[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
   const items = label.match(/(?:steps?|of \d+): ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest');
   const notes = await pageSteps(page);
-  return items.map((s, i) => ({ notes: notes[i], dynamic: s.match(/^(forte|piano) /)?.[1] as MarkedStep['dynamic'], staccato: s.includes('staccato') }));
+  return items.map((s, i) => ({
+    notes: notes[i], dynamic: s.match(/^(mezzo piano|mezzo forte|piano|forte) /)?.[1] as DynamicWord | undefined, staccato: s.includes('staccato'),
+    accent: s.includes('accented'), begins: s.match(/\((crescendo|diminuendo) begins\)/)?.[1] as MarkedStep['begins'], ends: /(crescendo|diminuendo) ends/.test(s),
+  }));
+}
+
+/** Key speeds a pianist might use for each dynamic, how much a crescendo adds over its length, and an accent adds. */
+const SPEEDS: Record<DynamicWord, number> = { piano: 35, 'mezzo piano': 55, 'mezzo forte': 75, forte: 100 };
+const HAIRPIN = 30, ACCENT = 30;
+
+/** Each step's key speed as marked: its dynamic's, growing or fading evenly through a hairpin, an accent harder. */
+function markedSpeeds(steps: MarkedStep[]): number[] {
+  let base = 80, ramp = 0, k = 0;
+  return steps.map((s, i) => {
+    if (s.dynamic) base = SPEEDS[s.dynamic];
+    if (s.begins) {
+      const end = steps.findIndex((x, j) => j >= i && x.ends);
+      [ramp, k] = [(s.begins === 'crescendo' ? HAIRPIN : -HAIRPIN) / Math.max(1, end - i), 0];
+    }
+    const v = base + ramp * k++ + (s.accent ? ACCENT : 0);
+    if (s.ends) [base, ramp] = [base + ramp * (k - 1), 0];
+    return Math.round(Math.min(127, Math.max(1, v)));
+  });
 }
 
 /**
  * Play steps from the stand-in MIDI keyboard as a pianist would, half a second apart on the page's clock: each
- * dynamic at its key speed (or one speed for all, without `speed`), staccato notes let go at once, every other note
- * held until the next is down.
+ * dynamic at its key speed, growing or fading through a crescendo or diminuendo, accents harder (or, without
+ * `marked`, one speed for all); staccato notes let go at once, every other note held until the next is down.
  */
-async function playMarked(page: Page, steps: MarkedStep[], speed: Record<'forte' | 'piano', number> | null): Promise<void> {
-  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [], velocity = 80;
-  for (const s of steps) {
-    if (s.dynamic && speed) velocity = speed[s.dynamic];
+async function playMarked(page: Page, steps: MarkedStep[], marked: boolean): Promise<void> {
+  let t = (await page.evaluate(() => performance.now())) + 50, held: number[] = [];
+  const speeds = marked ? markedSpeeds(steps) : steps.map(() => 80);
+  for (const [i, s] of steps.entries()) {
+    const velocity = speeds[i];
     for (const m of held.filter((x) => s.notes.includes(x))) await sendMidi(page, [0x80, m, 0], t - 10);   // a key played again
     held = held.filter((x) => !s.notes.includes(x));
     for (const m of s.notes) await sendMidi(page, [0x90, m, velocity], t);
@@ -190,10 +217,10 @@ test.describe('Sight-reading', () => {
     expect(low[low.length - 1]).toBe(48);
   });
 
-  test('marked forte and piano, staccato and legato from stage 5: drawn, read out, and judged from the keys', async ({ app, page }) => {
+  test('marked forte and piano, staccato and legato from stage 2: drawn, read out, and judged from the keys', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: hands together').click();
+    await app.drill('Sight-reading: tunes with rhythm').click();
     const staff = page.locator('svg.staff');
     // Every tune has an echo of forte and piano; ask for one with both staccato notes and a slur.
     const both = (l: string): boolean => l.includes('staccato') && l.includes('(slur begins)');
@@ -203,7 +230,7 @@ test.describe('Sight-reading', () => {
     expect((await staff.locator('text.dyn').allTextContents()).sort()).toEqual(['f', 'p']);
     await expect(staff.locator('path.slur')).toHaveCount(label.split('(slur begins)').length - 1);
     await expect(staff.locator('circle.stacc')).toHaveCount(label.split('staccato').length - 1);
-    await expect(page.locator('.marks-key')).toContainText('f loud, p soft');
+    await expect(page.locator('.marks-key')).toHaveText(/^p soft, f loud · a dot over or under a note: short \(staccato\) · a curved line/);
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
       const { violations } = await new AxeBuilder({ page }).include('.prompt').analyze();
@@ -212,20 +239,62 @@ test.describe('Sight-reading', () => {
     const steps = await markedSteps(page);
 
     // Played as marked: forte clearly harder, staccato short, slurred notes joined.
-    await playMarked(page, steps, { forte: 110, piano: 40 });
+    await playMarked(page, steps, true);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
     const touch = page.locator('.touch');
-    await expect(touch).toContainText('Forte and piano: the forte part clearly louder (key speed 110 against 40 of 127).');
+    await expect(touch).toContainText(/Forte to piano: softer, as marked \(key speed 100 to 35 of 127\)\.|Piano to forte: louder, as marked \(key speed 35 to 100 of 127\)\./);
     await expect(touch).toContainText(/Staccato: (\d+) of \1 short\./);
     await expect(touch).toContainText(/Legato: (\d+) of \1 joined\./);
 
     // The same tune all at one speed and every note let go at once: told to play louder and softer, and to join.
     await page.getByRole('button', { name: 'Restart' }).click();
     await expect(touch).toHaveCount(0);
-    await playMarked(page, steps.map((s) => ({ ...s, staccato: true })), null);
+    await playMarked(page, steps.map((s) => ({ ...s, staccato: true })), false);
     await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
-    await expect(touch).toContainText('play the forte part louder and the piano part softer (key speed 80 against 80 of 127)');
+    await expect(touch).toContainText(/(Forte to piano|Piano to forte) at step \d+: play it clearly (softer|louder) \(key speed 80 to 80 of 127\)\./);
     await expect(touch).toContainText(/Legato: 0 of \d+ joined\. Under a slur, hold each key until the next one is down\. Not joined after: steps? \d/);
+  });
+
+  test('from stage 4, mezzo piano and mezzo forte, crescendo and diminuendo, and accents: drawn, read out, and judged', async ({ app, page }) => {
+    await fakeMidi(page);
+    await app.screen('Practice');
+    await app.drill('Sight-reading: hands together').click();
+    const staff = page.locator('svg.staff');
+    // About one tune in two has a crescendo or diminuendo: ask for one with that and an accent.
+    const all = (l: string): boolean => /accented/.test(l) && /(crescendo|diminuendo) begins/.test(l);
+    for (let i = 0; i < 40 && !all((await staff.getAttribute('aria-label')) ?? ''); i++) await page.getByRole('button', { name: 'New tune' }).click();
+    const label = (await staff.getAttribute('aria-label'))!;
+    expect(all(label)).toBe(true);
+    const kind = label.match(/(crescendo|diminuendo) begins/)![1];
+    await expect(staff.locator('path.hairpin')).toHaveCount(1);
+    await expect(staff.locator('path.accent')).toHaveCount(label.split('accented').length - 1);
+    await expect(staff.locator('text.dyn')).toHaveCount(2);
+    const key = page.locator('.marks-key');
+    await expect(key).toContainText(kind === 'crescendo' ? 'a wedge opening: louder little by little (crescendo)' : 'a wedge closing: softer little by little (diminuendo)');
+    await expect(key).toContainText('> over or under a note: play it harder (accent)');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const { violations } = await new AxeBuilder({ page }).include('.prompt').analyze();
+      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+    }
+    const steps = await markedSteps(page), accents = steps.filter((s) => s.accent).length;
+
+    // Played as marked: the change of dynamic heard, the hairpin growing or fading, the accents harder.
+    await playMarked(page, steps, true);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    const touch = page.locator('.touch');
+    await expect(touch).toContainText(/(Piano|Mezzo piano|Mezzo forte|Forte) to (piano|mezzo piano|mezzo forte|forte): (louder|softer), as marked/);
+    await expect(touch).toContainText('Crescendo and diminuendo: 1 of 1 heard.');
+    await expect(touch).toContainText(`Accents: ${accents} of ${accents} stood out.`);
+    await expect(touch.locator('li.todo')).toHaveCount(0);
+
+    // All at one speed: none of them heard.
+    await page.getByRole('button', { name: 'Restart' }).click();
+    await playMarked(page, steps, false);
+    await expect(page.getByRole('heading', { name: 'Drill complete' })).toBeVisible();
+    await expect(touch).toContainText(/at step \d+: play it clearly (louder|softer) \(key speed 80 to 80 of 127\)\./);
+    await expect(touch).toContainText(/Crescendo and diminuendo: 0 of 1 heard\. Under a wedge, grow louder as it opens and softer as it closes\. Not heard from: step \d+\./);
+    await expect(touch).toContainText(`Accents: 0 of ${accents} stood out.`);
   });
 
   test('rests inside a tune: drawn in their own place, read out, and nothing to play for them', async ({ app, page }) => {

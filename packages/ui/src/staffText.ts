@@ -14,11 +14,12 @@ export interface StaffText {
   count: number;
   /** The time signature, when the staff has one. */
   time?: TimeSignature;
-  /** Marks for how to play: dynamics, slurs and staccato. */
+  /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents. */
   expression?: Expression;
 }
 
-const DYNAMIC_WORD = { f: 'forte', p: 'piano' } as const;
+const DYNAMIC_WORD = { f: 'forte', mf: 'mezzo forte', mp: 'mezzo piano', p: 'piano' } as const;
+const HAIRPIN_WORD = { cresc: 'crescendo', dim: 'diminuendo' } as const;
 
 const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
 
@@ -58,14 +59,18 @@ export function describeStaff({ steps, status, current, signature, first, count,
     // rests)". A rest after a note: "C 4, rest".
     const tied = layout?.parts.some((p) => p.step === i && p.tiedFrom != null) ? ' tied over the bar line' : '';
     const resting = rests.filter((r) => r.col === layout!.cols[i]).map((r) => ` (${r.hand === 'R' ? 'right' : 'left'} hand rests)`).join('');
-    // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato".
+    // Marks for how to play: "forte C 4 (slur begins)", "E 4 staccato", "G 4 accented (crescendo begins)".
     const dyn = expression?.dynamics.find((d) => d.step === i), mark = dyn ? `${DYNAMIC_WORD[dyn.mark]} ` : '';
-    // With both hands playing, the staccato note's hand: "chord C 3 G 4 (right hand staccato)".
+    // With both hands playing, the marked note's hand: "chord C 3 G 4 (right hand staccato)".
     const both = new Set(s.expect.map((n) => n.hand)).size > 1;
-    const short = (expression?.staccato ?? []).filter((x) => x.step === i)
-      .map((x) => (both ? ` (${x.hand === 'R' ? 'right' : 'left'} hand staccato)` : ' staccato')).join('');
+    const onNote = (marks: { hand: Hand; step: number }[] | undefined, word: string): string => (marks ?? []).filter((x) => x.step === i)
+      .map((x) => (both ? ` (${x.hand === 'R' ? 'right' : 'left'} hand ${word})` : ` ${word}`)).join('');
+    const short = onNote(expression?.staccato, 'staccato') + onNote(expression?.accents, 'accented');
     const slur = (expression?.slurs.some((s) => s.from === i) ? ' (slur begins)' : '') + (expression?.slurs.some((s) => s.to === i) ? ' (slur ends)' : '');
-    const note = mark + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + short + tied + slur + resting;
+    const hairpin = (expression?.hairpins ?? []).flatMap((h) => [
+      ...(h.from === i ? [` (${HAIRPIN_WORD[h.kind]} begins)`] : []), ...(h.to === i ? [` (${HAIRPIN_WORD[h.kind]} ends)`] : []),
+    ]).join('');
+    const note = mark + (names.length > 1 ? `chord ${names.join(' ')}` : names[0]) + short + tied + slur + hairpin + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time` : '';

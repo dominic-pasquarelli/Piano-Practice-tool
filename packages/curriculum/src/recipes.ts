@@ -291,6 +291,8 @@ function expressionOf(marks: TuneMarks, steps: Step[], at: number[], handOf: (no
     dynamics: marks.dynamics.map((d) => ({ step: stepOf(d.note), mark: d.mark })),
     slurs: marks.slurs.map((s) => ({ hand: handOf(s.from), from: stepOf(s.from), to: stepOf(s.to) })),
     staccato: marks.staccato.map((n) => ({ hand: handOf(n), step: stepOf(n) })),
+    ...(marks.hairpins ? { hairpins: marks.hairpins.map((h) => ({ hand: handOf(h.from), from: stepOf(h.from), to: stepOf(h.to), kind: h.kind })) } : {}),
+    ...(marks.accents ? { accents: marks.accents.map((n) => ({ hand: handOf(n), step: stepOf(n) })) } : {}),
   };
 }
 

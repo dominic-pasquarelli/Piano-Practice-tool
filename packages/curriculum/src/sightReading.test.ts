@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DYNAMIC_ORDER } from '@ppt/exercise-engine';
 import {
   DRILLS, SIGHT_LEVELS, SIGHT_MAX_NOTES, SKILL_ORDER, drillById, expand, isSightReading, keysOf, lineOf, prerequisites, seeded, sightDegrees, sightRhythm, sightTune, skillTitle,
   GATES, describeSkill, foldRests, noteBars, sightBass, sightHands, sightMarks, tieOver,
@@ -341,17 +342,20 @@ describe('sight-reading past stage 2', () => {
 
   it('marks tunes from level 2: an echo of forte and piano, one half legato and the other staccato', () => {
     for (let seed = 1; seed < 5; seed++) expect(sightTune(SIGHT_LEVELS[1], seeded(seed)).marks).toBeUndefined();   // stage 1: notes only
-    const firsts = new Set<string>();
+    const firsts = new Set<string>(), pairs = new Set<string>();
     for (const id of [2, 3, 4, 5, 6, 7] as const) {
       for (let seed = 1; seed < 40; seed++) {
         const tune = sightTune(SIGHT_LEVELS[id], seeded(seed)), marks = tune.marks!, bars = noteBars(tune.durs, tune.meter);
         const half = SIGHT_LEVELS[id].bars / 2, firstOfSecond = bars.findIndex((b) => b >= half);
         // The notes are the same with marks as without: they are chosen last.
-        const plain = sightTune({ ...SIGHT_LEVELS[id], marks: false }, seeded(seed));
+        const plain = sightTune({ ...SIGHT_LEVELS[id], marks: undefined }, seeded(seed));
         expect([tune.durs, tune.degrees, tune.left, tune.right]).toEqual([plain.durs, plain.degrees, plain.left, plain.right]);
-        // Two dynamics, one at the start of each half, opposite.
+        // Two dynamics, one at the start of each half: forte and piano, or (from level 4) two steps apart or more.
         expect(marks.dynamics.map((d) => d.note)).toEqual([0, firstOfSecond]);
-        expect(new Set(marks.dynamics.map((d) => d.mark)).size).toBe(2);
+        const [a, b] = marks.dynamics.map((d) => DYNAMIC_ORDER.indexOf(d.mark));
+        if (id < 4) expect([a, b].sort()).toEqual([0, 3]);
+        else expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+        if (id >= 4) pairs.add(marks.dynamics.map((d) => d.mark).join(''));
         // One half under slurs, the other with staccato notes.
         const inHalf = (i: number): number => (bars[i] < half ? 0 : 1);
         const slurred = new Set(marks.slurs.map((x) => inHalf(x.from))), short = new Set(marks.staccato.map(inHalf));
@@ -369,10 +373,31 @@ describe('sight-reading past stage 2', () => {
           expect(tune.durs[i] - (tune.rests?.[i] ?? 0)).toBeLessThanOrEqual(1);    // quarters and eighths only
           expect(i).toBeLessThan(tune.durs.length - 1);
         }
-        firsts.add(`${marks.dynamics[0].mark}${slurred.has(0) ? 'legato' : 'staccato'}`);
+        if (id < 4) firsts.add(`${marks.dynamics[0].mark}${slurred.has(0) ? 'legato' : 'staccato'}`);
+        else {
+          // A crescendo or diminuendo over the first half's last bar, into the second dynamic.
+          for (const h of marks.hairpins!) {
+            expect([bars[h.from], bars[h.to]]).toEqual([half - 1, half - 1]);
+            expect(h.to).toBe(firstOfSecond - 1);
+            expect(h.kind).toBe(b > a ? 'cresc' : 'dim');
+          }
+          // Accents: the first note of a bar in the legato half, not the half's first or last note.
+          expect(marks.accents!.length).toBeLessThanOrEqual(half >= 4 ? 2 : 1);
+          for (const i of marks.accents!) {
+            expect(bars[i]).not.toBe(bars[i - 1]);
+            expect(slurred.has(inHalf(i)) || !short.has(inHalf(i))).toBe(true);
+            expect(i).not.toBe(0);
+            expect(i).not.toBe(firstOfSecond);
+            expect(i).toBeLessThan(tune.durs.length - 1);
+            expect(marks.staccato).not.toContain(i);
+            if (marks.hairpins!.length) expect(bars[i]).not.toBe(half - 1);
+          }
+        }
       }
     }
     expect(firsts.size).toBe(4);                                                    // either dynamic and either touch first
+    // From level 4, every pair two steps apart or more: p mf, p f, mp f, and back.
+    expect([...pairs].sort()).toEqual(['fmp', 'fp', 'mfp', 'mpf', 'pf', 'pmf']);
     // Four bars: | C rest-after-D E | F G A B | C D E- | F |. The first half's slurs break at the rest; the second
     // half's staccato is on its quarter notes, not the half note or the last note.
     const durs = [1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 4], rests = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], bars = noteBars(durs, 4);
@@ -386,6 +411,16 @@ describe('sight-reading past stage 2', () => {
     });
     // Over a repeated note alone a slur would look like a tie: none there.
     expect(sightMarks({ ...notes, degrees: [0, 0, 2, 3, 4, 3, 2, 1, 2, 1, 0] }, 4, draws(0, 0)).slurs).toEqual([{ from: 2, to: 6 }]);
+    // More marks: p then f (first of p mp mf f, then the first of mf f), legato first, a crescendo over bar 2 into the
+    // forte, and an accent in the legato half that is not in the crescendo's bar: only F (note 3) starts a bar there.
+    expect(sightMarks(notes, 4, draws(0, 0, 0, 0, 0), 'more')).toEqual({
+      dynamics: [{ note: 0, mark: 'p' }, { note: 7, mark: 'mf' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8],
+      hairpins: [{ from: 3, to: 6, kind: 'cresc' }], accents: [],
+    });
+    expect(sightMarks(notes, 4, draws(0.9, 0.9, 0, 0.9, 0), 'more')).toEqual({
+      dynamics: [{ note: 0, mark: 'f' }, { note: 7, mark: 'mp' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8],
+      hairpins: [], accents: [3],
+    });
 
     // On the steps: dynamics from the first step, slurs and staccato in the tune's hand.
     for (let v = 1; v < 12; v++) {

@@ -62,4 +62,16 @@ describe('describeStaff with marks for how to play', () => {
     expect(describeStaff({ ...base, steps: together, expression: { dynamics: [], slurs: [], staccato: [{ hand: 'R', step: 0 }, { hand: 'R', step: 1 }] } }))
       .toBe('Treble and bass staves, no key signature. 2 steps: chord C 3 G 4 (right hand staccato), F 4 staccato.');
   });
+
+  it('reads mezzo dynamics, accents, and where a crescendo or diminuendo begins and ends', () => {
+    const base: StaffText = { steps: cMajorUp, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16 };
+    expect(describeStaff({ ...base, expression: {
+      dynamics: [{ step: 0, mark: 'mp' }, { step: 4, mark: 'f' }], slurs: [], staccato: [],
+      hairpins: [{ hand: 'R', from: 2, to: 3, kind: 'cresc' }], accents: [{ hand: 'R', step: 1 }],
+    } })).toBe('Treble staff, no key signature. 5 steps: mezzo piano C 4, D 4 accented, E 4 (crescendo begins), F 4 (crescendo ends), forte G 4.');
+    const together = [step(note(48, 'L', 5), note(67, 'R', 5)), step(note(65, 'R', 4))];
+    expect(describeStaff({ ...base, steps: together, expression: {
+      dynamics: [{ step: 0, mark: 'mf' }], slurs: [], staccato: [], hairpins: [{ hand: 'R', from: 0, to: 1, kind: 'dim' }], accents: [{ hand: 'L', step: 0 }],
+    } })).toBe('Treble and bass staves, no key signature. 2 steps: mezzo forte chord C 3 G 4 (left hand accented) (diminuendo begins), F 4 (diminuendo ends).');
+  });
 });

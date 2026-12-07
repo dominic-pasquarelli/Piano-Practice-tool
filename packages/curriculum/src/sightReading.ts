@@ -6,7 +6,7 @@
  * only: the tune's rhythm, its notes as scale degrees, which hand plays each, and the other hand's part. `expand`
  * turns them into steps in a key.
  */
-import { type Dynamic, type TimeSignature, barBeats, parseTime, pulseOf } from '@ppt/exercise-engine';
+import { DYNAMIC_ORDER, type Dynamic, type TimeSignature, barBeats, parseTime, pulseOf } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { pick } from './random';
 
@@ -43,8 +43,11 @@ export interface SightLevel {
    * right hand when not given. A tune in the left hand has the right hand's chord notes above it (`sightAbove`).
    */
   tuneIn?: Hand[];
-  /** Whether tunes are marked forte and piano, legato and staccato (`sightMarks`). */
-  marks?: boolean;
+  /**
+   * How tunes are marked (`sightMarks`): forte and piano, legato and staccato; or `more`, adding mezzo piano and mezzo
+   * forte, crescendo and diminuendo, and accents.
+   */
+  marks?: 'basic' | 'more';
 }
 
 export type SightHands = 'one' | 'divided' | 'together';
@@ -58,7 +61,7 @@ const LEVEL_2: SightLevel = {
     '3/4': [[1, 1, 1], [2, 1], [1, 2], [0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1]],
   },
   endings: { '4/4': [[1, 1, 2], [2, 2], [4]], '3/4': [[3], [1, 2]] },
-  leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one', marks: true,
+  leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one', marks: 'basic',
 };
 
 /** From level 3: the dotted quarter and eighth, and bars of 2/4. */
@@ -99,7 +102,8 @@ const SIX_EIGHT = {
  * Level 3 (stage 3): passed between the hands, each in its own five-finger position (RCM Level 1); adds the dotted
  * quarter and eighth, and 2/4.
  * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2); adds
- * quarter rests. Levels 5 to 7 keep level 4's rhythms.
+ * quarter rests, and mezzo piano and mezzo forte, crescendo and diminuendo, and accents (ABRSM's Grade 1 marks).
+ * Levels 5 to 7 keep level 4's rhythms and marks.
  * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
  * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
  * Level 6 (stage 6): hands together, eight bars, up to the octave, the left hand moving, a note sometimes tied over
@@ -116,11 +120,11 @@ export const SIGHT_LEVELS: Record<SightLevelId, SightLevel> = {
   },
   2: LEVEL_2,
   3: { ...LEVEL_2, ...DOTTED, hands: 'divided' },
-  4: { ...LEVEL_2, ...RESTS, hands: 'divided', span: 8, starts: [0, 2, 4, 7] },
-  5: { ...LEVEL_2, ...RESTS, hands: 'together', marks: true },
-  6: { ...LEVEL_2, ...RESTS, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: true },
+  4: { ...LEVEL_2, ...RESTS, hands: 'divided', span: 8, starts: [0, 2, 4, 7], marks: 'more' },
+  5: { ...LEVEL_2, ...RESTS, hands: 'together', marks: 'more' },
+  6: { ...LEVEL_2, ...RESTS, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: 'more' },
   7: {
-    ...LEVEL_2, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: true,
+    ...LEVEL_2, hands: 'together', left: 'moving', tuneIn: ['R', 'R', 'L'], ties: true, span: 8, starts: [0, 2, 4, 7], bars: 8, marks: 'more',
     meters: ['4/4', '3/4', '2/4', '6/8', '6/8'],
     rhythms: { ...RESTS.rhythms, ...SIX_EIGHT.rhythms }, endings: { ...RESTS.endings, ...SIX_EIGHT.endings },
   },
@@ -236,6 +240,10 @@ export interface TuneMarks {
   slurs: { from: number; to: number }[];
   /** Notes played staccato. */
   staccato: number[];
+  /** A crescendo or diminuendo over notes from one to another, leading into the next dynamic (`more` marks). */
+  hairpins?: { from: number; to: number; kind: 'cresc' | 'dim' }[];
+  /** Notes accented (`more` marks). */
+  accents?: number[];
 }
 
 /**
@@ -335,19 +343,25 @@ export function sightAbove(harmony: number[], meter: number): PartNote[] {
 }
 
 /**
- * How to play a tune, as exam boards mark their reading tests from about this level: the first half forte or piano
- * and the second half the other, an echo; one half legato, under slurs that break at rests, and the other staccato
- * on its quarter and eighth notes (longer notes are held). A slur stays in one hand and needs two different notes
- * under it: over a repeated note alone it would look like a tie.
+ * How to play a tune, as exam boards mark their reading tests: the first half at one dynamic and the second at
+ * another, an echo (forte and piano; with `more` marks any two of p, mp, mf and f at least two steps apart, so the
+ * change can be heard); one half legato, under slurs that break at rests, and the other staccato on its quarter and
+ * eighth notes (longer notes are held). A slur stays in one hand and needs two different notes under it: over a
+ * repeated note alone it would look like a tie. `more` marks also lead into the second half, about one tune in two,
+ * with a crescendo or diminuendo over the first half's last bar, and accent the first note of a bar or two in the
+ * legato half (not where a half starts or ends, nor in that last bar).
  */
-export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => number): TuneMarks {
+export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => number, kind: 'basic' | 'more' = 'basic'): TuneMarks {
   const { durs, rests, bars, degrees, hands } = tune;
-  const first = pick<Dynamic>(['f', 'p'], rand), legatoFirst = rand() < 0.5;
+  const level = (d: Dynamic): number => DYNAMIC_ORDER.indexOf(d);
+  const first = kind === 'more' ? pick(DYNAMIC_ORDER, rand) : pick<Dynamic>(['f', 'p'], rand);
+  const second = kind === 'more' ? pick(DYNAMIC_ORDER.filter((d) => Math.abs(level(d) - level(first)) >= 2), rand) : first === 'f' ? 'p' : 'f';
+  const legatoFirst = rand() < 0.5;
   const halves = [0, 1].map((h) => durs.map((_, i) => i).filter((i) => (bars[i] < barCount / 2) === (h === 0)));
   const marks: TuneMarks = { dynamics: [], slurs: [], staccato: [] };
   halves.forEach((notes, h) => {
     if (!notes.length) return;
-    marks.dynamics.push({ note: notes[0], mark: (h === 0) === (first === 'f') ? 'f' : 'p' });
+    marks.dynamics.push({ note: notes[0], mark: h === 0 ? first : second });
     if ((h === 0) === legatoFirst) {
       // A slur over each run of notes in one hand with no rest between them.
       let from = notes[0];
@@ -360,6 +374,22 @@ export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => numb
       marks.staccato.push(...notes.filter((i) => i < durs.length - 1 && durs[i] - (rests[i] ?? 0) <= 1));
     }
   });
+  if (kind !== 'more') return marks;
+
+  const lead = barCount / 2 - 1, leading = halves[0].filter((i) => bars[i] === lead);
+  marks.hairpins = leading.length >= 2 && rand() < 0.5
+    ? [{ from: leading[0], to: leading[leading.length - 1], kind: level(second) > level(first) ? 'cresc' : 'dim' }]
+    : [];
+  const legato = halves[legatoFirst ? 0 : 1];
+  const candidates = legato.filter((i, k) => k > 0 && k < legato.length - 1 && i < durs.length - 1 && bars[i] !== bars[i - 1]
+    && !(marks.hairpins!.length && bars[i] === lead));
+  marks.accents = [];
+  for (let n = 0; n < (barCount >= 8 ? 2 : 1) && candidates.length; n++) {
+    const i = pick(candidates, rand);
+    marks.accents.push(i);
+    candidates.splice(candidates.indexOf(i), 1);
+  }
+  marks.accents.sort((a, b) => a - b);
   return marks;
 }
 
@@ -377,5 +407,5 @@ export function sightTune(level: SightLevel, rand: () => number, minor = false):
       : { ...tune, bass, left: sightLeft(bass, durs, bars, time, level.left === 'moving', rand) };
   }
   // Marks are chosen last, so a tune's notes are the same with them or without.
-  return level.marks ? { ...tune, marks: sightMarks({ durs, rests, bars, degrees, hands: tune.hands }, level.bars, rand) } : tune;
+  return level.marks ? { ...tune, marks: sightMarks({ durs, rests, bars, degrees, hands: tune.hands }, level.bars, rand, level.marks) } : tune;
 }

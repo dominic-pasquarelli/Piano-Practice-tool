@@ -40,8 +40,8 @@ export interface Exercise {
   expression?: Expression;
 }
 
-/** Loud (forte) or soft (piano). */
-export type Dynamic = 'f' | 'p';
+/** How loud: piano (soft), mezzo piano, mezzo forte, forte (loud). */
+export type Dynamic = 'p' | 'mp' | 'mf' | 'f';
 
 /** Marks for how the notes are played, by step. Judged by `judgeTouch`. */
 export interface Expression {
@@ -51,6 +51,10 @@ export interface Expression {
   slurs: { hand: Hand; from: number; to: number }[];
   /** Staccato: a hand's note at a step, played short. */
   staccato: { hand: Hand; step: number }[];
+  /** Crescendo (getting louder) or diminuendo (getting softer) over a hand's notes from one step to another. */
+  hairpins?: { hand: Hand; from: number; to: number; kind: 'cresc' | 'dim' }[];
+  /** Accents: a hand's note at a step, played harder than the notes around it. */
+  accents?: { hand: Hand; step: number }[];
 }
 
 export type Mode = 'wait' | 'tempo';

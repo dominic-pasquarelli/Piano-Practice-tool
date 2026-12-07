@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spellMidi } from '@ppt/theory';
 import { DrillRun } from './run';
-import { DYNAMIC_GAP, LEGATO_GAP_MS, STACCATO_WAIT_MS, TouchLog, judgeTouch } from './touch';
+import { ACCENT_GAP, DYNAMIC_STEP, HAIRPIN_GAP, LEGATO_GAP_MS, STACCATO_WAIT_MS, TouchLog, judgeTouch } from './touch';
 import type { Exercise, Expression, Step } from './types';
 
 /** A right-hand tune of quarter notes, C D E F G A, with marks. */
@@ -29,19 +29,42 @@ function play(ex: Exercise, velocity: (i: number) => number | null, held: (i: nu
 }
 
 describe('touch', () => {
-  it('judges forte against piano by the keys\' velocity, needing a clear difference', () => {
+  it('hears each change of dynamic by the keys\' velocity, more for a bigger change', () => {
     const ex = tune(MARKS);
     const loud = judgeTouch(ex, play(ex, (i) => (i < 3 ? 0.8 : 0.4), () => 520).notes, null);
-    expect(loud.dynamics).toMatchObject({ ok: true });
-    expect(loud.dynamics!.loud).toBeCloseTo(0.8);
-    expect(loud.dynamics!.soft).toBeCloseTo(0.4);
-    const even = judgeTouch(ex, play(ex, (i) => (i < 3 ? 0.6 : 0.6 - DYNAMIC_GAP / 2), () => 520).notes, null);
-    expect(even.dynamics).toMatchObject({ ok: false });
-    // No velocity (a computer keyboard): dynamics cannot be told.
-    expect(judgeTouch(ex, play(ex, () => null, () => 520).notes, null).dynamics).toBeNull();
-    // A piece all at one dynamic is not judged for loudness.
+    expect(loud.dynamics).toHaveLength(1);
+    expect(loud.dynamics[0]).toMatchObject({ step: 3, from: 'f', to: 'p', ok: true });
+    expect(loud.dynamics[0].before).toBeCloseTo(0.8);
+    expect(loud.dynamics[0].after).toBeCloseTo(0.4);
+    // f to p is three steps: it needs three times DYNAMIC_STEP.
+    expect(judgeTouch(ex, play(ex, (i) => (i < 3 ? 0.6 : 0.6 - 2.5 * DYNAMIC_STEP), () => 520).notes, null).dynamics[0].ok).toBe(false);
+    // Louder where it should be softer is wrong, however big.
+    expect(judgeTouch(ex, play(ex, (i) => (i < 3 ? 0.4 : 0.9), () => 520).notes, null).dynamics[0].ok).toBe(false);
+    // mp to mf is one step.
+    const near = tune({ ...MARKS, dynamics: [{ step: 0, mark: 'mp' }, { step: 3, mark: 'mf' }] });
+    expect(judgeTouch(near, play(near, (i) => (i < 3 ? 0.5 : 0.5 + 1.2 * DYNAMIC_STEP), () => 520).notes, null).dynamics[0]).toMatchObject({ from: 'mp', to: 'mf', ok: true });
+    // No velocity (a computer keyboard), or one dynamic all through: nothing to tell.
+    expect(judgeTouch(ex, play(ex, () => null, () => 520).notes, null).dynamics).toEqual([]);
     const one = tune({ ...MARKS, dynamics: [{ step: 0, mark: 'p' }] });
-    expect(judgeTouch(one, play(one, () => 0.5, () => 520).notes, null).dynamics).toBeNull();
+    expect(judgeTouch(one, play(one, () => 0.5, () => 520).notes, null).dynamics).toEqual([]);
+  });
+
+  it('wants a crescendo to rise and a diminuendo to fall, and an accent to stand out from its neighbours', () => {
+    const shaped = tune({
+      dynamics: [{ step: 0, mark: 'p' }, { step: 4, mark: 'f' }], slurs: [], staccato: [],
+      hairpins: [{ hand: 'R', from: 1, to: 3, kind: 'cresc' }], accents: [{ hand: 'R', step: 5 }],
+    });
+    // C D E F rising into forte, then G and an accented A.
+    const good = judgeTouch(shaped, play(shaped, (i) => [0.3, 0.35, 0.45, 0.55, 0.8, 0.95][i], () => 520).notes, null);
+    expect(good.hairpins).toEqual({ right: 1, of: 1, missed: [] });
+    expect(good.accents).toEqual({ right: 1, of: 1, missed: [] });
+    // The forte part is G alone (A is accented): p (C, without the crescendo's D E F) against f (G).
+    expect(good.dynamics[0]).toMatchObject({ before: 0.3, after: 0.8, ok: true });
+    const flat = judgeTouch(shaped, play(shaped, (i) => [0.3, 0.4, 0.4 + HAIRPIN_GAP / 2, 0.4, 0.8, 0.8 + ACCENT_GAP / 2][i], () => 520).notes, null);
+    expect(flat.hairpins).toEqual({ right: 0, of: 1, missed: [1] });
+    expect(flat.accents).toEqual({ right: 0, of: 1, missed: [5] });
+    const dim = tune({ ...shaped.expression!, hairpins: [{ hand: 'R', from: 1, to: 3, kind: 'dim' }] });
+    expect(judgeTouch(dim, play(dim, (i) => [0.3, 0.6, 0.5, 0.4, 0.8, 0.9][i], () => 520).notes, null).hairpins.right).toBe(1);
   });
 
   it('wants staccato notes short and slurred notes joined, in Wait mode by the clock and in tempo by the beat', () => {
@@ -72,8 +95,9 @@ describe('touch', () => {
     expect([r.notes, r.withVelocity]).toEqual([2, 2]);
     const same = { ...ex, steps: ex.steps.map((s) => ({ ...s, expect: [{ ...s.expect[0], midi: 60 }] })) };
     expect(judgeTouch(same, play(same, () => 0.6, () => 100).notes, null).legato).toMatchObject({ right: 0, of: 0 });
+    const none = { right: 0, of: 0, missed: [] };
     expect(judgeTouch({ ...ex, expression: undefined }, play(ex, () => null, () => 100).notes, null)).toEqual({
-      notes: 6, withVelocity: 0, dynamics: null, staccato: { right: 0, of: 0, missed: [] }, legato: { right: 0, of: 0, missed: [] },
+      notes: 6, withVelocity: 0, dynamics: [], hairpins: none, accents: none, staccato: none, legato: none,
     });
   });
 
