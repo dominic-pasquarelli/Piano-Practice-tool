@@ -15,6 +15,7 @@ import { useMidiStatus, usePersistent, useTheme } from './hooks';
 import { audio, keyboard, midi } from './services';
 import { arrowsInGroups, focusMain, releaseMouseFocus, useShortcuts } from './shortcuts';
 import { usePracticeTracking } from './usePracticeTime';
+import { useHealthLogging } from './useSkillTree';
 import { useSession } from './useSession';
 import { useStageTest } from './useStageTest';
 import { useKeepGoing } from './useKeepGoing';
@@ -38,6 +39,7 @@ export function App(): ReactElement {
   const [goalMin, setGoal] = usePersistent('ppt.dailyGoal', 0);
   const status = useMidiStatus();
   usePracticeTracking(screen === 'practice' || screen === 'jam' || screen === 'explore' ? screen : null);
+  useHealthLogging();
 
   useEffect(() => {
     void midi.connect();

@@ -44,11 +44,18 @@ export class App {
   /** Switch screen from the header. Waits for the screen to be drawn, since input listeners attach after render. */
   async screen(name: 'Home' | 'Practice' | 'Skill map' | 'Pieces' | 'Explore' | 'Jam' | 'Stats' | 'Settings'): Promise<void> {
     await this.page.getByRole('navigation', { name: 'Screen' }).getByRole('button', { name, exact: true }).click();
-    const drawn = { Home: '.home', 'Skill map': '.skill-map', Pieces: '.pieces', Stats: '.stats-screen', Settings: '.settings' }[name as string] ?? '.kb .key';
+    const drawn = { Home: '.home', 'Skill map': '.skills', Pieces: '.pieces', Stats: '.stats-screen', Settings: '.settings' }[name as string] ?? '.kb .key';
     await expect(this.page.locator(drawn).first()).toBeVisible();
   }
 
   /** Replace saved progress (ProgressStore's storage format) and reload. */
+  /** The Skill map screen's Keys view: every drill by key and hand. */
+  async skillKeys(): Promise<void> {
+    await this.screen('Skill map');
+    await this.page.getByRole('group', { name: 'Show the skills as' }).getByRole('button', { name: 'Keys' }).click();
+    await expect(this.page.locator('.skill-map')).toBeVisible();
+  }
+
   async seedProgress(records: Record<string, object>): Promise<void> {
     await this.page.evaluate((r) => localStorage.setItem('ppt.progress.v1', JSON.stringify(r)), records);
     await this.page.reload();

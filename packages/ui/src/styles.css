@@ -12,6 +12,10 @@
   --key-off: #d3cec3; --key-off-b: #4f535d; /* stripes on keys the player's own keyboard does not have (white, black) */
   /* Practice calendar: one teal ramp, more playing is darker (validated: monotone lightness, light end clears the panel). */
   --heat-0: #ebe8e1; --heat-1: #6ec2b8; --heat-2: #3fa79d; --heat-3: #1c7f77; --heat-4: #0b5651; --heat-track: #d7efec;
+  /* Skill tree health: status colours, so they follow the theme. Each band also has its own border style and word. */
+  --health-strong: var(--ok); --health-fading: var(--warn); --health-weak: var(--bad); --health-none: var(--line);
+  --health-strong-ink: var(--ok-ink); --health-fading-ink: var(--warn-ink); --health-weak-ink: var(--bad-ink);
+  --health-weak-soft: color-mix(in srgb, var(--bad) 16%, transparent); --tree-level: var(--rh);
 }
 :root[data-theme="dark"] {
   --bg: #12151a; --panel: #1b1f27; --ink: #e9ecf2; --muted: #98a1b3; --line: #313745; --lane: #161a21;
@@ -189,6 +193,53 @@
 .sm-chip.current { outline: 2px solid var(--rh); outline-offset: 1px; }
 .sm-chip:not(:disabled):hover { box-shadow: 0 0 0 2px var(--rh-soft); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Skill tree (docs/09-tracks.md). Health shows three ways: border colour, border style (fading dashed, weak hatched)
+   and the word in the status line. The bar along a node's foot is how much of it is learned. */
+.tree { position: relative; font-size: 12px; }
+.tree-heads { position: relative; height: 38px; }
+.tree-head { position: absolute; top: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; padding-left: 2px; }
+.tree-note { font-size: 11px; color: var(--muted); font-weight: 400; }
+.tree-body { position: relative; }
+.tree-band { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.tree-band span { display: block; padding: 4px 0 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.tree-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.tree-edges .te { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.tree-edges .te.weak { stroke: var(--health-weak); stroke-width: 2; stroke-dasharray: 5 3; }
+.tree-edges .te.lit { stroke: var(--ink); stroke-width: 2; }
+.tree-edges .te.lit.weak { stroke: var(--health-weak); }
+.tree-node { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 7px 6px; overflow: hidden; font-size: 12px;
+  text-align: left; background: var(--panel); color: var(--ink); border: 2px solid var(--health-none); border-radius: 8px; cursor: pointer; }
+.tree-node[data-kind="piece"] { border-radius: 18px; padding-left: 12px; }
+.tree-node[data-kind="piece"] .tn-title::before { content: "♪ "; color: var(--muted); }
+.tree-node[data-kind="lesson"] { border-radius: 2px 8px 8px 2px; border-left-width: 6px; }
+.tree-node[data-band="strong"] { border-color: var(--health-strong); }
+.tree-node[data-band="fading"] { border-color: var(--health-fading); border-style: dashed; }
+.tree-node[data-band="weak"] { border-color: var(--health-weak); background: repeating-linear-gradient(135deg, var(--health-weak-soft) 0 4px, var(--panel) 4px 9px); }
+.tree-node[data-state="started"][data-band="none"] { border-color: var(--tree-level); }
+.tree-node[data-state="locked"] { border-style: dotted; color: var(--muted); opacity: .6; }
+.tree-node.dim { opacity: .35; }
+.tree-node.sel { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tree-node:hover { box-shadow: 0 0 0 3px var(--rh-soft); }
+.tn-title { font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tn-status { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-status::after { content: attr(data-text); }
+.tree-node[data-band="strong"] .tn-status { color: var(--health-strong-ink); }
+.tree-node[data-band="fading"] .tn-status { color: var(--health-fading-ink); }
+.tree-node[data-band="weak"] .tn-status { color: var(--health-weak-ink); font-weight: 600; }
+.tn-trend { margin-right: 3px; }
+.tn-level { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--level) * 100%); background: var(--tree-level); }
+.tn-risk { position: absolute; top: 3px; right: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--health-weak); color: var(--on-accent);
+  font-size: 11px; font-weight: 800; line-height: 15px; text-align: center; }
+.tree-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.tree-list h3 { margin: 0 0 6px; font-size: 14px; }
+.tree-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tl-node { width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-left: 4px solid var(--health-none);
+  background: var(--panel); color: var(--ink); font-size: 12px; cursor: pointer; }
+.tl-node[data-band="strong"] { border-left-color: var(--health-strong); }
+.tl-node[data-band="fading"] { border-left-color: var(--health-fading); border-left-style: dashed; }
+.tl-node[data-band="weak"] { border-left-color: var(--health-weak); }
+.tl-node[data-state="locked"] { color: var(--muted); }
 
 /* Practice calendar (GitHub style). Squares 12px with a 3px gap; a dot in the panel colour marks a reached goal. */
 .pcal { margin: 0; }

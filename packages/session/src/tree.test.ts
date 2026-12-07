@@ -50,20 +50,30 @@ describe('buildSkillTree', () => {
     expect(n.band).toBe('fading');
   });
 
-  it('marks everything built on a weak node at risk, nearest first, and counts it by column', () => {
+  it('marks what is built on a weak node at risk, on through nodes that are not strong, and counts it by column', () => {
     const p = new ProgressStore(mem());
     learn(p, 'orient.fingers.C.R', 60 * DAY_MS);
     learn(p, 'orient.fingers.C.L', 60 * DAY_MS);
     const m = buildSkillTree(p, NOW);
     expect(nodeOf(m, 'orient.fingers').band).toBe('weak');
-    expect(nodeOf(m, 'orient.find').risk).toEqual(['orient.fingers']);
-    expect(nodeOf(m, 'scale.up').risk).toEqual(['orient.fingers']);           // far downstream
+    expect(nodeOf(m, 'orient.find')).toMatchObject({ state: 'new', risk: ['orient.fingers'] });      // open, built on it
+    expect(nodeOf(m, 'orient.octaves')).toMatchObject({ state: 'locked', risk: [] });                // not open: no risk shown
     expect(nodeOf(m, 'orient.fingers').risk).toEqual([]);
-    const technique = m.columns.find((c) => c.id === 'technique')!;
-    expect(technique.weak).toBe(1);
-    expect(technique.atRisk).toBeGreaterThan(5);
+    expect(m.columns.find((c) => c.id === 'technique')).toMatchObject({ weak: 1, atRisk: 1 });
     expect(lineage(m, 'orient.fingers', 'downstream')).toContain('scale.up');
     expect(lineage(m, 'scale.up', 'upstream')).toContain('orient.fingers');
+  });
+
+  it('carries the risk through a node that is fading, and stops it at one that is strong', () => {
+    const p = new ProgressStore(mem());
+    for (const h of ['R', 'L']) learn(p, `orient.fingers.C.${h}`, 60 * DAY_MS);
+    learn(p, 'orient.find.C.R', 12 * DAY_MS);                    // fading
+    learn(p, 'orient.octaves.C.B');                              // strong, built on the fading one
+    learn(p, 'five.major.C.R');                                  // built on the strong one
+    const m = buildSkillTree(p, NOW);
+    expect([nodeOf(m, 'orient.find').band, nodeOf(m, 'orient.octaves').band]).toEqual(['fading', 'strong']);
+    expect(nodeOf(m, 'orient.octaves').risk).toEqual(['orient.fingers']);
+    expect(nodeOf(m, 'five.major').risk).toEqual([]);
   });
 
   it('shows how a node has grown or faded over the last week, from the health log', () => {

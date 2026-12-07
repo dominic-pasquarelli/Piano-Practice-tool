@@ -56,7 +56,7 @@ test.describe('Listening', () => {
     await app.tap('kkk');                                                       // three high Cs: right in any octave, but only where the tune has a C
     await expect(page.locator('.ear-status')).toContainText(/^✗ [12] of 3 notes\. The tune was C \w \w; you played C C C\.$/);
     expect(await page.locator('.kb .key.target').count()).toBeGreaterThanOrEqual(2);
-    await app.screen('Skill map');
+    await app.skillKeys();
     await expect(page.getByRole('button', { name: 'Major or minor? Five-finger patterns on C: locked until C minor five-finger pattern, right hand is solid' })).toHaveText('♪');
   });
 

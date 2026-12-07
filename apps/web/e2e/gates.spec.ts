@@ -25,7 +25,7 @@ test.describe('Stage tests', () => {
     await expect(card).toContainText('Opens when 5 more of its 5 skills are solid.');
     await expect(card.getByRole('button', { name: 'Take the test' })).toHaveCount(0);
     await seed(page, STAGE0);
-    await app.screen('Skill map');
+    await app.skillKeys();
     await expect(page.getByRole('button', { name: /^C major five-finger pattern, right hand: locked/ }).first()).toBeVisible();
   });
 
@@ -90,7 +90,7 @@ test.describe('Stage tests', () => {
     const card = page.getByRole('region', { name: 'Stage tests' });
     await expect(card).toContainText('Stage 1 · Five-finger patterns');
     await expect(card).toContainText('Opens when 44 more of its 44 skills are solid.');
-    await app.screen('Skill map');
+    await app.skillKeys();
     await expect(page.getByRole('region', { name: 'Stage tests' })).toContainText(/Passed .*Next spot check/);
     await expect(page.getByRole('button', { name: /^C major five-finger pattern, right hand: not started/ }).first()).toBeVisible();
   });

@@ -97,16 +97,22 @@ A node with no started skills has no health. It is shown as new, or as locked wh
 ### Downstream
 
 - **Weak:** a node whose health band is weak.
-- **At risk:** any node with a weak node anywhere upstream. It shows a small marker and the text "Built on: Major scale,
-  up (weak)".
-- **Edges** leaving a weak node, and the whole branch below it, are drawn in the weak style. Forgetting a base skill
-  therefore lights up everything built on it.
-- **The node's panel** says what refreshing would steady, for example "14 drills are built on this".
+- **At risk:** an open or started node that is built on a weak node, or on a node at risk that is not strong itself.
+  - A strong node in between shows the base is holding up, so the risk stops there. Without this rule, one weak first
+    drill put the whole tree at risk (106 nodes in the first try), which said nothing.
+  - Locked nodes are never at risk: they are not in play yet.
+  - It shows a red "!" on the node, and "built on Finger numbers, which is weak" in its name.
+- **Edges** that carry the risk (from a weak node, or from a node at risk that is not strong, into a node at risk) are
+  drawn red and dashed.
+- **The panel**, with nothing selected, names the weak node with the most built on it as the one to refresh first,
+  with a Refresh button.
 - **Track headers** count weak and at-risk nodes.
+- **Shown as learning:** a node with nothing learned yet that is kept up shows as learning (blue), not strong. Once it
+  is left to fade, it shows fading or weak, so an abandoned start still shows.
 
 ### Trend: growing and fading over time
 
-`HealthLog` (progress) stores each drill's level and health once a day: when the app opens, and again after each run,
+`HealthLogStore` (progress, `ppt.health.v1`) stores each drill's level and health once a day: when the app opens, and again after each run,
 which overwrites today's entry. It keeps 120 days.
 
 - **The node** shows ▲ or ▼ when level or health moved by 0.05 or more since the entry 7 days back.
@@ -142,14 +148,15 @@ interface SkillTreeModel { tracks: { id; title; blurb; weak: number; atRisk: num
   - drill: a rounded box;
   - lesson: a book shape;
   - piece: a note shape.
-- **Fill:** the level fills the node from the bottom.
+- **Level:** a bar along the node's foot, and "4/24" (skills learned of all its keys and hands) in its status line.
 - **Colour:** the health band sets the border colour.
 - **Not colour alone:** weak is also hatched, and fading is dashed. Every node's name and state are in text.
 - **Locked nodes** are outlined and muted.
 - **Edges:**
   - Edges inside a track are faint. Edges across tracks show only for the selected node.
   - Weak branches always show.
-  - Selecting a node lights up its whole upstream and downstream.
+  - Selecting a node lights up everything it is built on, and what is built on it directly. Lighting the whole
+    downstream lit most of the tree.
 - **Colours** are tokens in `styles.css`: `--health-strong`, `--health-fading`, `--health-weak`, `--health-none`. They are
   set for light and dark, and checked with the palette validator.
 - **Lists view:** a toggle shows each track as a list, with each node's state, health and "built on" in words. This is

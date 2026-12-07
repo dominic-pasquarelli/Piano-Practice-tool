@@ -41,7 +41,10 @@ export interface TreeNode {
   /** Nodes it is built on, and nodes built on it (direct edges). */
   upstream: string[];
   downstream: string[];
-  /** Weak nodes anywhere upstream, nearest first: what puts it at risk. */
+  /**
+   * The weak nodes that put it at risk, nearest first: a weak node it is built on, or one that puts a node it is built
+   * on at risk while that node is not strong. Never a locked node.
+   */
   risk: string[];
 }
 
@@ -108,23 +111,27 @@ export function buildSkillTree(progress: ProgressView, now: number, opts: TreeOp
     nodes.push(node(p.id, 'piece', p.title, 'pieces', p.stage, skills, open, p.uses, next));
   }
 
-  // Edges both ways, and the weak nodes upstream of each, nearest first.
+  // Edges both ways.
   const byId = new Map(nodes.map((n) => [n.id, n]));
   for (const n of nodes) {
     n.upstream = n.upstream.filter((u) => byId.has(u));
     for (const u of n.upstream) byId.get(u)!.downstream.push(n.id);
   }
-  for (const n of nodes) {
-    const seen = new Set<string>(), queue = [...n.upstream];
-    while (queue.length) {
-      const id = queue.shift()!;
-      if (seen.has(id)) continue;
-      seen.add(id);
+  // At risk: open (or played), and built on a weak node, or on a node at risk that is not strong itself. A strong node
+  // in between shows the base is holding up, so the risk stops there rather than running through the whole tree.
+  const riskOf = new Map<string, string[]>();
+  const risk = (n: TreeNode): string[] => {
+    const known = riskOf.get(n.id);
+    if (known) return known;
+    riskOf.set(n.id, []);                                       // guards against a cycle in the data
+    const found = n.state === 'locked' ? [] : [...new Set(n.upstream.flatMap((id) => {
       const u = byId.get(id)!;
-      if (u.band === 'weak') n.risk.push(id);
-      queue.push(...u.upstream);
-    }
-  }
+      return u.band === 'weak' ? [id] : u.band !== 'strong' ? risk(u) : [];
+    }))];
+    riskOf.set(n.id, found);
+    return found;
+  };
+  for (const n of nodes) n.risk = risk(n);
 
   const columns = [...TRACKS, PIECES_COLUMN].map((c): TreeColumnInfo => {
     const mine = nodes.filter((n) => n.column === c.id);
