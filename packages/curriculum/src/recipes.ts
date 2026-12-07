@@ -217,6 +217,10 @@ const SHELL_START = 57, SHELL_TENTH_START = 61;
 /** Octave name of a midi note, e.g. 60 → 4. */
 const octaveOf = (midi: number): number => Math.floor(midi / 12) - 1;
 
+/**
+ * A drill's title and subtitle (`what`) in a key. Every drill's title differs from every other's in the same key, so a
+ * skill is told apart by its title alone, as the stats, the skill map and a stage test's items from memory show it.
+ */
 function describe(recipe: Recipe, key: string): { title: string; what: string; kind: Exercise['kind'] } {
   const { tonic } = scaleOf(recipe, key);
   const k = noteName(scaleNotes(tonic)[0]);
@@ -228,12 +232,10 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     case 'octaves': return { title: `Every ${k} on the keyboard`, what: 'low to high, one in each octave', kind: 'sequence' };
     case 'fiveFinger': return { title: `${k} ${recipe.quality} five-finger pattern`, what: recipe.direction === 'up' ? 'up' : 'up and down', kind: 'sequence' };
     case 'scale': {
-      const span = recipe.octaves === 2 ? 'two octaves' : 'one octave';
-      return {
-        title: `${k} ${recipe.quality === 'harmonicMinor' ? 'harmonic minor' : 'major'} scale`,
-        what: recipe.direction === 'up' ? `${span} up` : `${span} up and down`,
-        kind: 'sequence',
-      };
+      const name = `${k} ${recipe.quality === 'harmonicMinor' ? 'harmonic minor' : 'major'} scale`, way = recipe.direction === 'up' ? 'up' : 'up and down';
+      return recipe.octaves === 2
+        ? { title: `${name}, two octaves${recipe.direction === 'up' ? ' up' : ''}`, what: `two octaves ${way}`, kind: 'sequence' }
+        : { title: `${name}, ${way}`, what: 'one octave', kind: 'sequence' };
     }
     case 'chordKinds': return {
       title: recipe.qualities.map((q) => chordSymbol(buildChord(parseNote(key), q))).join(' – '),
@@ -244,7 +246,9 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     case 'diatonic': return recipe.sevenths
       ? { title: `Seventh chords of ${k} major`, what: 'Imaj7 to viiø7 in root position, then Imaj7', kind: 'chords' }
       : { title: `Chords of ${k} major`, what: 'I to vii° in root position', kind: 'chords' };
-    case 'progression': return { title: prog(recipe.numerals), what: recipe.bass ? 'bass note + closest voicings' : 'closest voicings', kind: 'chords' };
+    case 'progression': return recipe.bass
+      ? { title: `${prog(recipe.numerals)}, with bass`, what: 'bass note + closest voicings', kind: 'chords' }
+      : { title: prog(recipe.numerals), what: 'closest voicings', kind: 'chords' };
     case 'bassLine': return {
       title: `${BASS_PATTERN[recipe.pattern].title}: ${prog(recipe.numerals)}`,
       what: BASS_PATTERN[recipe.pattern].what,
@@ -254,7 +258,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
     case 'hearQuality': return recipe.of === 'five'
       ? { title: `Major or minor? Five-finger patterns on ${k}`, what: 'say major or minor', kind: 'sequence' }
       : { title: `Major or minor? Triads in ${k} major`, what: 'say major or minor', kind: 'sequence' };
-    case 'playBack': return { title: `Play it back in ${k} major`, what: `${recipe.notes} notes by ear, heard twice`, kind: 'sequence' };
+    case 'playBack': return { title: `Play it back in ${k} major, ${recipe.notes} notes`, what: 'by ear, heard twice', kind: 'sequence' };
     case 'hearChords': {
       const [home, sub, dominant] = HEARD_CHORDS[mode];
       return recipe.chords <= 3
@@ -281,7 +285,7 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         kind: 'sequence',
       };
     }
-    case 'sightRead': return { title: `Sight-reading in ${k} ${mode}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
+    case 'sightRead': return { title: `Sight-reading in ${k} ${mode}: ${SIGHT_NAME[recipe.level]}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
   }
 }
 
@@ -299,6 +303,17 @@ function expressionOf(marks: TuneMarks, steps: Step[], at: number[], handOf: (no
     accents: marks.accents.map(onNote),
   };
 }
+
+/** Each sight-reading level in a few words, for the drill's title. */
+const SIGHT_NAME: Record<SightLevelId, string> = {
+  1: 'five-finger tunes',
+  2: 'tunes with rhythm',
+  3: 'tunes between the hands',
+  4: 'wider tunes between the hands',
+  5: 'hands together',
+  6: 'eight bars',
+  7: 'eight bars and 6/8',
+};
 
 /** What each sight-reading level asks, for the drill's subtitle. */
 const SIGHT_WHAT: Record<SightLevelId, string> = {

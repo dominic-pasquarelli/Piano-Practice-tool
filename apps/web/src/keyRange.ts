@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { DRILL_RANGE, type DeviceRange, type Fit, MIN_KEYS, fitNotes, followNote, keysIn, sameRange, viewRange } from '@ppt/input';
+import { DRILL_RANGE, type DeviceRange, type Fit, MIN_KEYS, fitNotes, followNote, fromMidi, keysIn, sameRange, viewRange } from '@ppt/input';
 import { pitchName, spellMidi } from '@ppt/theory';
 import { notes, safeStorage } from './services';
 
@@ -28,7 +28,7 @@ export function setKeyRange(r: DeviceRange): void {
 }
 
 // Only the MIDI keyboard moves it: the computer keyboard and on-screen keys are not the player's keyboard.
-notes.subscribe((e) => { if (e.kind === 'on' && e.source.startsWith('webmidi')) setKeyRange(followNote(current, e.midi)); });
+notes.subscribe((e) => { if (e.kind === 'on' && fromMidi(e)) setKeyRange(followNote(current, e.midi)); });
 
 const subscribe = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 

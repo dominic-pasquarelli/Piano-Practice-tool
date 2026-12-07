@@ -9,13 +9,13 @@ const midis = (id: string, key: string, hand: 'L' | 'R' | 'B') => ex(id, key, ha
 
 describe('harmonic minor scales', () => {
   it('plays the parallel harmonic minor with its fingering', () => {
-    expect(ex('minor.up', 'A', 'R').title).toBe('A harmonic minor scale');
+    expect(ex('minor.up', 'A', 'R').title).toBe('A harmonic minor scale, up');
     expect(labels('minor.up', 'A', 'R')).toBe('A B C D E F G♯ A');
     expect(labels('minor.up', 'C', 'R')).toBe('C D E♭ F G A♭ B C');
     expect(fingers('minor.up', 'F#', 'R')).toBe('3 4 1 2 3 1 2 3');
   });
   it('uses the easier enharmonic tonic for D♭ and A♭', () => {
-    expect(ex('minor.up', 'Db', 'R').title).toBe('C♯ harmonic minor scale');
+    expect(ex('minor.up', 'Db', 'R').title).toBe('C♯ harmonic minor scale, up');
     expect(labels('minor.up', 'Ab', 'R')).toBe('G♯ A♯ B C♯ D♯ E F𝄪 G♯'.replace('F𝄪', 'F♯♯'));
     expect(ex('five.minor', 'Db', 'R').title).toBe('C♯ minor five-finger pattern');
   });
@@ -189,7 +189,7 @@ describe('the left hand in minor keys', () => {
   });
 
   it('plays two-octave harmonic minor with the one-octave fingering twice', () => {
-    expect(ex('minor2.updown', 'A', 'R').title).toBe('A harmonic minor scale');
+    expect(ex('minor2.updown', 'A', 'R').title).toBe('A harmonic minor scale, two octaves');
     expect(fingers('minor2.updown', 'A', 'R').split(' ').slice(0, 15).join('')).toBe('123123412312345');
     expect(ex('minor2.updown', 'A', 'R').steps.map((s) => s.label).slice(0, 15).join(' ')).toBe('A B C D E F G♯ A B C D E F G♯ A');
   });

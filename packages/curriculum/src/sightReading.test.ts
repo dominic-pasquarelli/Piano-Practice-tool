@@ -101,7 +101,7 @@ describe('sight-reading drills', () => {
     ]);
     expect(lineOf(get('sight.five'))).toBe('sight');
     expect(lineOf(get('scale.up'))).toBe('play');
-    expect(skillTitle('sight.five.G.L')).toBe('Sight-reading in G major, left hand');
+    expect(skillTitle('sight.five.G.L')).toBe('Sight-reading in G major: five-finger tunes, left hand');
     // The drill after them on the playing line still follows the playing drill before it.
     expect(prerequisites({ drill: 'scale.updown', key: 'C', hand: 'R' })).toEqual([{ drill: 'scale.up', key: 'C', hand: 'R' }]);
   });
@@ -124,8 +124,8 @@ describe('sight-reading drills', () => {
     const ex = expand(get('sight.minor'), 'A', 'R', { variant: 7 });
     const tune = sightTune(SIGHT_LEVELS[2], seeded(7));
     expect(ex.steps.map((s) => s.expect[0].midi)).toEqual(tune.degrees.map((d) => [69, 71, 72, 74, 76][d]));
-    expect(skillTitle('sight.minor.D.L')).toBe('Sight-reading in D minor, left hand');
-    expect(skillTitle('sight.minor.Db.R')).toBe('Sight-reading in C♯ minor, right hand');
+    expect(skillTitle('sight.minor.D.L')).toBe('Sight-reading in D minor: tunes with rhythm, left hand');
+    expect(skillTitle('sight.minor.Db.R')).toBe('Sight-reading in C♯ minor: tunes with rhythm, right hand');
     // D minor: one flat, the same signature as the minor scale drills.
     expect(expand(get('sight.minor'), 'D', 'R', { variant: 1 }).signature).toEqual(expand(get('minor.up'), 'D', 'R').signature);
     // Its first skill follows major tunes with rhythm and the minor five-finger pattern; the next key follows the one before.
@@ -151,7 +151,7 @@ describe('sight-reading past stage 2', () => {
     }
     expect(describeSkill(get('sight.divided'), 'C', 'B').subtitle).toBe('Both hands · a new tune each time, passed between the hands');
     expect(describeSkill(get('sight.eight'), 'C', 'B').subtitle).toBe('Both hands · a new piece each time: eight bars, hands together, the tune in either hand');
-    expect(skillTitle('sight.mtogether.A.B')).toBe('Sight-reading in A minor, both hands');
+    expect(skillTitle('sight.mtogether.A.B')).toBe('Sight-reading in A minor: eight bars and 6/8, both hands');
     expect(prerequisites({ drill: 'sight.divided', key: 'C', hand: 'B' })).toEqual([{ drill: 'sight.rhythm', key: 'C', hand: 'R' }, { drill: 'five.major', key: 'C', hand: 'R' }]);
     expect(prerequisites({ drill: 'sight.mtogether', key: 'A', hand: 'B' })).toEqual([{ drill: 'sight.eight', key: 'C', hand: 'B' }, { drill: 'sight.minor', key: 'A', hand: 'R' }]);
   });

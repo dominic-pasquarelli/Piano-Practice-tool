@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react';
 import type { AudioLevels, PianoVoice, SampleStatus } from '@ppt/audio';
-import type { MidiStatus } from '@ppt/input';
+import { type MidiStatus, midiDevice } from '@ppt/input';
 import { noteName, spellMidi } from '@ppt/theory';
 import { type Theme, useNotes, useSampleStatus } from './hooks';
 import { audio, keyboard } from './services';
@@ -44,7 +44,7 @@ const clampOffset = (ms: number): number => Math.max(OFFSET_LIMIT.min, Math.min(
 const UNEVEN_MS = 50;
 
 const sourceName = (source: string): string =>
-  source.startsWith('webmidi:') ? source.slice(8) : source === 'keyboard' ? 'computer keyboard' : source === 'pointer' ? 'mouse' : source;
+  midiDevice(source) ?? (source === 'keyboard' ? 'computer keyboard' : source === 'pointer' ? 'mouse' : source);
 const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} ms`;
 
 /** Settings: sound levels, theme, input check and the latency test. */

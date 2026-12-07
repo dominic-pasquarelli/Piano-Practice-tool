@@ -16,6 +16,18 @@ export interface NoteEvent {
 
 export type NoteListener = (e: NoteEvent) => void;
 
+/** A MIDI device's notes have the source 'webmidi:<device name>'. */
+const MIDI_PREFIX = 'webmidi:';
+/** The source of notes from the MIDI device `name`. */
+export const midiSource = (name: string): string => `${MIDI_PREFIX}${name}`;
+/** The MIDI device a source names, or null for the computer keyboard and the on-screen keys. */
+export const midiDevice = (source: string): string | null => (source.startsWith(MIDI_PREFIX) ? source.slice(MIDI_PREFIX.length) : null);
+/**
+ * Played on a MIDI keyboard: the player's own keys, which tell how hard each is struck (its velocity is measured,
+ * not a stand-in) and which keys the keyboard has.
+ */
+export const fromMidi = (e: Pick<NoteEvent, 'source'>): boolean => midiDevice(e.source) !== null;
+
 export interface NoteSource {
   readonly id: string;
   subscribe(listener: NoteListener): () => void;
@@ -152,7 +164,7 @@ export class WebMidiSource extends Emitter {
       const refresh = (): void => {
         const inputs = [...access.inputs.values()];
         for (const input of inputs) {
-          const source = `webmidi:${input.name ?? 'device'}`;
+          const source = midiSource(input.name ?? 'device');
           input.onmidimessage = (msg) => { if (msg.data) this.receive(msg.data, msg.timeStamp || now(), source); };
         }
         this.setStatus({ state: 'ready', error: undefined, devices: inputs.filter((i) => i.state !== 'disconnected').map((i) => i.name ?? 'MIDI device') });

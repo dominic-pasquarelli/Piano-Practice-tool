@@ -1,4 +1,5 @@
 import type { BeatClock, BeatSpan } from './lookahead';
+import { beatStarts, totalBeats } from './time';
 
 export interface LoopOptions {
   bpm: number;
@@ -41,9 +42,8 @@ export class LoopClock implements BeatClock {
   private lastBeat: number | null = null;
 
   constructor(readonly lengths: number[], opts: LoopOptions) {
-    let t = 0;
-    this.starts = lengths.map((l) => { const at = t; t += l; return at; });
-    this.total = t;
+    this.starts = beatStarts(lengths);
+    this.total = totalBeats(lengths);
     this.bpm = opts.bpm;
     this.countIn = opts.countIn ?? 4;
     this.beatsPerBar = opts.beatsPerBar ?? 4;

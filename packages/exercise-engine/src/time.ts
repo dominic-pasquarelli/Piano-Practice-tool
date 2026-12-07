@@ -26,6 +26,9 @@ export function beatStarts(durs: number[]): number[] {
   return out;
 }
 
+/** How long notes last in all, in beats, from their lengths. */
+export const totalBeats = (durs: number[]): number => durs.reduce((a, d) => a + d, 0);
+
 /** A time signature from its name: "3/4", "6/8". */
 export function parseTime(name: string): TimeSignature {
   const [top, bottom] = name.split('/').map(Number);

@@ -3,8 +3,6 @@
  * Pure, so it can be tested and reused; `staffLayout` places them and `Staff` draws them.
  */
 
-export { beatStarts } from '@ppt/exercise-engine';
-
 /** How a note of a length is written: open or filled head, stem, dot, flag. */
 export interface NoteValue {
   open: boolean;

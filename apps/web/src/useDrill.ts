@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { DrillRun, type Exercise, type Mode, type RunEvent, TouchLog, type TouchReport, judgeTouch } from '@ppt/exercise-engine';
+import { fromMidi } from '@ppt/input';
 import type { WaterfallHandle } from '@ppt/ui';
 import { useNotes } from './hooks';
 import { scheduleClicks, startScheduler, startTime } from './scheduler';
@@ -109,7 +110,7 @@ export function useDrill(exercise: Exercise, opts: DrillOptions, waterfall: RefO
   const down = useNotes((e) => {
     // Mouse and touch input cannot hold or soften a note: its touch is not judged. Only MIDI keys have velocity.
     if (exercise.expression && !e.latch) {
-      if (e.kind === 'on') touchLog.keyDown(e.midi, e.time, e.source.startsWith('webmidi') ? e.velocity : null);
+      if (e.kind === 'on') touchLog.keyDown(e.midi, e.time, fromMidi(e) ? e.velocity : null);
       else touchLog.keyUp(e.midi, e.time);
     }
     if (e.kind === 'on') handle(run.noteOn(e.midi, e.time, !!e.latch), e.time);

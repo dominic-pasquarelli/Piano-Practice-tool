@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpectedNote, Step } from '@ppt/exercise-engine';
 import { spellMidi } from '@ppt/theory';
-import { beatStarts, noteValue, restValue } from './rhythm';
+import { noteValue, restValue } from './rhythm';
 import { type StaffText, describeStaff } from './staffText';
 
 describe('writing note lengths', () => {
-  it('finds where each note starts', () => {
-    expect(beatStarts([1, 1, 2, 0.5, 0.5, 1, 2, 4])).toEqual([0, 1, 2, 4, 4.5, 5, 6, 8]);
-  });
-
   it('gives each length its notehead, stem, dot and flag', () => {
     expect(noteValue(4)).toEqual({ open: true, stem: false, dotted: false, flag: false });
     expect(noteValue(3)).toEqual({ open: true, stem: true, dotted: true, flag: false });

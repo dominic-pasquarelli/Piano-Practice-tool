@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PointerSource, decodeMidi, isTyping, mergeSources, midiFailure } from './index';
+import { KeyboardSource, PointerSource, decodeMidi, fromMidi, isTyping, mergeSources, midiDevice, midiFailure, midiSource } from './index';
 
 describe('input', () => {
   it('decodes note on, note off and note-on-with-zero-velocity', () => {
@@ -34,5 +34,15 @@ describe('midiFailure', () => {
     expect(midiFailure({ name: 'SecurityError' }).state).toBe('denied');
     expect(midiFailure({ name: 'InvalidStateError' })).toEqual({ state: 'unavailable', error: 'InvalidStateError' });
     expect(midiFailure(null)).toEqual({ state: 'unavailable', error: 'Error' });
+  });
+
+  it('tells notes from a MIDI keyboard, and which one, from the computer keyboard and on-screen keys', () => {
+    expect(midiSource('Launchkey 49')).toBe('webmidi:Launchkey 49');
+    expect(midiDevice(midiSource('Launchkey 49'))).toBe('Launchkey 49');
+    expect(fromMidi({ source: midiSource('Launchkey 49') })).toBe(true);
+    for (const source of [new KeyboardSource().id, new PointerSource().id]) {
+      expect(midiDevice(source)).toBeNull();
+      expect(fromMidi({ source })).toBe(false);
+    }
   });
 });

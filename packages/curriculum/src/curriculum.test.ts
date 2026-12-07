@@ -11,7 +11,7 @@ describe('expand', () => {
     const ex = expand(get('scale.up'), 'C', 'R');
     expect(ex.steps.map((s) => s.expect[0].midi)).toEqual([60, 62, 64, 65, 67, 69, 71, 72]);
     expect(fingers('scale.up', 'C', 'R')).toBe('1 2 3 1 2 3 4 5');
-    expect(ex.title).toBe('C major scale');
+    expect(ex.title).toBe('C major scale, up');
   });
   it('mirrors a scale going down and pairs hands an octave apart', () => {
     expect(fingers('scale.updown', 'C', 'L')).toBe('5 4 3 2 1 3 2 1 2 3 1 2 3 4 5');

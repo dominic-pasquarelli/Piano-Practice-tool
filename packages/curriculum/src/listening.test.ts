@@ -24,7 +24,7 @@ describe('listening drills in the catalogue', () => {
     expect(handFree(get('hear.five'))).toBe(true);
     expect(handFree(get('echo.3'))).toBe(false);
     expect(skillTitle('hear.five.G.R')).toBe('Major or minor? Five-finger patterns on G');
-    expect(skillTitle('echo.3.D.L')).toBe('Play it back in D major, left hand');
+    expect(skillTitle('echo.3.D.L')).toBe('Play it back in D major, 3 notes, left hand');
     expect(describeSkill(get('hear.triad'), 'F', 'R').subtitle).toBe('By ear · say major or minor');
     expect(parseSkill('echo.4.C.B')).toBeNull();                               // played back with one hand
   });

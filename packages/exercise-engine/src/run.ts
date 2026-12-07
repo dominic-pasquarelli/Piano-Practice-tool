@@ -1,6 +1,6 @@
 import type { Exercise, Mode, RunEvent, StepResult, StepStatus } from './types';
 import type { BeatClock } from './lookahead';
-import { COMMON_TIME, type TimeSignature, barBeats, pulseOf } from './time';
+import { COMMON_TIME, type TimeSignature, barBeats, beatStarts, pulseOf, totalBeats } from './time';
 
 export interface RunOptions {
   mode: Mode;
@@ -96,9 +96,9 @@ export class DrillRun implements BeatClock {
   private lastBeat: number | null = null;
 
   constructor(readonly exercise: Exercise, opts: RunOptions) {
-    let t = 0;
-    this.starts = exercise.steps.map((s) => { const at = t; t += s.dur; return at; });
-    this.total = t;
+    const durs = exercise.steps.map((s) => s.dur);
+    this.starts = beatStarts(durs);
+    this.total = totalBeats(durs);
     this.mode = opts.mode;
     this.bpm = opts.bpm;
     this.loop = opts.loop;

@@ -1,6 +1,5 @@
-import { type Step, type TimeSignature, barBeats, pulseOf } from '@ppt/exercise-engine';
+import { type Step, type TimeSignature, barBeats, beatStarts, pulseOf, totalBeats } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
-import { beatStarts } from './rhythm';
 
 /**
  * Where everything on a staff goes, worked out from time: a column wherever something starts (a step, a bar, a
@@ -53,8 +52,7 @@ const EPS = 1e-6;
 const HANDS: Hand[] = ['R', 'L'];
 
 export function staffLayout(steps: Step[], time?: TimeSignature): StaffLayout {
-  const starts = beatStarts(steps.map((s) => s.dur));
-  const total = steps.length ? starts[starts.length - 1] + steps[steps.length - 1].dur : 0;
+  const durs = steps.map((s) => s.dur), starts = beatStarts(durs), total = totalBeats(durs);
   const hands = HANDS.filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const written = (s: Step, h: Hand): number | null => {
     const n = s.expect.find((x) => x.hand === h);

@@ -58,4 +58,13 @@ describe('unlock graph', () => {
     expect(pos.size).toBe(SKILL_ORDER.length);
     for (const r of SKILL_ORDER) for (const p of prerequisites(r)) expect(pos.get(skillOf(p))!, skillOf(r)).toBeLessThan(pos.get(skillOf(r))!);
   });
+
+  it('names every skill apart, as the stats, the skill map and a stage test from memory show it', () => {
+    const named = new Map<string, string>();
+    for (const r of SKILL_ORDER) {
+      const name = skillTitle(skillOf(r));
+      expect(named.get(name), `${skillOf(r)} is named "${name}"`).toBeUndefined();
+      named.set(name, skillOf(r));
+    }
+  });
 });

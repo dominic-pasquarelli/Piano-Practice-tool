@@ -79,7 +79,7 @@ describe('touch drills', () => {
     expect(needs('touch.broken')).toEqual([first('lh.broken.1451'), first('touch.accent4')]);
     expect(needs('touch2.accent3')).toEqual([first('scale2.updown'), first('touch.accent4')]);
     expect(needs('touch2.swell')).toEqual([first('touch2.accent3')]);
-    expect(expand(get('touch.legato'), 'G', 'L').subtitle).toBe('Left hand · one octave up and down, legato up, staccato down');
+    expect(expand(get('touch.legato'), 'G', 'L').subtitle).toBe('Left hand · one octave, legato up, staccato down');
     expect(expand(get('touch.broken'), 'F', 'L').subtitle).toBe('Left hand · root, fifth, octave, fifth, each chord smooth, its root accented');
     // The plain drills are as they were, and the next playing drill still follows them.
     expect(expand(get('scale.updown'), 'C', 'R').expression).toBeUndefined();
@@ -88,11 +88,12 @@ describe('touch drills', () => {
   });
 
   it('are named apart from the plain drill, wherever a skill is listed', () => {
-    expect(expand(get('touch.accent3'), 'C', 'R').title).toBe('C major scale, accents in threes');
+    expect(expand(get('touch.accent3'), 'C', 'R').title).toBe('C major scale, up and down, accents in threes');
     expect(expand(get('touch.five.terrace'), 'G', 'B').title).toBe('G major five-finger pattern, forte and piano');
-    expect(skillTitle('touch2.swell.F.L')).toBe('F major scale, crescendo and diminuendo, left hand');
+    expect(skillTitle('touch2.swell.F.L')).toBe('F major scale, two octaves, crescendo and diminuendo, left hand');
     expect(skillTitle('touch.broken.C.L')).toBe('Broken chords: I – IV – V – I in C major, roots accented, left hand');
-    expect(skillTitle('scale.updown.C.R')).toBe('C major scale, right hand');
+    expect(skillTitle('scale.updown.C.R')).toBe('C major scale, up and down, right hand');
+    expect(skillTitle('scale.up.C.R')).toBe('C major scale, up, right hand');
   });
 
   it('judges a swell played louder to the top and softer down, and not one played flat', () => {
