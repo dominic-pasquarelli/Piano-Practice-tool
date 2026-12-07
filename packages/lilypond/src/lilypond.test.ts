@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { lyLanguage, lyVariable, readLy, writePart } from './index';
+
+const notes = (ly: string, language?: 'english'): string => writePart(readLy(ly, language)).notes;
+const changes = (ly: string): string[] => writePart(readLy(ly)).changes;
+
+describe('reading LilyPond', () => {
+  it('places each note of \\relative in the octave nearest the one before, moved by \' and ,', () => {
+    expect(notes("\\relative c'' { c4 e g c, | b' a, g' f, }")).toBe('C5:4 E5 G5 C5 | B5 A4 G5 F4 |');
+    expect(notes("\\relative { c'4 d e f }")).toBe('C4:4 D4 E4 F4 |');               // no start note: the first is absolute
+    expect(notes("{ c'4 d'' e, f }")).toBe('C4:4 D5 E2 F3 |');                      // absolute pitches
+  });
+
+  it('reads Dutch note names, and English ones when the file says so', () => {
+    expect(notes("\\relative c' { fis4 bes es cisis }")).toBe('F#4:4 Bb4 Eb5 C##5 |');
+    expect(notes("\\relative c' { fs4 bf ef cf }", 'english')).toBe('F#4:4 Bb4 Eb5 Cb5 |');
+    expect(lyLanguage('\\include "english.ly"\nupper = {}')).toBe('english');
+    expect(lyLanguage('\\language "english"')).toBe('english');
+    expect(lyLanguage('upper = { fis }')).toBe('nederlands');
+  });
+
+  it('reads chords low to high; the next note is placed from the chord\'s first note', () => {
+    expect(notes("\\relative c' { \\time 2/4 <c e g>4 <b d g> | q2 }")).toBe('<C4 E4 G4>:4 <B3 D4 G4> | <B3 D4 G4>:2 |');
+    expect(notes("\\relative c' { \\time 2/4 <g' b d>4 c }")).toBe('<G4 B4 D5>:4 C5 |');
+  });
+
+  it('plays voices of one rhythm as chords, and voices of different rhythms as one line, saying where', () => {
+    expect(notes("\\relative c' { \\time 3/4 << { <b d>2 } \\\\ { g2 } >> a4 }")).toBe('<G3 B3 D4>:2 A3:4 |');
+    const two = "\\relative c' { \\time 3/4 g2. | << { r4 d'2 } \\\\ { b2 b4 } >> }";
+    expect(notes(two)).toBe('G3:2. | B3:4 D4 B3 |');
+    expect(changes(two)).toEqual(['two voices played as one line: bar 2']);
+  });
+
+  it('reads an upbeat, and a repeat\'s second half starting with one, played through once', () => {
+    const ly = "\\relative c'' { \\time 3/4 \\repeat volta 2 { \\partial 4 e,4 | a2. | gis2 s4 } \\repeat volta 2 { \\partial 4 g4 | c2. | a2 } }";
+    const m = readLy(ly);
+    expect(m.pickup).toBe(1);
+    expect(writePart(m).notes).toBe('E4:4 | A4:2. | G#4:2 G4:4 | C5:2. | A4:2 |');
+    expect(writePart(m).changes).toEqual(['repeats played once: bar 2, bar 4']);
+  });
+
+  it('takes the last ending of a repeat, and unfolds what is written out to be', () => {
+    expect(notes("\\relative c' { \\time 2/4 \\repeat volta 2 { c4 d } \\alternative { { e2 } { f2 } } }")).toBe('C4:4 D4 | F4:2 |');
+    expect(notes("\\relative c' { \\time 2/4 \\repeat unfold 2 { c4 g' } }")).toBe('C4:4 G4 | C5 G5 |');
+  });
+
+  it('ties a note across the bar line it crosses, and writes lengths that need two notes as tied ones', () => {
+    expect(notes("{ \\time 3/4 c'2 d'2 e'2 }")).toBe('C4:2 D4:4~ | D4 E4:2 |');
+    expect(notes("{ \\time 4/4 c'2 ~ c'8 d'4. }")).toBe('C4:2~ C4:8 D4:4. |');
+  });
+
+  it('keeps slurs, staccato, accents, fingers, dynamics and hairpins, a dynamic on a rest going to the next note', () => {
+    expect(notes("\\relative c' { c4-1\\p( d-. e-> f)\\< | g1\\! }")).toBe('C4:4-1(\\p D4-. E4-> F4)\\< | G4:1\\! |');
+    expect(notes("\\relative c' { r4\\mf c-3 r2 }")).toBe('r:4 C4-3\\mf r:2 |');
+    expect(notes("\\relative c' { c4\\ff d\\sfz e\\pp f }")).toBe('C4:4\\f D4-> E4\\p F4 |');
+    expect(changes("\\relative c' { c4\\ff d\\sfz e\\pp f }")).toEqual(['dynamics brought to p, mp, mf or f: bar 1', 'sforzandos played as accents: bar 1']);
+  });
+
+  it('leaves out grace notes and ornaments, saying where; a written-out trill ending is played in sixteenths', () => {
+    const ly = "\\relative c'' { \\time 3/4 c4\\trill \\grace d8 c2 | b8.\\prall a32 b c4 r | d2.\\mordent | c2. }";
+    expect(notes(ly)).toBe('C5:4 C5:2 | B4:8 A4:16 B4 C5:4 r | D5:2. | C5 |');
+    expect(changes(ly)).toEqual(['ornaments left out: bar 1, bar 2, bar 3', 'grace notes left out: bar 1', 'notes shorter than a sixteenth played as sixteenths: bar 2']);
+  });
+
+  it('reads past what only changes the page', () => {
+    const ly = `\\relative c'' { \\clef "treble" \\key g \\major \\time 3/4 \\override Score.RehearsalMark #'extra-offset = #'( -0.6 . 0.0 )
+      d4^\\markup { \\italic dolce } g,8[ a] \\stemUp b4 | % a comment
+      \\mark \\markup { \\musicglyph #"scripts.ufermata" } \\new Voice = "ii" \\with { \\remove "X" } { c2. } \\bar "|." }`;
+    const m = readLy(ly);
+    expect([m.key, writePart(m).notes, m.notices]).toEqual(['G major', 'D5:4 G4:8 A4 B4:4 | C5:2. |', []]);
+  });
+
+  it('says where it cannot read', () => {
+    expect(() => readLy("\\relative c' { c4 d $ e }")).toThrow(/line 1/);
+    expect(() => readLy("\\relative c' { c4 <d f }")).toThrow();
+  });
+
+  it('finds a staff\'s music by its name in a file', () => {
+    const file = 'upper = \\relative c\'\' { c4 }\n  lower = \\relative c { c4 }\n';
+    expect(notes(lyVariable(file, 'lower'))).toBe('C3:4 |');
+    expect(() => lyVariable(file, 'middle')).toThrow('No music named middle');
+  });
+});

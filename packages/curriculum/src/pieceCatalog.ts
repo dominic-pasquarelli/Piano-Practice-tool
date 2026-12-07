@@ -123,6 +123,152 @@ export const PIECES: Piece[] = [
     together: true, uses: ['triad.I', 'five.major'], source: TRADITIONAL('The French song "Au clair de la lune"'),
     about: 'The left hand plays C major (C E G) and G major with B at the bottom, its first inversion, so the hand barely moves. The middle line moves the right hand down to G.',
   },
+
+  // From stage 4: real pieces, as their editions print them, with fingering added. What is played differently is said.
+
+  // Stage 4: a minuet whose harmony is the key's own chords; the right hand moves as in a scale.
+  {
+    id: 'minuet-g', title: 'Minuet in G major', composer: 'Christian Petzold', stage: 4, key: 'G', mode: 'major', time: '3/4', bpm: 104,
+    parts: {
+      R: {
+        thumb: 'G4',
+        notes: 'D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1 D5 E5 F#5 | G5:4 G4-1 G4 | C5 D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | F#4:4-2 G4:8-1 A4 B4 G4 | A4:2. |'
+          + ' D5:4 G4:8 A4 B4 C5 | D5:4 G4 G4 | E5-5 C5:8-1 D5 E5 F#5 | G5:4 G4-1 G4 | C5 D5:8 C5 B4 A4 | B4:4 C5:8 B4 A4 G4 | A4:4-3 B4:8 A4 G4 F#4 | G4:2. |'
+          + ' B5:4-5 G5:8 A5 B5 G5 | A5:4 D5:8-1 E5 F#5 D5 | G5:4 E5:8 F#5 G5 D5 | C#5:4-3 B4:8 C#5 A4:4 | A4:8 B4 C#5 D5-1 E5 F#5 | G5:4 F#5 E5 | F#5 A4-1 C#5 | D5:2. |'
+          + ' D5:4-5 G4:8-2 F#4 G4:4 | E5-5 G4:8-2 F#4 G4:4 | D5-5 C5 B4 | A4:8-3 G4 F#4 G4 A4:4 | D4:8-1 E4 F#4 G4-1 A4 B4 | C5:4 B4 A4 | B4:8 D5 G4:4-2 F#4 | <B3-1 D4-2 G4-5>:2. |',
+      },
+      L: {
+        thumb: 'D4',
+        notes: '<G3 B3 D4>:2 A3:4 | B3:2. | C4 | B3 | A3 | G3 | D4:4 B3 G3 | D4 D3:8-5 C4-1 B3 A3 |'
+          + ' B3:2-3 A3:4 | G3 B3 G3 | C4:2. | B3:4 C4:8 B3 A3 G3 | A3:2 F#3:4-5 | G3:2 B3:4 | C4 D4-1 D3-5 | G3:2-1 G2:4-5 |'
+          + ' G3:2.-1 | F#3 | E3:4 G3 E3 | A3:2-1 A2:4-5 | A3:2.-4 | B3:4 D4 C#4 | D4 F#3-5 A3 | D4-1 D3-5 C4-1 |'
+          + ' B3-3 D4 B3 | C4 E4-1 C4 | B3-2 A3 G3 | D4:2-1 r:4 | D3:2-5 F#3:4 | E3 G3 F#3 | G3-1 B2-5 D3 | G3-1 D3 G2-5 |',
+      },
+    },
+    together: true, uses: ['scale.updown', 'diatonic'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 114, from the Bach-Gesellschaft edition as typeset for the Mutopia Project by Allen Garvin and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.ly', licence: 'Public domain',
+    },
+    about: 'Long thought to be by Bach, it was written by the Dresden organist Christian Petzold and copied into the notebook Bach gave his wife. Its chords are the key\'s own: G, C and D. The right hand moves like a scale, the thumb passing under and the fingers crossing over: play the fingers marked.',
+    changes: ['The ornaments (mordents in bars 3, 5, 11 and 13, a trill in bar 30) and the grace note in bar 8 are left out.', 'Each half is played once, not repeated.', 'Bars 25, 26 and 29 of the left hand are written in two voices; they are played as one line.'],
+  },
+
+  // Stage 5: its partner in G minor, travelling to B flat major and back: chords that lead from key to key.
+  {
+    id: 'minuet-g-minor', title: 'Minuet in G minor', composer: 'Christian Petzold', stage: 5, key: 'G', mode: 'minor', time: '3/4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'Eb5',
+        notes: 'Bb5:4 A5 G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | Eb5:4-4 F5:8 Eb5 D5 C5 | D5:4 Eb5:8 D5 C5 Bb4 | C5:4 D5:8 C5 Bb4 C5 | A4:2.-1 |'
+          + ' Bb5:4-5 A5 G5 | A5 D5-1 D5 | G5 G4:8-1 A4 Bb4 C5 | D5:2. | F5:4-4 G5:8 F5 Eb5 D5 | Eb5:4 F5:8 Eb5 D5 C5 | D5:4 G5 C5 | <D4-1 F4-2 Bb4-5>:2. |'
+          + ' D5:4-3 Bb4:8 C5 D5 E5 | F5:4-1 G5 A5 | Bb5 G5:8 A5 Bb5 G5 | A5:4 G5:8 A5 F5:4 | F4:8-1 G4 A4 Bb4-1 C5 D5 | Eb5:4 D5 C5 | F5 Bb4-2 A4 | Bb4:2. |'
+          + ' G4:4-1 D5:8 C5 D5:4 | G4 Eb5:8-5 D5 Eb5:4 | G4:8-1 D5 F#4-1 C5 G4 Bb4 | A4:2 r:4 | D4:8-1 E4 F#4 G4-1 A4 Bb4 | C5:4 Bb4 A4 | Bb4:8 C5:16 D5 G4:4-2 F#4 | <Bb3-1 D4-2 G4-5>:2. |',
+      },
+      L: {
+        thumb: 'G3',
+        notes: 'G3:2. | F3 | Eb3 | D3:4 D4:8-1 C4 Bb3 A3 | <G3 Bb3>:2 A3:4 | Bb3:2 G3:4 | A3 F#3-5 G3 | D3-5 D4:8-1 C4 Bb3 A3 |'
+          + ' G3:2.-1 | F3 | Eb3 | D3:4 D4:8-1 C4 B3 A3 | <B3 D4>:2 G3:4 | C4-1 A3 F3 | Bb3-1 Eb3 <F3 A3> | Bb3 Bb2:2-5 |'
+          + ' Bb3:2.-1 | A3:4 G3 F3 | G3-1 E3 C3 | F3:2 r:4 | A3-1 G3 F3 | G3 F3 Eb3 | D3 Eb3 F3 | Bb2-5 D4-1 C4 |'
+          + ' <B3 D4>:2. | C4 | Bb3:4 A3 G3 | D4 A3:8-1 G3 F#3 E3 | D3:2 r:4 | Eb3-2 D3 C3 | Bb2 C3 D3 | G3-1 G2:2-5 |',
+      },
+    },
+    together: true, uses: ['five.minor', 'scale.updown', 'prog.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 115, from the Bach-Gesellschaft edition as typeset for the Mutopia Project by Allen Garvin and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh115/anna-magdalena-05/anna-magdalena-05.ly', licence: 'Public domain',
+    },
+    about: 'The partner of the Minuet in G, in G minor. The first half ends in B flat major, the key that shares its notes; the second comes home through C minor. Listen for the F sharp and E natural near the end: the minor scale rising.',
+    changes: ['The ornaments (short trills in bars 8, 9, 15 and 31, mordents in bars 13 and 22) are left out.', 'Each half is played once, not repeated.'],
+  },
+
+  // Stage 6: two hands, two jobs: the left hand's octaves are a drone under the tune.
+  {
+    id: 'musette-d', title: 'Musette in D major', composer: 'Anonymous', stage: 6, key: 'D', mode: 'major', time: '2/4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'D5',
+        notes: 'A5:4 G5:16 F#5 E5 D5 | A5:4 G5:16 F#5 E5 D5 | F#4-1 G4 A4:8 G4 F#4 | E4-2 A4 F#4 D4 | A5:4-5 G5:16 F#5 E5 D5 | A5:4 G5:16 F#5 E5 D5 | F#4-1 G4 A4:8 G4 F#4 | E4-2 A4 D4:4 |'
+          + ' C#5:16-1 D5 E5:8 C#5:16 D5 E5:8 | A5-5 E5-1 E5:4 | A5:8 E5 A5 E5 | D5:16-5 C#5 B4 A4 B4:8 E4-1 |'
+          + ' E5-2 D#5 E4-1 D5-2~ | D5 C#5 A5-5 G#5 | E5-2 D#5 E4-1 D5-2~ | D5 C#5 A5-5 G#5 |'
+          + ' E5:16-3 D#5 C#5 D#5 E5 D#5 C#5 D#5 | E5:8 G#4-1 A4 D5 | C#5:16-2 D5 E5:8 A4-1 D4-1 | C#4:16-2 D4 E4:8 A3:4-1 |'
+          + ' A5:4-5 G5:16 F#5 E5 D5 | A5:4 G5:16 F#5 E5 D5 | F#4-1 G4 A4:8 G4 F#4 | E4-2 A4 F#4 D4 | A5:4-5 G5:16 F#5 E5 D5 | A5:4 G5:16 F#5 E5 D5 | F#4-1 G4 A4:8 G4 F#4 | E4-2 A4 D4:4 |',
+      },
+      L: {
+        thumb: 'D3',
+        notes: 'D2:8-5 D3-1 D2-5 D3-1 | D2-5 D3-1 D2-5 D3-1 | F#3:16-3 G3 A3:8 G3 F#3 | E3 A3 F#3 D3 | D2-5 D3-1 D2-5 D3-1 | D2-5 D3-1 D2-5 D3-1 | F#3:16-3 G3 A3:8 G3 F#3 | E3 A3 D3:4 |'
+          + ' A2:8-5 A3-1 A2-5 A3-1 | A2-5 A3-1 A2-5 A3-1 | A2-5 A3-1 A2-5 A3-1 | A2-5 A3-1 E2-5 E3-1 |'
+          + ' E2-5 E3-1 E2-5 E3-1 | E2-5 E3-1 E2-5 E3-1 | E2-5 E3-1 E2-5 E3-1 | E2-5 E3-1 E2-5 E3-1 |'
+          + ' E2-5 E3-1 E2-5 E3-1 | E2-5 D3-1 C#3 D3 | E3:4-1 A2:8 D3 | C#3:16 D3 E3:8 A2:4 |'
+          + ' D2:8-5 D3-1 D2-5 D3-1 | D2-5 D3-1 D2-5 D3-1 | F#3:16-3 G3 A3:8 G3 F#3 | E3 A3 F#3 D3 | D2-5 D3-1 D2-5 D3-1 | D2-5 D3-1 D2-5 D3-1 | F#3:16-3 G3 A3:8 G3 F#3 | E3 A3 D3:4 |',
+      },
+    },
+    together: true, uses: ['lh.octave.6415', 'scale.updown'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 126, from the Bach-Gesellschaft edition as typeset for the Mutopia Project by Allen Garvin and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh126/anna-magdalena-22/anna-magdalena-22.ly', licence: 'Public domain',
+    },
+    about: 'A musette copies a bagpipe: the left hand\'s octaves are its drone. Keep them light and even, and let the right hand sing over them. The middle part moves to A major; the opening comes back to end at home in D.',
+    changes: ['The return to the start is written out: bars 21 to 28 are the first eight bars again, ending at the pause.', 'Each part is played once, not repeated.'],
+  },
+
+  // Stage 8: minor keys. The left hand answers the right, then walks down by half steps.
+  {
+    id: 'minuet-a-minor', title: 'Minuet in A minor', composer: 'Anonymous', stage: 8, key: 'A', mode: 'minor', time: '3/4', pickup: '4', bpm: 100,
+    parts: {
+      R: {
+        thumb: 'E4',
+        notes: 'E4:4 | A4:8.-2 B4:16 C5:4 B4 | C5 A4 E5-5~ | E5 E5:8-4 D5 C5 B4 | C5:4 A4-1 F5-5~ | F5 E5 D#5 | E5 B4 E5~ | E5 D5 C#5 |'
+          + ' D5 A4-1 D5~ | D5 C5 B4 | C5 G4-1 C5 | B4:8-2 C5 D5 B4 F5-5 A4-3 | G#4:2 G4:4-1 |'
+          + ' C5:8.-2 D5:16 E5:4 D5 | E5 C5 G5-5~ | G5 G5:8-4 F5 E5 D5 | E5:4 C5-1 A5-5~ | A5 G5 F#5 | G5 D5 E5 | F5 D5:2 | C5-1 E5:4-1 |'
+          + ' F5 F#5:4.-3 E5:16 F#5 | G5:4 D5 F#5-2 | G5 G#5:4.-4 F#5:16 G#5 | A5:4 E5 A5 | F5 E5 D5 | E5 E4-1 A4-2 | D5 B4:2 | A4 |',
+      },
+      L: {
+        thumb: 'B3',
+        notes: 'r:4 | r r E3-5 | A3:8.-4 B3:16 C4:4 B3 | C4 A3 E4-1~ | E4 E4:8 D4 C4 B3 | A3:4 A3 A3 | G#3-3 G#3 G#3 | G3 G3 G3 |'
+          + ' F#3 F#3 F#3 | F3 F3 F3 | E3 E3 E3 | D3-5 D3 D3 | E3-1 E2-5 r |'
+          + ' r r G3-5 | C4:8.-4 D4:16 E4:4 D4 | E4 C4 G4-1~ | G4 G4:8 F4 E4 D4 | C4:4 C4 C4 | B3-2 G3 C4 | A3 F3 G3 | C3-1 C2-5 r |'
+          + ' r r A2-4 | Bb2 B2:8-2 A2:16 B2 C3:4 | B2 E2-5 B2 | C3-3 C#3:8-2 B2:16 C#3 A2:4 | D3-3 E3 F3 | C3:2 F3:4 | D3-2 E3-1 E2-5 | A2:2 |',
+      },
+    },
+    together: true, uses: ['minor.updown', 'mprog.1451'],
+    source: {
+      from: 'Notebook for Anna Magdalena Bach (1725), BWV Anh. 120, from the Bach-Gesellschaft edition (vol. 43, 1894) as typeset for the Mutopia Project by Steven McDougall and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BachJS/BWVAnh120/BWV-120/BWV-120.ly', licence: 'Public domain',
+    },
+    about: 'The left hand answers the right a bar later with the same tune, then walks down by half steps from A to D while the right hand climbs over it. The G sharp is the harmonic minor\'s raised seventh: it pulls up to A.',
+    changes: ['The trills (right hand bars 21, 23 and 27, left hand bars 22 and 24) are left out; the left hand\'s trill endings, written in 32nd notes, are played as sixteenths.', 'Each half is played once, not repeated.'],
+  },
+
+  // Stage 8: a sonatina: scales and broken chords in both hands, the theme coming back an octave lower.
+  {
+    id: 'clementi-36-1', title: 'Sonatina in C major, first movement', composer: 'Muzio Clementi', stage: 8, key: 'C', mode: 'major', time: '2/2', bpm: 120,
+    parts: {
+      R: {
+        thumb: 'A4',
+        notes: 'C5:4 E5:8 C5 G4:4-1 G4 | C5-3 E5:8 C5 G4:4-1 G5-5 | F5:8-5 E5 D5 C5 B4 C5 B4 C5 | D5 C5 B4 A4-3 G4:4 r | C5-3 E5:8 C5 G4:4-1 G4 | E5-3 G5:8 E5 C5:4 E5:8 C5 | D5-5 B4 C5 A4 B4 G4 A4 F#4-1 | G4 A4 B4 C5-1 D5 E5 F#5 G5 |'
+          + ' A4:4-1 A5-5 A5 A5 | B4:8-1 C5 D5 E5-1 F#5 G5 A5 B5 | C5:4-1 C6-5 C6 C6 | D5:8-1 G5-2 B5-4 D6-5 C6 B5 A5 G5 | F#5-2 E5 G5 F#5 A5 G5 F#5 E5 | E5-4 D5 C5 B4 D5 C5 B4 A4-3 | G4:2 r | B4:4-2 D5:8 B4 G4:4-1 G4 |'
+          + ' C5-3 Eb5:8 C5 G4:4-1 G5-5 | F5 D5 Eb5 C5 | B4:8-2 C5 D5 B4 G4:4-1 G4 | G5:8-5 G4-1 G5-5 G4-1 G5-5 G4-1 G5-5 G4-1 | G5-5 G4-1 G5-5 G4-1 G5-5 G4-1 G5-5 G4-1 | D5-2 Eb5 F5 D5 F5 Eb5 D5 C5 | <B4-1 G5-5>:4 r r:2 | C4:4-3 E4:8 C4 G3:4-1 G3 |'
+          + ' C4-3 E4:8 C4 G3:4-1 G4-5 | F4:8-5 E4 D4 C4 B3 C4 B3 C4 | D4 C4 B3 A3-3 G3:4 r | C4-3 G3:8-1 C4-3 E4:4-5 E4 | E4-3 C4:8-1 E4-2 G4:4-3 C5-5 | <E4-3 G4-5> <D4-2 F4-4> <C4-1 E4-3> <B3-1 D4-3> | C4:8-1 D4 E4 F4-1 G4 A4 B4 C5 | D4:4-1 D5-5 D5 D5 |'
+          + ' E4:8-1 F4 G4 A4-1 B4 C5 D5 E5 | F4:4-1 F5-5 F5 F5 | G4:8-1 C5-2 E5-3 G5 F5 E5 D5 C5 | A5-5 G5 F5 E5 D5 C5-3 B4 A4 | G4-4 A4 F4 G4 E4 F4 D4 E4 | C4:4-1 r r:2 |',
+      },
+      L: {
+        thumb: 'G3',
+        notes: 'C3:4 r r:2 | C3:4 r r:2 | C3:4 r C3 r | G2-5 r G3:8-1 F3 E3 D3 | C3:4 r r:2 | C4:4-1 r r F#3 | G3-1 C3 D3 D2-5 | G2 r r:2 |'
+          + ' F#3:8-5 D4-1 A3-3 D4-1 F#3-5 D4-1 A3-3 D4-1 | G3:4 r r:2 | A3:8 D4 C4 D4 A3 D4 C4 D4 | B3:4 r r:2 | C4:4-1 r C3-5 r | D3-1 r D2-5 r | G2:8-5 B2-3 D3-2 G3-1 G2:4-5 r | F4:1-1 |'
+          + ' Eb4 | B3:2-3 C4 | G3 r | F4:4-1 G3-5 D4-2 G3-5 | Eb4-1 G3-5 C4-2 G3-5 | B3 r C4 r | G3-1 G2-5 G3:8-1 F3 E3 D3 | C3:4 r r:2 |'
+          + ' C3:4 r r:2 | C3:4 r C3 r | G2-1 r G2:8 F2 E2 D2 | C3:4-1 r r:2 | C3:4-5 r r:2 | G3:4 r G2-5 r | C3 r r:2 | B2:8-5 G3-1 D3-3 G3-1 B2-5 G3-1 D3-3 G3-1 |'
+          + ' C3:4 r r:2 | D3:8-5 G3-1 F3 G3 D3-5 G3-1 F3 G3 | E3:4 r r:2 | F3:4 r F3 r | G3 r G2-5 r | C3:8-5 E3-3 G3-2 C4-1 C3:4-5 r |',
+      },
+    },
+    together: true, uses: ['scale.updown', 'lh.broken.1451', 'diatonic'],
+    source: {
+      from: 'Sonatinas op. 36 (1797), no. 1, first movement (Spiritoso), from the Sonatina Album (G. Schirmer, 1893) as typeset for the Mutopia Project by Brian D. Rude and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/ClementiM/O36/sonatina-1/sonatina-1.ly', licence: 'Public domain',
+    },
+    about: 'Marked Spiritoso: with spirit. It is in cut time, two half-note beats a bar, so count in two. The first idea is a C major chord broken up; the second runs up the G major scale. In the middle the music turns to C minor, then the opening comes back an octave lower.',
+    changes: ['Each half is played once, not repeated.', 'In bars 28 and 38 the left hand plays an octave higher than written, so that the piece fits a 49-key keyboard (four octaves).'],
+  },
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

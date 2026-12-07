@@ -132,13 +132,18 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
       else rests.push({ hand, col: col(a), beats: b - a, step: stepAt(a) });
     }
     // Beams: notes shorter than a beat that fill one pulse between them, one after another, none tied. Pulses are
-    // counted from the bar lines, so a pickup moves them.
-    for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {
-      const inPulse = notes.filter((n) => n.at >= p - EPS && n.at < p + pulse - EPS);
-      const fill = inPulse.length > 1 && Math.abs(inPulse[0].at - p) < EPS
+    // counted from the bar lines, so a pickup moves them. A half-note pulse (2/2) that is not filled beams a quarter
+    // at a time, as cut time is printed.
+    const beam = (from: number, span: number): boolean => {
+      const inPulse = notes.filter((n) => n.at >= from - EPS && n.at < from + span - EPS);
+      const fill = inPulse.length > 1 && Math.abs(inPulse[0].at - from) < EPS
         && inPulse.every((n, k) => n.end - n.at < 1 - EPS && (k === 0 || Math.abs(n.at - inPulse[k - 1].end) < EPS))
-        && Math.abs(inPulse[inPulse.length - 1].end - p - pulse) < EPS;
+        && Math.abs(inPulse[inPulse.length - 1].end - from - span) < EPS;
       if (fill) beams.push({ hand, steps: inPulse.map((n) => n.step), beats: inPulse.map((n) => n.end - n.at) });
+      return fill;
+    };
+    for (let p = pickup - Math.ceil(pickup / pulse - EPS) * pulse; p < total - EPS; p += pulse) {
+      if (!beam(p, pulse) && pulse === 2) { beam(p, 1); beam(p + 1, 1); }
     }
   }
   return {

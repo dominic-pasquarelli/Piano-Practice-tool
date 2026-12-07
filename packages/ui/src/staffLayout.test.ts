@@ -3,7 +3,7 @@ import type { ExpectedNote, Step } from '@ppt/exercise-engine';
 import { spellMidi } from '@ppt/theory';
 import { staffLayout } from './staffLayout';
 
-const FOUR = { top: 4, bottom: 4 } as const, SIX_EIGHT = { top: 6, bottom: 8 } as const;
+const FOUR = { top: 4, bottom: 4 } as const, SIX_EIGHT = { top: 6, bottom: 8 } as const, CUT = { top: 2, bottom: 2 } as const;
 const note = (midi: number, hand: 'R' | 'L' = 'R', beats?: number): ExpectedNote =>
   ({ midi, hand, finger: 1, spelling: spellMidi(midi), ...(beats ? { beats } : {}) });
 const step = (dur: number, ...expect: ExpectedNote[]): Step => ({ expect, dur, label: '' });
@@ -60,6 +60,11 @@ describe('staffLayout', () => {
     expect(staffLayout(line(1.5, 0.5, 0.5, 1.5), FOUR).beams).toEqual([]);      // the eighths sit across beats
     expect(staffLayout(line(0.5, 0.5, 0.5, 1.5), SIX_EIGHT).beams).toEqual([{ hand: 'R', steps: [0, 1, 2], beats: [0.5, 0.5, 0.5] }]);
     expect(staffLayout(line(1, 0.5, 1.5), SIX_EIGHT).beams).toEqual([]);          // quarter and eighth: a flag
+  });
+
+  it('beams eighths in cut time by the half note, or by the quarter when they fill only that', () => {
+    expect(staffLayout(line(0.5, 0.5, 0.5, 0.5, 2), CUT).beams).toEqual([{ hand: 'R', steps: [0, 1, 2, 3], beats: [0.5, 0.5, 0.5, 0.5] }]);
+    expect(staffLayout(line(1, 0.5, 0.5, 1, 1), CUT).beams).toEqual([{ hand: 'R', steps: [1, 2], beats: [0.5, 0.5] }]);
   });
 
   it('beams sixteenths and dotted eighths with what fills the beat', () => {

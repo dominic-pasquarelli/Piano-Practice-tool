@@ -66,6 +66,12 @@ function PieceRow({ piece: p, open, onOpen, now }: { piece: Piece; open: boolean
       <div className="piece-title"><b>{p.title}</b> <span className="muted">{p.composer}{p.arranged ? `, ${p.arranged}` : ''}</span></div>
       <div className="piece-facts muted">{keyText(p)} · {p.time} · {p.bpm} bpm{uses.length ? ` · uses: ${uses.join(', ')}` : ''}</div>
       {open && p.about ? <p className="piece-about">{p.about}</p> : null}
+      {open && p.changes?.length ? (
+        <details className="piece-changes">
+          <summary>How it is played here, against the edition</summary>
+          <ul>{p.changes.map((c) => <li key={c}>{c}</li>)}</ul>
+        </details>
+      ) : null}
       {open ? (
         <div className="piece-hands" role="group" aria-label={`Practise ${p.title}`}>
           {pieceHands(p).map((h) => {

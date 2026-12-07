@@ -289,6 +289,9 @@ main:focus-visible { outline: none; }
 .piece.locked .piece-title b { color: var(--muted); }
 .piece-facts { font-size: 13px; margin-top: 2px; }
 .piece-about { margin: 6px 0 0; font-size: 14px; }
+.piece-changes { margin: 6px 0 0; font-size: 14px; }
+.piece-changes summary { cursor: pointer; color: var(--muted); }
+.piece-changes ul { margin: 4px 0 0; padding-left: 20px; }
 .piece-hands { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .piece-hands .btn { display: inline-flex; align-items: center; gap: 7px; }
 .credits { margin: 6px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }

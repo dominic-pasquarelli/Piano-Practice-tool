@@ -37,6 +37,7 @@ packages/
   session/            today's session plan and the skill map, from progress + curriculum  (pure)
   gates/              stage tests: when they open, building, scoring, send-back, spot checks; practice mixes  (pure + a store)
   ui/                 presentational primitives (Keyboard, HandDiagram, Waterfall, Staff, ...); no app state
+  lilypond/           tooling: reads LilyPond sources and writes pieces in the curriculum's notation  (pure; not used by the app)
 ```
 
 ```
@@ -72,6 +73,7 @@ packages/
 | `session` | Which skills to practise today (refresh items, due reviews, one new skill, top-up) and each skill's map state (locked / open / mastery). Stages open through a `StageOpen` function passed in. | UI, storage, the test rules: it reads a `ProgressView`. |
 | `gates` | Stage tests: when one opens, building and scoring it, two passes on two days, the two-strike send-back, spot checks, refresh items; practice mixes (individual and global). `GateStore` keeps the record. | UI, audio, devices. |
 | `ui` | Drawing. Every primitive is driven entirely by props. | Engine internals, storage. |
+| `lilypond` | Reading a LilyPond staff and writing it in the piece notation, listing what was changed. Used when adding a piece, not by the app. | The curriculum's types: it writes text that `parsePart` then checks. |
 
 ## Core contracts
 

@@ -51,6 +51,8 @@ export interface Piece {
   source: PieceSource;
   /** What to listen for, or how to go about it. */
   about?: string;
+  /** How a real piece is played here differently from its edition, each said plainly: "the ornaments are left out". */
+  changes?: string[];
 }
 
 /** How one written note or chord is to be played. */

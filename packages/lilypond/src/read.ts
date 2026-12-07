@@ -1,0 +1,554 @@
+/**
+ * Reading the LilyPond that public-domain editions are typeset in (the Mutopia Project's .ly files), as far as a
+ * piece for this app needs: one staff's music, read into timed notes, chords and rests with their marks. What it
+ * cannot keep (grace notes, ornaments, a hand's second voice, repeats) is noted, with where, so a person can check
+ * the result against the printed page.
+ *
+ * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`);
+ * lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
+ * staccato, accents, fingering, dynamics and hairpins; `\partial`; `\repeat` (played through once, or unfolded);
+ * `\grace` and its kin; `<< >>` voices; tuplets, scaled; and commands that only change how the page looks.
+ */
+
+/** A note as written: its letter (0 is C), sharps (+) or flats (-), and octave (middle C is in octave 4). */
+export interface LyPitch {
+  letter: number;
+  alter: number;
+  octave: number;
+  finger?: number;
+}
+
+export interface LyMarks {
+  staccato?: boolean;
+  accent?: boolean;
+  slurStart?: boolean;
+  slurEnd?: boolean;
+  /** As written: p, mf, ff, sfz… */
+  dynamic?: string;
+  hairpinStart?: 'cresc' | 'dim';
+  hairpinEnd?: boolean;
+  finger?: number;
+}
+
+/** A note, chord or rest (no pitches), at a time in quarter beats. Grace notes take no time. */
+export interface LyEvent {
+  at: number;
+  beats: number;
+  pitches: LyPitch[];
+  marks: LyMarks;
+  tie?: boolean;
+  spacer?: boolean;
+  grace?: boolean;
+}
+
+/** Something not kept as written, and the beat where it happened. */
+export interface LyNotice {
+  kind: 'ornament' | 'grace note' | 'two voices' | 'tuplet' | 'repeat' | 'bar check' | 'time change' | 'partial' | 'unknown command';
+  at: number;
+  what?: string;
+}
+
+export interface LyMusic {
+  time: { top: number; bottom: number };
+  /** Quarter beats before the first bar line. */
+  pickup: number;
+  /** "G major", from the first `\key`. */
+  key?: string;
+  events: LyEvent[];
+  notices: LyNotice[];
+}
+
+const EPS = 1e-9;
+const LETTERS = 'cdefgab';
+/** Note names: Dutch, LilyPond's default (`fis`, `bes`, `es`), or English (`fs`, `bf`), as a file's `\language` says. */
+export type LyLanguage = 'nederlands' | 'english';
+const NAMES: Record<LyLanguage, { re: RegExp; alter: Record<string, number> }> = {
+  nederlands: { re: /^([a-g])(isis|eses|ases|is|es|s)?(?![a-zA-Z])([',]*)[!?]?/, alter: { isis: 2, is: 1, es: -1, s: -1, eses: -2, ases: -2 } },
+  english: {
+    re: /^([a-g])(-sharpsharp|-flatflat|-sharp|-flat|sharpsharp|flatflat|ss|x|ff|s|f)?(?![a-zA-Z])([',]*)[!?]?/,
+    alter: { '-sharpsharp': 2, '-flatflat': -2, '-sharp': 1, '-flat': -1, sharpsharp: 2, flatflat: -2, ss: 2, x: 2, ff: -2, s: 1, f: -1 },
+  },
+};
+const DURATION = /^(\d+)(\.*)(?:\*(\d+)(?:\/(\d+))?)?/;
+const DYNAMICS = new Set(['ppppp', 'pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'ffff', 'fp', 'sf', 'sff', 'sfz', 'sfp', 'fz', 'rfz', 'sp', 'spp']);
+const ORNAMENTS = new Set(['trill', 'prall', 'mordent', 'turn', 'reverseturn', 'prallprall', 'prallmordent', 'upprall', 'downprall', 'upmordent',
+  'downmordent', 'lineprall', 'pralldown', 'prallup', 'startTrillSpan', 'stopTrillSpan', 'arpeggio']);
+const ARTICULATIONS: Record<string, keyof LyMarks | null> = {
+  staccato: 'staccato', staccatissimo: 'staccato', accent: 'accent', marcato: 'accent', tenuto: null, portato: null, fermata: null,
+};
+/** Commands that change how the page looks, not what is played: no argument, nothing to do. */
+const QUIET = /^(?:stem|tie|slur|dynamic|phrasingSlur|tuplet|dots|voice)(?:Up|Down|Neutral)$|^(?:voice(?:One|Two|Three|Four)|oneVoice|break|pageBreak|noBreak|noPageBreak|noBeam|autoBeamOff|autoBeamOn|default|startGroup|stopGroup|cadenzaOff|bar|sustainOn|sustainOff|sostenutoOn|sostenutoOff|unaCorda|treCorde|shiftOn|shiftOff|showStaffSwitch|hideStaffSwitch|harmonic|laissezVibrer|repeatTie|pointAndClickOff|compressFullBarRests|expandFullBarRests|mergeDifferentlyHeadedOn|mergeDifferentlyDottedOn|clefPosition|major|minor|ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian)$/;
+
+class Scanner {
+  i = 0;
+  constructor(readonly s: string) {}
+
+  /** Skips spaces and comments; true while there is more to read. */
+  space(): boolean {
+    for (;;) {
+      const m = /^(?:\s+|%\{[\s\S]*?%\}|%[^\n]*)/.exec(this.s.slice(this.i));
+      if (!m) return this.i < this.s.length;
+      this.i += m[0].length;
+    }
+  }
+
+  take(re: RegExp): RegExpExecArray | null {
+    this.space();
+    const m = re.exec(this.s.slice(this.i));
+    if (m) this.i += m[0].length;
+    return m;
+  }
+
+  at(text: string): boolean {
+    this.space();
+    return this.s.startsWith(text, this.i);
+  }
+
+  here(): string {
+    const line = this.s.slice(0, this.i).split('\n').length;
+    return `line ${line}, at "${this.s.slice(this.i, this.i + 24).replace(/\s+/g, ' ')}"`;
+  }
+
+  /** A balanced group from an opening bracket, strings inside kept whole. */
+  group(open: string, close: string): void {
+    let depth = 0;
+    do {
+      const c = this.s[this.i++];
+      if (c === undefined) throw new Error(`An unclosed ${open}`);
+      if (c === '"') this.string(true);
+      else if (c === open) depth++;
+      else if (c === close) depth--;
+    } while (depth > 0);
+  }
+
+  string(opened = false): void {
+    if (!opened) { this.space(); this.i++; }
+    while (this.i < this.s.length && this.s[this.i] !== '"') this.i += this.s[this.i] === '\\' ? 2 : 1;
+    this.i++;
+  }
+
+  /** A Scheme value after `#`: a list, a string, or a word. */
+  scheme(): void {
+    this.space();
+    this.i++;
+    while ('\'`#$'.includes(this.s[this.i])) this.i++;
+    if (this.s[this.i] === '(') this.group('(', ')');
+    else if (this.s[this.i] === '"') this.string(true);
+    else this.i += /^[^\s{}()<>]*/.exec(this.s.slice(this.i))![0].length;
+  }
+
+  /** A markup: commands and their Scheme values, then one braced group, string or word. */
+  markup(): void {
+    for (;;) {
+      this.space();
+      const c = this.s[this.i];
+      if (c === '\\') this.take(/^\\[a-zA-Z-]+/);
+      else if (c === '#') this.scheme();
+      else if (c === '{') return this.group('{', '}');
+      else if (c === '"') return this.string();
+      else { this.take(/^[^\s{}]+/); return; }
+    }
+  }
+}
+
+interface State {
+  names: (typeof NAMES)[LyLanguage];
+  /** The reference note in `\relative`, as a staff step (octave × 7 + letter); null when pitches are absolute. */
+  ref: number | null;
+  /** The length a note takes when none is written. */
+  length: number;
+  pos: number;
+  /** Tuplets scale the lengths written inside them. */
+  scale: number;
+  grace: boolean;
+  events: LyEvent[];
+  last?: LyEvent;
+  lastNote?: LyEvent;
+  lastChord?: LyPitch[];
+  /** Marks written on a rest, for the note after it. */
+  pending: LyMarks;
+  music: LyMusic;
+}
+
+const stepOf = (p: LyPitch): number => p.octave * 7 + p.letter;
+
+/** A note's pitch: in `\relative`, the octave nearest the reference note (within a fourth), moved by `'` and `,`. */
+function pitch(st: State, letter: number, alter: number, marks: string): LyPitch {
+  const up = marks.split("'").length - 1, down = marks.split(',').length - 1;
+  let step: number;
+  if (st.ref === null) step = (3 + up - down) * 7 + letter;
+  else {
+    step = Math.round((st.ref - letter) / 7) * 7 + letter;
+    if (step - st.ref > 3) step -= 7;
+    if (st.ref - step > 3) step += 7;
+    step += (up - down) * 7;
+  }
+  return { letter, alter, octave: Math.floor(step / 7) };
+}
+
+function readNote(sc: Scanner, st: State): LyPitch | null {
+  const m = sc.take(st.names.re);
+  if (!m) return null;
+  const alter = st.names.alter[m[2] ?? ''] ?? 0;
+  const letter = LETTERS.indexOf(m[1]);
+  const p = pitch(st, letter, alter, m[3]);
+  if (st.ref !== null) st.ref = stepOf(p);
+  return p;
+}
+
+function readLength(sc: Scanner, st: State): number {
+  const m = sc.take(DURATION);
+  if (!m) return st.length;
+  const dots = m[2].length;
+  const base = (4 / Number(m[1])) * (2 - 0.5 ** dots);
+  st.length = base;
+  return base * (m[3] ? Number(m[3]) / Number(m[4] ?? 1) : 1);
+}
+
+const notice = (st: State, kind: LyNotice['kind'], what?: string, at = st.pos): void => {
+  st.music.notices.push({ kind, at, ...(what ? { what } : {}) });
+};
+
+function emit(st: State, pitches: LyPitch[], beats: number, spacer = false): void {
+  if (st.grace) {
+    if (pitches.length) notice(st, 'grace note');
+    st.last = { at: st.pos, beats: 0, pitches, marks: {}, grace: true };
+    st.events.push(st.last);
+    return;
+  }
+  const ev: LyEvent = { at: st.pos, beats: beats * st.scale, pitches, marks: {}, ...(spacer ? { spacer } : {}) };
+  if (pitches.length) {
+    Object.assign(ev.marks, st.pending);
+    st.pending = {};
+    st.lastNote = ev;
+  }
+  st.events.push(ev);
+  st.last = ev;
+  st.pos += ev.beats;
+}
+
+/** A mark written after a note: on a rest, a dynamic waits for the next note and a hairpin's end goes back to the last. */
+function mark<K extends keyof LyMarks>(st: State, key: K, value: LyMarks[K]): void {
+  const ev = st.last;
+  if (!ev || ev.grace) return;
+  if (!ev.pitches.length) {
+    if (key === 'dynamic' || key === 'hairpinStart') st.pending[key] = value;
+    else if (key === 'hairpinEnd' && st.lastNote) st.lastNote.marks.hairpinEnd = true;
+    return;
+  }
+  ev.marks[key] = value;
+}
+
+function command(sc: Scanner, st: State, name: string): void {
+  if (DYNAMICS.has(name)) return mark(st, 'dynamic', name);
+  if (name in ARTICULATIONS) {
+    const key = ARTICULATIONS[name];
+    if (key) mark(st, key, true as never);
+    return;
+  }
+  if (ORNAMENTS.has(name)) { if (!st.grace) notice(st, 'ornament', name, st.last?.at ?? st.pos); return; }    // on the note before it
+  switch (name) {
+    case '<': return mark(st, 'hairpinStart', 'cresc');
+    case 'cresc': return mark(st, 'hairpinStart', 'cresc');
+    case '>': case 'decresc': case 'dim': return mark(st, 'hairpinStart', 'dim');
+    case '!': return mark(st, 'hairpinEnd', true);
+    case '(': case ')': case '[': case ']': return;
+    case 'relative': {
+      st.ref = 3 * 7 + 3;                                                     // f: the first note is as written absolutely
+      const p = sc.at('{') ? null : sc.take(st.names.re);
+      if (p) {
+        const up = p[3].split("'").length - 1, down = p[3].split(',').length - 1;
+        st.ref = (3 + up - down) * 7 + LETTERS.indexOf(p[1]);
+      }
+      item(sc, st);
+      return;
+    }
+    case 'absolute': st.ref = null; item(sc, st); return;
+    case 'clef': if (sc.at('"')) sc.string(); else sc.take(/^[a-zA-Z_^0-9-]+/); return;
+    case 'key': {
+      const k = sc.take(st.names.re), mode = sc.take(/^\\([a-z]+)/);
+      if (k && !st.music.key) {
+        const alter = st.names.alter[k[2] ?? ''] ?? 0;
+        st.music.key = `${k[1].toUpperCase()}${alter > 0 ? '♯' : alter < 0 ? '♭' : ''} ${mode?.[1] ?? 'major'}`;
+      }
+      return;
+    }
+    case 'time': {
+      const t = sc.take(/^(\d+)\/(\d+)/);
+      if (!t) throw new Error(`\\time without a fraction, ${sc.here()}`);
+      const time = { top: Number(t[1]), bottom: Number(t[2]) };
+      if (st.events.some((e) => !e.grace) && (time.top !== st.music.time.top || time.bottom !== st.music.time.bottom)) notice(st, 'time change', `${t[1]}/${t[2]}`);
+      else st.music.time = time;
+      return;
+    }
+    case 'partial': {
+      const save = st.length, len = readLength(sc, st);
+      st.length = save;
+      if (st.pos < EPS) { st.music.pickup = len; return; }
+      // An upbeat after a section that ends short, as a repeat's second half starts: the spacer that filled the
+      // section's last bar out, if any, goes, and the bar lines carry on as before.
+      const bar = (st.music.time.top * 4) / st.music.time.bottom, phase = st.music.pickup || bar;
+      while (st.events.length && st.events[st.events.length - 1].spacer) st.pos -= st.events.pop()!.beats;
+      const inBar = ((((st.pos - phase) % bar) + bar) % bar);
+      if (Math.abs(inBar + len - bar) > EPS && !(Math.abs(inBar) < EPS && Math.abs(len - bar) < EPS)) notice(st, 'partial');
+      return;
+    }
+    case 'repeat': {
+      const kind = sc.at('"') ? (sc.string(), 'volta') : sc.take(/^[a-z]+/)?.[0] ?? 'volta';
+      const times = Number(sc.take(/^\d+/)?.[0] ?? 2);
+      if (kind === 'unfold') {
+        const start = sc.i;
+        for (let k = 0; k < times; k++) { sc.i = start; item(sc, st); }
+        return;
+      }
+      item(sc, st);
+      notice(st, 'repeat', undefined, Math.max(0, st.pos - 1e-6));              // at the repeat sign, in the section's last bar
+      if (sc.at('\\alternative')) {
+        sc.take(/^\\alternative/);
+        if (!sc.at('{')) throw new Error(`\\alternative without a block, ${sc.here()}`);
+        sc.i++;
+        // Played once through, the last ending is the one that goes on; the others are read for their octaves.
+        const keep = st.events, at = st.pos;
+        let last: LyEvent[] = [];
+        while (!sc.at('}')) {
+          st.events = [];
+          st.pos = at;
+          item(sc, st);
+          last = st.events;
+        }
+        sc.i++;
+        st.events = keep;
+        st.events.push(...last);
+      }
+      return;
+    }
+    case 'grace': case 'acciaccatura': case 'appoggiatura': case 'slashedGrace': {
+      const was = st.grace;
+      st.grace = true;
+      item(sc, st);
+      st.grace = was;
+      return;
+    }
+    case 'afterGrace': {
+      if (sc.at('#')) sc.scheme();
+      sc.take(/^\d+\/\d+/);
+      item(sc, st);
+      const was = st.grace;
+      st.grace = true;
+      item(sc, st);
+      st.grace = was;
+      return;
+    }
+    case 'times': case 'tuplet': {
+      const f = sc.take(/^(\d+)\/(\d+)/);
+      if (!f) throw new Error(`\\${name} without a fraction, ${sc.here()}`);
+      if (name === 'tuplet') sc.take(DURATION);
+      const was = st.scale;
+      st.scale *= name === 'times' ? Number(f[1]) / Number(f[2]) : Number(f[2]) / Number(f[1]);
+      notice(st, 'tuplet', `${f[1]}/${f[2]}`);
+      item(sc, st);
+      st.scale = was;
+      return;
+    }
+    case 'tupletSpan': if (!sc.take(/^\\default/)) sc.take(DURATION); return;
+    case 'context': case 'new': {
+      sc.take(/^[A-Za-z]+/);
+      if (sc.take(/^=/)) { if (sc.at('"')) sc.string(); else sc.take(/^[A-Za-z]+/); }
+      if (sc.take(/^\\with/)) { sc.space(); sc.group('{', '}'); }
+      item(sc, st);
+      return;
+    }
+    case 'override': case 'set': {
+      sc.take(/^[^=]+=/);
+      sc.space();
+      if (sc.s[sc.i] === '#') sc.scheme();
+      else if (sc.take(/^\\markup/)) sc.markup();
+      else sc.take(/^\S+/);
+      return;
+    }
+    case 'revert': case 'unset': sc.take(/^[A-Za-z.#'-]+/); return;
+    case 'once': case 'temporary': return;
+    case 'tempo': {
+      if (sc.at('"')) sc.string();
+      else if (sc.take(/^\\markup/)) sc.markup();
+      sc.take(/^\d+\.*\s*=\s*\d+(?:\s*-\s*\d+)?/);
+      return;
+    }
+    case 'mark': if (sc.take(/^\\markup/)) sc.markup(); else if (sc.at('"')) sc.string(); else if (sc.at('#')) sc.scheme(); else sc.take(/^\\default|^\d+/); return;
+    case 'markup': sc.markup(); return;
+    case 'barNumberCheck': if (sc.at('#')) sc.scheme(); return;
+    case 'rest': {
+      // A rest placed at a pitch: the note before it was a rest.
+      const ev = st.last;
+      if (ev && ev.pitches.length) ev.pitches = [];
+      return;
+    }
+    default:
+      if (name === 'bar') { if (sc.at('"')) sc.string(); return; }
+      if (!QUIET.test(name)) notice(st, 'unknown command', `\\${name}`);
+  }
+}
+
+/** Two or more voices at once in one hand: played as one line of chords, each note until the next one starts. */
+function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number): LyEvent[] {
+  const notes = voices.flat().filter((e) => !e.grace && e.pitches.length);
+  const onsets = [...new Set(notes.map((e) => e.at))].sort((a, b) => a - b);
+  const pattern = (v: LyEvent[]): string => v.filter((e) => !e.grace && e.pitches.length).map((e) => `${e.at}+${e.beats}`).join();
+  const same = voices.every((v) => pattern(v) === pattern(voices[0]));
+  if (!same) st.music.notices.push({ kind: 'two voices', at: start });
+  const out: LyEvent[] = [];
+  const rest = (at: number, beats: number): void => { if (beats > EPS) out.push({ at, beats, pitches: [], marks: {} }); };
+  rest(start, (onsets[0] ?? end) - start);
+  for (const [k, t] of onsets.entries()) {
+    const here = notes.filter((e) => Math.abs(e.at - t) < EPS);
+    const next = onsets[k + 1] ?? end;
+    const stop = Math.min(next, Math.max(...here.map((e) => e.at + e.beats)));
+    const seen = new Set<number>(), pitches: LyPitch[] = [];
+    for (const p of here.flatMap((e) => e.pitches)) {
+      const key = stepOf(p) * 10 + p.alter;
+      if (!seen.has(key)) { seen.add(key); pitches.push(p); }
+    }
+    pitches.sort((a, b) => stepOf(a) - stepOf(b) || a.alter - b.alter);
+    const marks: LyMarks = Object.assign({}, ...here.map((e) => e.marks));
+    delete marks.finger;
+    out.push({ at: t, beats: stop - t, pitches, marks, ...(same && here.every((e) => e.tie) ? { tie: true } : {}) });
+    rest(stop, next - stop);
+  }
+  return out;
+}
+
+function simultaneous(sc: Scanner, st: State): void {
+  sc.i += 2;
+  const start = st.pos, outer = st.events, voices: LyEvent[][] = [];
+  let end = start;
+  for (;;) {
+    if (!sc.space()) throw new Error('An unclosed <<');
+    if (sc.at('>>')) { sc.i += 2; break; }
+    if (sc.at('\\\\')) { sc.i += 2; continue; }
+    st.events = [];
+    st.pos = start;
+    if (!item(sc, st)) throw new Error(`Cannot read inside << >>, ${sc.here()}`);
+    if (st.events.length) voices.push(st.events);
+    end = Math.max(end, st.pos);
+  }
+  const merged = voices.length === 1 ? voices[0] : mergeVoices(st, voices, start, end);
+  st.events = outer;
+  st.events.push(...merged);
+  st.pos = end;
+  st.last = merged[merged.length - 1] ?? st.last;
+  const notes = merged.filter((e) => e.pitches.length && !e.grace);
+  if (notes.length) st.lastNote = notes[notes.length - 1];
+}
+
+function chord(sc: Scanner, st: State): void {
+  sc.i++;
+  const pitches: LyPitch[] = [];
+  let first: number | null = null;
+  while (!sc.at('>')) {
+    if (!sc.space()) throw new Error('An unclosed <');
+    const p = readNote(sc, st);
+    if (!p) throw new Error(`Cannot read a chord note, ${sc.here()}`);
+    if (first === null) first = st.ref;
+    const f = sc.take(/^-(\d)/);
+    if (f) p.finger = Number(f[1]);
+    while (sc.take(/^[-^_][.>^!_+-]/));                                       // articulations inside a chord, as on the chord
+    pitches.push(p);
+  }
+  sc.i++;
+  if (st.ref !== null && first !== null) st.ref = first;                       // after a chord, its first note is the reference
+  st.lastChord = pitches;
+  emit(st, pitches, readLength(sc, st));
+}
+
+/** One item of music: a block, a note, a command and what it takes, or a mark on the last note. False at a closing bracket. */
+function item(sc: Scanner, st: State): boolean {
+  if (!sc.space()) return false;
+  const s = sc.s, c = s[sc.i];
+  if (c === '}' || s.startsWith('>>', sc.i)) return false;
+  if (c === '{') {
+    sc.i++;
+    while (item(sc, st));
+    if (!sc.at('}')) throw new Error(`Expected }, ${sc.here()}`);
+    sc.i++;
+    return true;
+  }
+  if (s.startsWith('<<', sc.i)) { simultaneous(sc, st); return true; }
+  if (c === '<') { chord(sc, st); return true; }
+  if (c === '|') {
+    sc.i++;
+    const bar = (st.music.time.top * 4) / st.music.time.bottom, phase = st.music.pickup || bar;
+    const inBar = ((((st.pos - phase) % bar) + bar) % bar);
+    if (!st.grace && Math.min(inBar, bar - inBar) > EPS && st.pos > EPS) notice(st, 'bar check');
+    return true;
+  }
+  if (c === '~') { sc.i++; if (st.last && st.last.pitches.length) st.last.tie = true; return true; }
+  if (c === '(') { sc.i++; mark(st, 'slurStart', true); return true; }
+  if (c === ')') { sc.i++; mark(st, 'slurEnd', true); return true; }
+  if (c === '[' || c === ']') { sc.i++; return true; }
+  if (c === '"') { sc.string(); return true; }
+  if (c === '#') { sc.scheme(); return true; }
+  if ((c === '-' || c === '^' || c === '_') && sc.i + 1 < s.length) {
+    const d = s[sc.i + 1];
+    sc.i += 2;
+    if (d === '.' || d === '!') mark(st, 'staccato', true);
+    else if (d === '>' || d === '^') mark(st, 'accent', true);
+    else if (/\d/.test(d)) mark(st, 'finger', Number(d));
+    else if (d === '"') sc.string(true);
+    else if (d === '\\') { sc.i--; return item(sc, st); }
+    return true;
+  }
+  if (c === '\\') {
+    const m = /^\\([a-zA-Z]+|[<>!()[\]\\])/.exec(s.slice(sc.i));
+    if (!m) throw new Error(`Cannot read the command, ${sc.here()}`);
+    if (m[1] === '\\') return false;                                           // a voice separator, for << >> to see
+    sc.i += m[0].length;
+    command(sc, st, m[1]);
+    return true;
+  }
+  if (c === 'r' || c === 's' || c === 'R') {
+    const m = /^[rsR](?![a-zA-Z])/.exec(s.slice(sc.i));
+    if (m) {
+      sc.i++;
+      emit(st, [], readLength(sc, st), c === 's');
+      return true;
+    }
+  }
+  if (c === 'q' && !/^q[a-zA-Z]/.test(s.slice(sc.i))) {
+    sc.i++;
+    emit(st, (st.lastChord ?? []).map((p) => ({ ...p })), readLength(sc, st));
+    return true;
+  }
+  const p = readNote(sc, st);
+  if (p) {
+    sc.take(/^=[',]*/);
+    emit(st, [p], readLength(sc, st));
+    return true;
+  }
+  throw new Error(`Cannot read ${sc.here()}`);
+}
+
+/**
+ * One staff's music: the expression after `name =` in a .ly file (see `lyVariable`), or any music expression.
+ * Throws, saying where, on what it cannot read.
+ */
+export function readLy(text: string, language: LyLanguage = 'nederlands'): LyMusic {
+  const sc = new Scanner(text);
+  const music: LyMusic = { time: { top: 4, bottom: 4 }, pickup: 0, events: [], notices: [] };
+  const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music };
+  item(sc, st);
+  music.events = st.events.filter((e) => !e.grace);
+  while (music.events.length && music.events[music.events.length - 1].spacer) music.events.pop();
+  return music;
+}
+
+/** The note names a .ly file is written in: `\language "english"`, or `\include "english.ly"` as older files have it. */
+export function lyLanguage(file: string): LyLanguage {
+  return /\\(?:language\s+"english"|include\s+"english\.ly")/.test(file) ? 'english' : 'nederlands';
+}
+
+/** The music a .ly file names `name` (`upper = \relative c'' { … }`), from just after its `=`. */
+export function lyVariable(file: string, name: string): string {
+  const m = new RegExp(`^\\s*${name}\\s*=`, 'm').exec(file);
+  if (!m) throw new Error(`No music named ${name}`);
+  return file.slice(m.index + m[0].length);
+}

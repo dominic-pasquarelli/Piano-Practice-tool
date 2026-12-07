@@ -34,18 +34,26 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
 | 1 | Ode to Joy (theme), Lightly Row, Jingle Bells (chorus) | Five-finger patterns in C and G; a held left hand under the tune |
 | 2 | Twinkle, Twinkle, Little Star (in D), Joy to the World | A key signature, a stretch out of position, the C major scale coming down |
 | 3 | Au clair de la lune | Left-hand triads and inversions (C, G6, Dm6/4, G) under a tune that shifts position |
+| 4 | Minuet in G major (Christian Petzold) | The G major scale, thumb under and fingers over; the key's own chords (G, C, D) |
+| 5 | Minuet in G minor (Christian Petzold) | The minor five-finger pattern, the scale, I – IV – V – I (in B flat major, then home) |
+| 6 | Musette in D major (anonymous) | Root and octave in the left hand (the drone); the scale |
+| 8 | Minuet in A minor (anonymous); Sonatina in C major op. 36 no. 1, first movement (Muzio Clementi) | A minor: the harmonic minor scale, i – iv – V – i. Clementi: scales, left-hand broken chords, the key's chords, cut time (2/2) |
 
 - **Stages 0 to 3: folk tunes and famous themes, set for this app** (labelled "arranged"): a left hand added, a key or
   note values changed so the stage's skills fit. The tune is public domain; the setting is ours.
-- **From stage 4: real short pieces as written** (the plan: Türk, Czerny, Gurlitt, Beyer, Schumann op. 68,
-  Minuet in G, Clementi op. 36 no. 1), from public-domain or CC BY editions such as the Mutopia Project.
+- **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
+  Project's public-domain editions), fingering added. What is played differently is listed with each piece: ornaments
+  and grace notes left out, repeats played once, a few bars of two voices in one hand played as one line, and any note
+  moved to fit 49 keys. Still planned: Türk, Czerny, Gurlitt, Beyer, Schumann op. 68.
 - **Learned** once played cleanly in Tempo mode at its marked tempo or faster on two different days (the owner's rule).
 - **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
   `pieceProblems` refuses a CC BY piece without both.
 
 Pieces are written as text in `packages/curriculum/src/pieceCatalog.ts`, one line per hand (the notation is in
 `pieces.ts` and HANDOFF). A unit test checks every piece: each bar adds up, the hands are the same length, no key is held
-by both hands at once, slurs and hairpins close, and the drills it says it uses exist.
+by both hands at once, slurs and hairpins close, and the drills it says it uses exist and are learnt by its stage.
+A real piece is brought in from its LilyPond source with `packages/lilypond` (`bin/ly2piece.ts`), which writes each hand
+in the notation and lists what it changed.
 
 ## Fingering reference (seed data for `packages/fingering`)
 

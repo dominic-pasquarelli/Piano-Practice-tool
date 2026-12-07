@@ -18,7 +18,9 @@ test.describe('Pieces', () => {
     await expect(page.locator('.piece.locked').first()).toContainText('Hot Cross Buns');
     const credits = page.locator('.credits');
     await expect(credits).toContainText('Joy to the World: The hymn tune "Antioch" (1839), from the Mutopia Project edition');
-    await expect(credits.getByRole('link', { name: 'source' })).toHaveAttribute('href', /mutopiaproject\.org/);
+    const links = credits.getByRole('link', { name: 'source' });
+    await expect(links).toHaveCount(6);                                            // Joy to the World and the five real pieces
+    for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^https:\/\/www\.mutopiaproject\.org\//);
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
@@ -79,5 +81,25 @@ test.describe('Pieces', () => {
     await page.getByRole('group', { name: 'Practise Au clair de la lune' }).getByRole('button', { name: 'Hands together' }).click();
     await expect(page.locator('.staff .h-L text.lab').first().locator('tspan')).toHaveText(['1', '3', '5']);   // G, E, C
     await expect(page.locator('.staff .h-R text.lab').first()).toHaveText('1');
+  });
+
+  test('a real piece says how it is played differently from its edition, and plays in its own time', async ({ app, page }) => {
+    await page.evaluate((book) => localStorage.setItem('ppt.gates.v1', book), passed([8]));
+    await page.reload();
+    await app.screen('Pieces');
+    const row = page.locator('.piece').filter({ hasText: 'Sonatina in C major, first movement' });
+    await expect(row.locator('.piece-facts')).toContainText('C major · 2/2 · 120 bpm');
+    const changes = row.locator('details.piece-changes');
+    await expect(changes.locator('li').first()).toBeHidden();                       // folded away until asked for
+    await changes.locator('summary').click();
+    await expect(changes.locator('li')).toContainText(['Each half is played once, not repeated.', /49-key keyboard/]);
+    await expect(page.locator('.credits')).toContainText('Sonatina in C major, first movement: Sonatinas op. 36 (1797), no. 1');
+    const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+    await row.getByRole('button', { name: 'Hands together' }).click();
+    await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /no key signature, 2\/2 time\. Steps 1 to 16 of \d+: chord C 3 C 5, E 5 \(left hand rests\)/);
+    // Cut time beams by the half note, or by the quarter when the eighths fill only that: bars 1 and 2 have a pair
+    // each, bar 3 four and then two more before the page ends.
+    await expect(page.locator('svg.staff line.beam')).toHaveCount(4);
   });
 });

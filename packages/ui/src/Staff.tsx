@@ -200,8 +200,11 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   // Beamed notes, a group in one hand: one stem direction, and one end height for all their stems. Sixteenths have a
   // second beam between them; one alone has a stub, pointing into the beat (right if it comes first, else left).
   const beams = new Map<string, Beam>();
-  for (const g of layout.beams) {
-    if (g.steps.some((i) => i < first || i >= first + steps.length)) continue;
+  for (const whole of layout.beams) {
+    // A group the page break cuts: the part on this page, if two or more notes, beamed on its own.
+    const on = whole.steps.map((i) => i >= first && i < first + steps.length);
+    const g = { ...whole, steps: whole.steps.filter((_, k) => on[k]), beats: whole.beats.filter((_, k) => on[k]) };
+    if (g.steps.length < 2) continue;
     const ps = g.steps.map((i) => inHand(all[i], g.hand).map((n) => posOf(n, g.hand))), flat = ps.flat();
     const up = (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
     const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - STEM : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + STEM;

@@ -125,6 +125,8 @@ importers:
 
   packages/input: {}
 
+  packages/lilypond: {}
+
   packages/progress: {}
 
   packages/session:
