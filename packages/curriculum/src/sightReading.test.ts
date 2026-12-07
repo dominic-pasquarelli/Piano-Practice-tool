@@ -339,10 +339,10 @@ describe('sight-reading past stage 2', () => {
     expect(expand(get('five.major'), 'G', 'L').steps[0].expect[0].midi).toBe(55);
   });
 
-  it('marks tunes from level 5: an echo of forte and piano, one half legato and the other staccato', () => {
-    for (const id of [1, 2, 3, 4] as const) expect(sightTune(SIGHT_LEVELS[id], seeded(1)).marks).toBeUndefined();
+  it('marks tunes from level 2: an echo of forte and piano, one half legato and the other staccato', () => {
+    for (let seed = 1; seed < 5; seed++) expect(sightTune(SIGHT_LEVELS[1], seeded(seed)).marks).toBeUndefined();   // stage 1: notes only
     const firsts = new Set<string>();
-    for (const id of [5, 6, 7] as const) {
+    for (const id of [2, 3, 4, 5, 6, 7] as const) {
       for (let seed = 1; seed < 40; seed++) {
         const tune = sightTune(SIGHT_LEVELS[id], seeded(seed)), marks = tune.marks!, bars = noteBars(tune.durs, tune.meter);
         const half = SIGHT_LEVELS[id].bars / 2, firstOfSecond = bars.findIndex((b) => b >= half);
@@ -362,6 +362,8 @@ describe('sight-reading past stage 2', () => {
           expect(x.to).toBeGreaterThan(x.from);
           expect(inHalf(x.to)).toBe(inHalf(x.from));                              // within a half
           for (let i = x.from; i < x.to; i++) expect(tune.rests?.[i] ?? 0).toBe(0);  // broken at rests
+          for (let i = x.from; i < x.to; i++) expect(tune.hands?.[i + 1]).toBe(tune.hands?.[i]);   // and where the tune changes hands
+          expect(new Set(tune.degrees.slice(x.from, x.to + 1)).size).toBeGreaterThan(1);          // never over one repeated note
         }
         for (const i of marks.staccato) {
           expect(tune.durs[i] - (tune.rests?.[i] ?? 0)).toBeLessThanOrEqual(1);    // quarters and eighths only
@@ -374,13 +376,16 @@ describe('sight-reading past stage 2', () => {
     // Four bars: | C rest-after-D E | F G A B | C D E- | F |. The first half's slurs break at the rest; the second
     // half's staccato is on its quarter notes, not the half note or the last note.
     const durs = [1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 4], rests = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], bars = noteBars(durs, 4);
+    const degrees = [0, 1, 2, 3, 4, 3, 2, 1, 2, 1, 0], notes = { durs, rests, bars, degrees };
     const draws = (...r: number[]) => () => r.shift() ?? 0;
-    expect(sightMarks(durs, rests, bars, 4, draws(0, 0))).toEqual({
+    expect(sightMarks(notes, 4, draws(0, 0))).toEqual({
       dynamics: [{ note: 0, mark: 'f' }, { note: 7, mark: 'p' }], slurs: [{ from: 0, to: 1 }, { from: 2, to: 6 }], staccato: [7, 8],
     });
-    expect(sightMarks(durs, rests, bars, 4, draws(0.9, 0.9))).toEqual({
+    expect(sightMarks(notes, 4, draws(0.9, 0.9))).toEqual({
       dynamics: [{ note: 0, mark: 'p' }, { note: 7, mark: 'f' }], slurs: [{ from: 7, to: 10 }], staccato: [0, 1, 2, 3, 4, 5, 6],
     });
+    // Over a repeated note alone a slur would look like a tie: none there.
+    expect(sightMarks({ ...notes, degrees: [0, 0, 2, 3, 4, 3, 2, 1, 2, 1, 0] }, 4, draws(0, 0)).slurs).toEqual([{ from: 2, to: 6 }]);
 
     // On the steps: dynamics from the first step, slurs and staccato in the tune's hand.
     for (let v = 1; v < 12; v++) {
@@ -395,7 +400,13 @@ describe('sight-reading past stage 2', () => {
       }
       expect(e.staccato).toHaveLength(tune.marks!.staccato.length);
     }
-    expect(expand(get('sight.divided'), 'C', 'B', { variant: 1 }).expression).toBeUndefined();
+    expect(expand(get('sight.five'), 'C', 'R', { variant: 1 }).expression).toBeUndefined();
+    // A tune passed between the hands: each mark in the hand that plays that note.
+    for (let v = 1; v < 12; v++) {
+      const ex = expand(get('sight.divided'), 'C', 'B', { variant: v }), e = ex.expression!;
+      for (const x of e.staccato) expect(ex.steps[x.step].expect[0].hand).toBe(x.hand);
+      for (const x of e.slurs) for (let i = x.from; i <= x.to; i++) expect(ex.steps[i].expect[0].hand).toBe(x.hand);
+    }
   });
 
   it('ties a note over a bar line, never into the last bar or onto a note with a rest after it', () => {

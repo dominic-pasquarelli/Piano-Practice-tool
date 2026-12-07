@@ -58,7 +58,7 @@ const LEVEL_2: SightLevel = {
     '3/4': [[1, 1, 1], [2, 1], [1, 2], [0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1]],
   },
   endings: { '4/4': [[1, 1, 2], [2, 2], [4]], '3/4': [[3], [1, 2]] },
-  leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one',
+  leap: 4, starts: [0, 2, 4], repeats: true, span: 5, hands: 'one', marks: true,
 };
 
 /** From level 3: the dotted quarter and eighth, and bars of 2/4. */
@@ -94,14 +94,14 @@ const SIX_EIGHT = {
 /**
  * Level 1 (stage 1): four bars of 4/4 in quarter and half notes, by steps and thirds, from the key note back to it.
  * Level 2 (stage 2): 4/4 or 3/4, adding pairs of eighth notes and dotted half notes, moves up to a fifth, repeated
- * notes, and starting on any note of the key chord.
+ * notes, and starting on any note of the key chord. From here on, tunes are marked forte and piano, legato and
+ * staccato (`sightMarks`), as ABRSM's first sight-reading tests are.
  * Level 3 (stage 3): passed between the hands, each in its own five-finger position (RCM Level 1); adds the dotted
  * quarter and eighth, and 2/4.
  * Level 4 (stage 4): between the hands, and past the five-finger position, up to the octave (RCM Level 2); adds
  * quarter rests. Levels 5 to 7 keep level 4's rhythms.
  * Level 5 (stage 5): hands together, a tune in the five-finger position over the key note or the fifth, held a bar
- * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together). From here on, tunes are marked forte
- * and piano, legato and staccato (`sightMarks`).
+ * at a time in the left hand (RCM Levels 3 and 4: four bars, hands together).
  * Level 6 (stage 6): hands together, eight bars, up to the octave, the left hand moving, a note sometimes tied over
  * a bar line (RCM Level 5: eight bars, "comparable to Level 2 repertoire"). One tune in three is in the left hand,
  * read in the bass clef, under the right hand's chord notes, as early pieces often give the tune to the left hand.
@@ -218,6 +218,16 @@ export interface SightTune {
   marks?: TuneMarks;
 }
 
+/** A tune's notes, for marking: each one's length (with the rest after it), that rest, its bar, its degree, its hand. */
+export interface MarkedNotes {
+  durs: number[];
+  rests: number[];
+  bars: number[];
+  degrees: number[];
+  /** A tune passed between the hands: the hand of each note. */
+  hands?: Hand[];
+}
+
 /** How to play a tune, by the index of its notes. */
 export interface TuneMarks {
   /** A dynamic from a note on: one for each half of the tune. */
@@ -327,10 +337,11 @@ export function sightAbove(harmony: number[], meter: number): PartNote[] {
 /**
  * How to play a tune, as exam boards mark their reading tests from about this level: the first half forte or piano
  * and the second half the other, an echo; one half legato, under slurs that break at rests, and the other staccato
- * on its quarter and eighth notes (longer notes are held). `rests` is the rest after each note; `bars` the bar each
- * note starts in.
+ * on its quarter and eighth notes (longer notes are held). A slur stays in one hand and needs two different notes
+ * under it: over a repeated note alone it would look like a tie.
  */
-export function sightMarks(durs: number[], rests: number[], bars: number[], barCount: number, rand: () => number): TuneMarks {
+export function sightMarks(tune: MarkedNotes, barCount: number, rand: () => number): TuneMarks {
+  const { durs, rests, bars, degrees, hands } = tune;
   const first = pick<Dynamic>(['f', 'p'], rand), legatoFirst = rand() < 0.5;
   const halves = [0, 1].map((h) => durs.map((_, i) => i).filter((i) => (bars[i] < barCount / 2) === (h === 0)));
   const marks: TuneMarks = { dynamics: [], slurs: [], staccato: [] };
@@ -338,11 +349,11 @@ export function sightMarks(durs: number[], rests: number[], bars: number[], barC
     if (!notes.length) return;
     marks.dynamics.push({ note: notes[0], mark: (h === 0) === (first === 'f') ? 'f' : 'p' });
     if ((h === 0) === legatoFirst) {
-      // A slur over each run of notes with no rest between them.
+      // A slur over each run of notes in one hand with no rest between them.
       let from = notes[0];
       notes.forEach((i, k) => {
-        if (k < notes.length - 1 && !(rests[i] > 0)) return;
-        if (i > from) marks.slurs.push({ from, to: i });
+        if (k < notes.length - 1 && !(rests[i] > 0) && hands?.[i] === hands?.[i + 1]) return;
+        if (new Set(degrees.slice(from, i + 1)).size > 1) marks.slurs.push({ from, to: i });
         from = notes[k + 1];
       });
     } else {
@@ -366,5 +377,5 @@ export function sightTune(level: SightLevel, rand: () => number, minor = false):
       : { ...tune, bass, left: sightLeft(bass, durs, bars, time, level.left === 'moving', rand) };
   }
   // Marks are chosen last, so a tune's notes are the same with them or without.
-  return level.marks ? { ...tune, marks: sightMarks(durs, rests, bars, level.bars, rand) } : tune;
+  return level.marks ? { ...tune, marks: sightMarks({ durs, rests, bars, degrees, hands: tune.hands }, level.bars, rand) } : tune;
 }

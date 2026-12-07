@@ -8,10 +8,10 @@ import { recordSound, started } from './sound';
 /** Computer keys for the C position from middle C, by the names the staff gives screen readers. */
 const KEY_FOR: Record<string, string> = { 'C 4': 'a', 'D 4': 's', 'E 4': 'd', 'F 4': 'f', 'G 4': 'g' };
 
-/** The notes on the staff, read from its description for screen readers ("…: C 4, E 4, D 4."). */
+/** The notes on the staff, read from its description for screen readers ("…: forte C 4 staccato, E 4, D 4."), without marks or rests. */
 async function staffNotes(page: Page): Promise<string[]> {
   const label = (await page.locator('svg.staff').getAttribute('aria-label')) ?? '';
-  return label.match(/ steps?: ([^.]+)\./)![1].split(', ');
+  return label.match(/ steps?: ([^.]+)\./)![1].split(', ').filter((s) => s !== 'rest').map((s) => s.match(/[A-G](?: (?:sharp|flat))? \d/)![0]);
 }
 
 const LETTER_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

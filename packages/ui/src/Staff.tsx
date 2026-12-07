@@ -124,7 +124,8 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   hands.forEach((h, i) => { bottoms[h] = 112 + i * 104; });
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
   const lhBelow = labels === 'fingers' && hands.length === 2;
-  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 : 0);
+  // Room for dynamics under a single staff.
+  const height = 112 + (hands.length - 1) * 104 + 36 + (lhBelow ? 14 : 0) + (hands.length === 1 && expression?.dynamics.length ? 18 : 0);
   const out: ReactElement[] = [];
 
   if (current != null && current < steps.length) {
