@@ -1,6 +1,7 @@
 export * from './recipes';
 export * from './catalog';
 export * from './unlock';
+export * from './tracks';
 export * from './jam';
 export * from './listening';
 export * from './random';

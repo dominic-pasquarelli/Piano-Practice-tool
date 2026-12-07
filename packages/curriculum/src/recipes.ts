@@ -9,6 +9,7 @@ import { type PartNote, SIGHT_LEVELS, type SightLevelId, type TuneMarks, sightTu
 import { TOUCH_TEXT, type TouchPattern, touchMarks } from './touchDrills';
 import { pieceById } from './pieceCatalog';
 import { pieceMusic } from './pieces';
+import type { TrackId } from './tracks';
 
 /** Which hand(s) play: left, right or both. */
 export type HandChoice = 'L' | 'R' | 'B';
@@ -119,6 +120,8 @@ export interface DrillTemplate {
   keys?: string[];
   /** Played with marks for how (`touchMarks`): a touch drill, judged from the keys like marked sight-reading. */
   touch?: TouchPattern;
+  /** The track it is drawn in on the skill tree, where it differs from the one its recipe gives (see `trackOf`). */
+  track?: TrackId;
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */

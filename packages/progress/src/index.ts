@@ -107,11 +107,35 @@ const onTwoDays = (r: SkillRecord, dayOf: (ms: number) => number): boolean => {
 const atTarget = (r: SkillRecord, dayOf: (ms: number) => number): boolean =>
   r.targetFrom != null && r.targetTo != null && dayOf(r.targetFrom) !== dayOf(r.targetTo);
 
+/** When a solid skill goes stale, unless it is played first. */
+export const staleAt = (r: SkillRecord): number => Math.max(r.lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS);
+
+/** Played at all: whole runs, or looped parts. */
+export const isStarted = (r: SkillRecord | undefined): r is SkillRecord => !!r && (r.attempts > 0 || !!r.partPractice);
+
 export function masteryOf(r: SkillRecord | undefined, now: number, dayOf: (ms: number) => number = localDay): Mastery {
-  if (!r || (r.attempts === 0 && !r.partPractice)) return 'new';
-  if (r.target != null ? !atTarget(r, dayOf) : !goodRun(r) || !onTwoDays(r, dayOf)) return 'learning';
-  return now > Math.max(r.lastPlayed + STALE_AFTER_MS, dueAt(r) + STALE_GRACE_MS) ? 'stale' : 'solid';
+  if (!isStarted(r)) return 'new';
+  if (!learnedBy(r, dayOf)) return 'learning';
+  return now > staleAt(r) ? 'stale' : 'solid';
 }
+
+/** Good enough to be solid (or stale): good runs on two days, at its target tempo if it has one. */
+const learnedBy = (r: SkillRecord, dayOf: (ms: number) => number): boolean =>
+  r.target != null ? atTarget(r, dayOf) : goodRun(r) && onTwoDays(r, dayOf);
+
+/**
+ * How far along a skill is toward solid, 0 to 1: 0 new, 1 solid (or stale), and in between while learning, by its good
+ * runs (with a target tempo: a day of good runs there counts half way).
+ */
+export function skillLevel(r: SkillRecord | undefined, dayOf: (ms: number) => number = localDay): number {
+  if (!isStarted(r)) return 0;
+  if (learnedBy(r, dayOf)) return 1;
+  const share = r.target != null ? (r.targetFrom != null ? 0.5 : 0) : r.recent.slice(-SOLID_RUN).filter((a) => a >= SOLID_ACCURACY).length / SOLID_RUN;
+  return LEARNING_FROM + (LEARNING_TO - LEARNING_FROM) * share;
+}
+/** A skill being learned is this far along with no good runs, and this far with every run good but on one day. */
+export const LEARNING_FROM = 0.3;
+export const LEARNING_TO = 0.7;
 
 /** Good enough to be solid, but every good run was on one day (at its target tempo, if it has one): play it again on another day. */
 export function solidAfterAnotherDay(r: SkillRecord | undefined, dayOf: (ms: number) => number = localDay): boolean {
@@ -214,3 +238,4 @@ export * from './jam';
 export * from './practice';
 export * from './stats';
 export * from './records';
+export * from './health';

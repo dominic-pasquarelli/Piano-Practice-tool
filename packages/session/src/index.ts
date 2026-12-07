@@ -7,6 +7,7 @@ import { type Mastery, type ProgressView, type SkillRecord, dueAt, isDue, master
 import { type StageOpen, isLearned } from './map';
 
 export * from './map';
+export * from './tree';
 
 /**
  * Why an item is in the session: 'refresh' is an item missed in a stage test, played again the way it was tested;
