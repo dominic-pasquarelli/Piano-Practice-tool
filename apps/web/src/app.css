@@ -244,6 +244,7 @@ main:focus-visible { outline: none; }
 .ear-play .ear-notes { margin: 0; }
 .ear-choices .btn { min-width: 120px; padding: 8px 16px; font-size: 16px; }
 .ear-choices .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.ear-ask { margin: 4px 0 6px; color: var(--muted); font-size: 14px; }
 .ear-choices .btn.right { border: 2px solid var(--ok); color: var(--ok-ink); background: var(--panel); opacity: 1; }
 .ear-choices .btn.wrong { border: 2px solid var(--bad); color: var(--bad-ink); background: var(--panel); text-decoration: line-through; opacity: 1; }
 .ear-notes { display: flex; gap: 8px; margin: 0 0 4px; min-height: 18px; }

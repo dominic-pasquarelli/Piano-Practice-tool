@@ -2,6 +2,7 @@ import { EAR_BPM, type HeardNote, soundBeats } from '@ppt/curriculum';
 import { START_LEAD_MS } from '@ppt/exercise-engine';
 import { audio } from './services';
 
+/** How hard a note is struck when the question does not say. */
 const VELOCITY = 0.72;
 /** Notes stop this much before their length is up, so a key played again starts cleanly. */
 const GAP_MS = 40;
@@ -23,11 +24,11 @@ export function playHeard(notes: HeardNote[], bpm = EAR_BPM, clicks: number[] = 
   const beatMs = 60_000 / bpm, t0 = performance.now() + START_LEAD_MS + (audio.latencyMs ?? 0);
   // In time order, and a key's stop before its next start: the voices need each key's calls in order.
   const events = notes.flatMap((n) => [
-    { t: t0 + n.beat * beatMs, on: true, midi: n.midi },
-    { t: t0 + (n.beat + n.beats) * beatMs - GAP_MS, on: false, midi: n.midi },
+    { t: t0 + n.beat * beatMs, on: true, midi: n.midi, velocity: n.velocity ?? VELOCITY },
+    { t: t0 + (n.beat + n.beats) * beatMs - GAP_MS, on: false, midi: n.midi, velocity: 0 },
   ]).sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
   for (const e of events) {
-    if (e.on) audio.call.noteOn(e.midi, VELOCITY, audio.timeAt(e.t));
+    if (e.on) audio.call.noteOn(e.midi, e.velocity, audio.timeAt(e.t));
     else audio.call.noteOff(e.midi, audio.timeAt(e.t));
   }
   clicks.forEach((beat, i) => audio.click(i === 0, audio.timeAt(t0 + beat * beatMs)));

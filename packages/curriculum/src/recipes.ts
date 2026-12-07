@@ -67,7 +67,13 @@ export type Recipe =
    */
   | { kind: 'hearInterval'; intervals: number[]; together?: boolean }
   /** Listening: the app plays a chord once, its notes together in root position; the player names its quality. */
-  | { kind: 'hearChordQuality'; qualities: ChordQuality[] };
+  | { kind: 'hearChordQuality'; qualities: ChordQuality[] }
+  /**
+   * Listening: the app plays a short tune, and the player says how it was played, as ABRSM's aural test D asks:
+   * level 1 asks one thing (loud or soft, or smooth or detached), level 2 both (with gradual and sudden changes of
+   * loudness). The questions are built by `touchRound` (listening.ts).
+   */
+  | { kind: 'hearTouch'; level: 1 | 2 };
 
 /**
  * Key mode of a recipe built from Roman numerals. 'minor' plays it in the key's parallel minor (D♭ → C♯ minor),
@@ -109,7 +115,7 @@ export interface DrillTemplate {
 }
 
 /** A listening drill: the app plays and the player answers by ear. It has no steps to follow (see `expand`). */
-const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality'];
+const LISTENING_KINDS: Recipe['kind'][] = ['hearQuality', 'playBack', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality', 'hearTouch'];
 export const isListening = (t: DrillTemplate): boolean => LISTENING_KINDS.includes(t.recipe.kind);
 /** A new tune every run, read from the staff: never the same twice, so it is never played from lit keys or memory. */
 export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === 'sightRead';
@@ -120,7 +126,7 @@ export const isSightReading = (t: DrillTemplate): boolean => t.recipe.kind === '
 export type DrillLine = 'play' | 'ear' | 'sight' | 'touch';
 export const lineOf = (t: DrillTemplate): DrillLine => (isListening(t) ? 'ear' : isSightReading(t) ? 'sight' : t.touch ? 'touch' : 'play');
 /** Answered by naming what was heard, not with the keys: the hand means nothing, and is left out of its name. */
-export const handFree = (t: DrillTemplate): boolean => (['hearQuality', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality'] as Recipe['kind'][]).includes(t.recipe.kind);
+export const handFree = (t: DrillTemplate): boolean => (['hearQuality', 'hearChords', 'clapBack', 'hearInterval', 'hearChordQuality', 'hearTouch'] as Recipe['kind'][]).includes(t.recipe.kind);
 
 /** Key of progress tracking for one drill in one key for one hand, e.g. "scale.up.G.R". */
 export const skillId = (drill: string, key: string, hand: HandChoice): string => `${drill}.${key}.${hand}`;
@@ -285,6 +291,9 @@ function describe(recipe: Recipe, key: string): { title: string; what: string; k
         kind: 'sequence',
       };
     }
+    case 'hearTouch': return recipe.level === 1
+      ? { title: 'Loud or soft? Smooth or detached?', what: 'say one thing about how a tune was played', kind: 'sequence' }
+      : { title: 'How loud, and smooth or detached?', what: 'say how loud a tune was, or how its loudness changed, and how its notes joined', kind: 'sequence' };
     case 'sightRead': return { title: `Sight-reading in ${k} ${mode}: ${SIGHT_NAME[recipe.level]}`, what: SIGHT_WHAT[recipe.level], kind: 'sequence' };
   }
 }
@@ -510,6 +519,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     case 'clapBack':
     case 'hearInterval':
     case 'hearChordQuality':
+    case 'hearTouch':
       // Harmonic minor's first five notes are the minor five-finger position.
       steps = lineSteps(tonic, scale, 5, fiveFingerFingering, hand === 'L' ? 'L' : 'R', 'up', ctx);
       break;

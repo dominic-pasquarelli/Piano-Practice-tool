@@ -1,7 +1,8 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, HEARD_CHORDS, type HandChoice, type IntervalQuestion, type Quality, chordsToName,
-  countBars, earAccuracy, earClicks, earMarks, earRound, earSound, expand, minorTonic, notesToAnswer, playedInterval, tapBeats,
+  type ChordsQuestion, type DrillTemplate, EAR_BPM, type EarAnswer, type EarQuestion, HAND_LABEL, HEARD_CHORDS, HEARD_WORD, type HandChoice, type HeardArticulation,
+  type HeardDynamics, type IntervalQuestion, type Quality, type TouchFeature, type TouchQuestion, chordsToName, countBars, earAccuracy, earClicks, earMarks, earRound, earSound,
+  expand, minorTonic, notesToAnswer, playedInterval, tapBeats, touchAnswer, touchChoices,
 } from '@ppt/curriculum';
 import { seeded } from '@ppt/gates';
 import { CHORD_NAME, type ChordQuality, intervalOf, intervalsText, noteName, parseNote, spellMidi } from '@ppt/theory';
@@ -52,6 +53,19 @@ const CHORD_QUALITY_TIP: Partial<Record<ChordQuality, string>> = {
   min7: 'A minor 7th is a minor chord with a minor 7th on top: mellow, darker than the dominant 7th and without its pull.',
   m7b5: 'A half-diminished 7th is a diminished triad with a minor 7th on top: dark and tense, like iiø7 in a minor key.',
 };
+/** What each way of playing sounds like, and its mark, for when it was missed. */
+const TOUCH_TIP: Record<HeardDynamics | HeardArticulation, string> = {
+  loud: 'Loud (forte, f): each note struck firmly, so the sound is full and bright.',
+  soft: 'Soft (piano, p): each note struck gently, so the sound is quiet and mellow.',
+  louder: 'Getting louder (crescendo): each note a little stronger than the one before.',
+  softer: 'Getting softer (diminuendo): each note a little gentler than the one before.',
+  suddenlySoft: 'Loud, then suddenly soft: the change comes all at once, half way through, like an echo.',
+  suddenlyLoud: 'Soft, then suddenly loud: the change comes all at once, half way through.',
+  smooth: 'Smooth (legato): each note held until the next begins, with no gap between them.',
+  detached: 'Detached (staccato): each note let go early, with a little silence before the next.',
+};
+/** What a touch question asks about, in ABRSM's words and plain ones. */
+const FEATURE_NAME: Record<TouchFeature, string> = { dynamics: 'Dynamics: how loud', articulation: 'Articulation: how the notes join' };
 /** A name to start a sentence or a button: "Minor 3rd", "Dominant 7th". */
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** "a minor 3rd", "an octave", "an augmented". */
@@ -69,6 +83,8 @@ const saidFor = (q: ChordsQuestion, named: string[]): (string | undefined)[] =>
   q.numerals.map((n, i) => { const k = q.asked.indexOf(i); return k < 0 ? n : named[k]; });
 
 export interface ChoicesProps<T extends string | number> {
+  /** What the choices answer, for screen readers. Default: "Your answer". */
+  name?: string;
   choices: T[];
   label: (choice: T) => string;
   /** The player's answer, if any. */
@@ -81,9 +97,9 @@ export interface ChoicesProps<T extends string | number> {
 }
 
 /** Answers to pick one of, as buttons: an interval's name, a chord's kind. */
-function Choices<T extends string | number>({ choices, label, given, marked, right, disabled, onPick }: ChoicesProps<T>): ReactElement {
+function Choices<T extends string | number>({ name = 'Your answer', choices, label, given, marked, right, disabled, onPick }: ChoicesProps<T>): ReactElement {
   return (
-    <div className="ear-choices" role="group" aria-label="Your answer">
+    <div className="ear-choices" role="group" aria-label={name}>
       {choices.map((c) => {
         const shown = !marked ? '' : c === right ? 'right' : given === c ? 'wrong' : '';
         return <button key={c} className={`btn ${shown}`} aria-pressed={given === c} disabled={disabled} onClick={() => onPick(c)}>{label(c)}</button>;
@@ -203,6 +219,17 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
     if (all.length >= chordsToName(q)) answer(all);
   };
 
+  // How a tune was played is answered by picking one answer for each thing asked, in any order; a pick can be changed
+  // until every thing asked has one.
+  const pickTouch = (i: number, choice: string): void => {
+    if (q.kind !== 'touch' || (phaseRef.current !== 'answer' && phaseRef.current !== 'playing')) return;
+    const picks = [...namedRef.current];
+    picks[i] = choice;
+    namedRef.current = picks;
+    setNamed(picks);
+    if (q.asked.every((_, k) => picks[k])) answer(picks);
+  };
+
   const canHearAgain = !sounding && !over && (test ? phase === 'answer' && extra < 1 : phase === 'answer' || phase === 'marked');
   const hearAgain = (): void => { setExtra((n) => n + 1); play(q, true); };
   const clear = (): void => { playedRef.current = []; setPlayed([]); namedRef.current = []; setNamed([]); };
@@ -217,13 +244,15 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const handWord = HAND_LABEL[hand].toLowerCase();
   const recipe = template.recipe;
   const heading = q.kind === 'quality' ? 'Major or minor?' : q.kind === 'tune' ? 'Play it back' : q.kind === 'rhythm' ? 'Clap it back'
-    : q.kind === 'interval' ? 'Which interval?' : q.kind === 'chordQuality' ? 'What kind of chord?' : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
+    : q.kind === 'interval' ? 'Which interval?' : q.kind === 'chordQuality' ? 'What kind of chord?' : q.kind === 'touch' ? touchHeading(q)
+    : chordsToName(q) === 1 ? 'Which chord?' : 'Which chords?';
   const what = recipe.kind === 'hearQuality'
     ? recipe.of === 'five' ? 'A five-finger pattern, then its chord. Is it major or minor?' : 'A triad of the key, one note at a time and then together. Is it major or minor?'
     : q.kind === 'rhythm'
       ? `A bar of clicks counts you in, then a rhythm of ${q.onsets.length} notes on one key. Tap it back on any key, at your own speed.`
     : q.kind === 'interval' ? intervalWhat(q)
     : q.kind === 'chordQuality' ? `A chord, its notes played together once, with its root at the bottom. Name it: ${orList(q.choices.map((c) => CHORD_NAME[c]))}.`
+    : q.kind === 'touch' ? touchWhat(q)
     : q.kind === 'chords' ? chordsWhat(q, q.mode === 'minor' ? noteName(parseNote(minorTonic(keyName))) : key)
       : `First the key chord of ${key} major, then a tune of ${q.kind === 'tune' ? q.tune.length : 0} notes, twice. Play it back with your ${handWord}: it starts on the key note, ${key}.`;
 
@@ -231,7 +260,7 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
   const marks = earMarks(q, given);
   const status = phase === 'start' ? 'Press Play (or Space) to hear the first question.'
     : sounding ? 'Listen…'
-    : phase === 'answer' ? answerPrompt(q, played.length, named.length)
+    : phase === 'answer' ? answerPrompt(q, played.length, named.filter(Boolean).length)
     : markedText(q, given, marks, spell);
 
   // After a tune is marked in practice, light it on the keys with its fingers; after an interval or a chord, its notes.
@@ -280,6 +309,17 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
         ) : q.kind === 'chordQuality' ? (
           <Choices choices={q.choices} label={(c) => capital(CHORD_NAME[c])} given={given} marked={phase === 'marked'} right={q.quality}
             disabled={phase !== 'answer' && phase !== 'playing'} onPick={answer} />
+        ) : q.kind === 'touch' ? (
+          <div className="ear-touch">
+            {q.asked.map((f, i) => (
+              <div key={f}>
+                {q.asked.length > 1 ? <p className="ear-ask" aria-hidden="true">{FEATURE_NAME[f]}</p> : null}
+                <Choices name={FEATURE_NAME[f]} choices={touchChoices(q, f)} label={(c) => capital(HEARD_WORD[c])}
+                  given={phase === 'marked' && Array.isArray(given) ? given[i] : named[i]} marked={phase === 'marked'} right={touchAnswer(q, f)}
+                  disabled={phase !== 'answer' && phase !== 'playing'} onPick={(c) => pickTouch(i, c)} />
+              </div>
+            ))}
+          </div>
         ) : q.kind === 'chords' ? (
           <>
             <ChordSlots q={q} named={phase === 'marked' && Array.isArray(given) ? given.map(String) : named} reveal={phase === 'marked'} />
@@ -316,11 +356,26 @@ export function EarRound({ template, keyName, hand, seed, test = false, eyebrow,
           {q.kind === 'interval' ? 'To play it back, wait until it has finished, then play the two notes going the same way, from any key. ' : ''}
           {q.kind === 'interval' && !test ? 'Once you answer, the two notes heard light up on the keys, so you can see the distance. ' : ''}
           {q.kind === 'chordQuality' && !test ? 'Once you answer, the chord\'s notes light up on the keys: try playing it, and the others, yourself. ' : ''}
+          {q.kind === 'touch' ? 'Answer with the buttons: notes you play are not counted here. ' : ''}
           {test ? 'No marks until the end: the first answer counts.' : 'Space plays the first question and goes to the next one.'}
         </p>
       </section>
     </>
   );
+}
+
+/** The heading of a touch question: what it asks. */
+function touchHeading(q: TouchQuestion): string {
+  if (q.asked.length > 1) return 'How was it played?';
+  return q.asked[0] === 'dynamics' ? 'Loud or soft?' : 'Smooth or detached?';
+}
+
+/** What a touch question plays and asks. */
+function touchWhat(q: TouchQuestion): string {
+  if (q.asked.length > 1) return 'A short tune. Say how loud it is, or how its loudness changes, and whether its notes are smooth or detached.';
+  return q.asked[0] === 'dynamics'
+    ? 'A short tune. Listen to how hard the notes are struck: is it loud or soft?'
+    : 'A short tune. Listen to how the notes join: smooth, each held into the next, or detached, each let go early?';
 }
 
 /** What a chord question plays and asks, in a key named like "A" (its mode is the question's). */
@@ -354,6 +409,7 @@ function answerPrompt(q: EarQuestion, notes: number, chords: number): string {
   }
   if (q.kind === 'chordQuality') return q.choices.length > 4 ? 'Which kind of chord?' : `${capital(orList(q.choices.map((c) => CHORD_NAME[c])))}?`;
   if (q.kind === 'tune') return notes ? `${notes} of ${q.tune.length} notes` : 'Your turn: play it back.';
+  if (q.kind === 'touch') return q.asked.length > 1 ? (chords ? `${chords} of ${q.asked.length} answered` : 'How loud, and smooth or detached?') : touchHeading(q);
   if (q.kind === 'rhythm') return notes ? `${notes} of ${q.onsets.length} taps` : 'Your turn: tap it back on any key.';
   const n = chordsToName(q);
   if (n === 1) return `Was the middle chord ${q.choices.join(' or ')}?`;
@@ -377,6 +433,14 @@ function markedText(q: EarQuestion, given: EarAnswer | null, marks: { right: num
     if (all) return `✓ Right: ${heard}.`;
     const said = typeof given === 'string' ? `you said ${CHORD_NAME[given as ChordQuality] ?? given}` : 'no answer';
     return `✗ It was ${heard}; ${said}. ${CHORD_QUALITY_TIP[q.quality] ?? ''}`.trim();
+  }
+  if (q.kind === 'touch') {
+    const said = Array.isArray(given) ? given.map(String) : [];
+    const heard = q.asked.map((f) => HEARD_WORD[touchAnswer(q, f)]).join(', and ');
+    if (all) return `✓ Right: ${heard}.`;
+    const answered = q.asked.map((_, i) => HEARD_WORD[said[i] as HeardDynamics] ?? 'nothing').join(', and ');
+    const tips = q.asked.filter((f, i) => said[i] !== touchAnswer(q, f)).map((f) => TOUCH_TIP[touchAnswer(q, f)]);
+    return `✗ It was ${heard}; you said ${answered}. ${tips.join(' ')}`;
   }
   if (q.kind === 'chords') {
     const heard = `${progressionText(q.numerals)} (${q.names.join(' ')})`;

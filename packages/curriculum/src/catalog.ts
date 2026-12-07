@@ -68,6 +68,9 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'echo.4', stage: 2, title: 'Play it back: 4 notes', recipe: { kind: 'playBack', notes: 4 }, hands: ['R', 'L'], requires: ['echo.3', 'scale.up'] },
   { id: 'clap.2', stage: 2, title: 'Clap back a rhythm with eighth notes (by ear)', recipe: { kind: 'clapBack', level: 2 }, hands: ['R'], keys: ['C'], requires: ['clap.1', 'scale.up'] },
   { id: 'hear.int2', stage: 2, title: 'Intervals: 3rds and 5th (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 7] }, hands: ['R'], keys: ['C'], requires: ['hear.int1', 'scale.up'] },
+  // Hearing how a tune is played, as ABRSM's aural test D asks: at Initial, one thing (loud or quiet, or smooth or
+  // detached); at Grade 1, both, with sudden and gradual changes of loudness. In C only: it sounds the same in any key.
+  { id: 'hear.touch1', stage: 2, title: 'Loud or soft? Smooth or detached? (by ear)', recipe: { kind: 'hearTouch', level: 1 }, hands: ['R'], keys: ['C'], requires: ['hear.five', 'scale.up'] },
   { id: 'sight.rhythm', stage: 2, title: 'Sight-reading: tunes with rhythm', recipe: { kind: 'sightRead', level: 2 }, hands: ['R', 'L'], requires: ['sight.five', 'scale.up'] },
   // Minor tunes in the minor five-finger position, from A and D minor as the exam boards start (MINOR_KEY_ORDER).
   { id: 'sight.minor', stage: 2, title: 'Sight-reading: minor tunes', recipe: { kind: 'sightRead', level: 2, mode: 'minor' }, hands: ['R', 'L'], requires: ['sight.rhythm', 'five.minor'] },
@@ -89,6 +92,7 @@ export const DRILLS: DrillTemplate[] = [
   { id: 'echo.5', stage: 4, title: 'Play it back: 5 notes', recipe: { kind: 'playBack', notes: 5 }, hands: ['R', 'L'], requires: ['echo.4', 'diatonic'] },
   { id: 'sight.wider', stage: 4, title: 'Sight-reading: wider tunes between the hands', recipe: { kind: 'sightRead', level: 4 }, hands: ['B'], requires: ['sight.divided', 'scale.updown'] },
   { id: 'hear.int4', stage: 4, title: 'Intervals up to the octave (by ear)', recipe: { kind: 'hearInterval', intervals: [3, 4, 5, 7, 12] }, hands: ['R'], keys: ['C'], requires: ['hear.int3', 'diatonic'] },
+  { id: 'hear.touch2', stage: 4, title: 'How loud, and smooth or detached? (by ear)', recipe: { kind: 'hearTouch', level: 2 }, hands: ['R'], keys: ['C'], requires: ['hear.touch1', 'diatonic'] },
   { id: 'touch.swell', stage: 4, title: 'Scale: crescendo up, diminuendo down', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'swell' },
   { id: 'touch.accent4', stage: 4, title: 'Scale in fours, accented', recipe: SCALE_UPDOWN, hands: LRB, keys: TOUCH_KEYS, touch: 'accents4' },
   // Stage 6 starts with the left hand alone; listed before the progressions so it sorts ahead of the "with bass" drills.

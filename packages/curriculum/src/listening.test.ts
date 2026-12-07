@@ -4,7 +4,7 @@ import {
   type ChordsQuestion, DRILLS, KEY_ORDER, countBars, RHYTHM_TOLERANCE, type RhythmQuestion, SKILL_ORDER, earClicks, keyFor, keysOf, tapBeats, EAR_BPM, GATES, ROUND_SIZE, type QualityQuestion, type TuneQuestion, chordNumerals, chordsToName, describeSkill, drillById,
   earAccuracy, earMarks, earRound, earSound, expand, handFree, isListening, keyboardStyle, notesToAnswer, parseSkill, prerequisites, skillTitle,
   soundBeats, tuneDegrees, minorTonic, type IntervalQuestion, intervalQuestion, intervalRound, playedInterval,
-  type ChordQualityQuestion, chordQualityQuestion, chordQualityRound, evenly,
+  type ChordQualityQuestion, chordQualityQuestion, chordQualityRound, evenly, HEARD_DYNAMICS, touchQuestion, touchRound,
 } from './index';
 import { noteName, parseNote } from '@ppt/theory';
 
@@ -18,7 +18,7 @@ const get = (id: string) => drillById(id)!;
 describe('listening drills in the catalogue', () => {
   it('are marked as listening, and only the ones answered by name leave the hand out', () => {
     expect(DRILLS.filter(isListening).map((d) => d.id)).toEqual([
-      'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.cadence',
+      'hear.five', 'echo.3', 'hear.int1', 'clap.1', 'echo.4', 'clap.2', 'hear.int2', 'hear.touch1', 'hear.triad', 'hear.int3', 'echo.5', 'hear.int4', 'hear.touch2', 'hear.cadence',
       'hear.int5', 'hear.dom7', 'hear.int6', 'hear.chords4', 'hear.int7', 'hear.int8', 'hear.sevenths', 'hear.chords7', 'hear.mcadence', 'hear.mchords4',
     ]);
     expect(handFree(get('hear.five'))).toBe(true);
@@ -469,5 +469,62 @@ describe('naming chords by their kind', () => {
     expect(earMarks(q, q.quality)).toEqual({ right: 1, total: 1 });
     expect(earMarks(q, q.quality === 'major' ? 'minor' : 'major')).toEqual({ right: 0, total: 1 });
     expect(earMarks(q, null)).toEqual({ right: 0, total: 1 });
+  });
+});
+
+describe('hearing how a tune is played', () => {
+  it('asks one thing a question at stage 2, dynamics as often as articulation, each answer as often as the other', () => {
+    const qs = touchRound(1, 'C', rng(3));
+    expect(qs).toHaveLength(ROUND_SIZE.touch);
+    const on = (f: 'dynamics' | 'articulation') => qs.filter((q) => q.asked.join() === f);
+    expect(on('dynamics')).toHaveLength(3);
+    expect(on('articulation')).toHaveLength(3);
+    expect(new Set(on('dynamics').map((q) => q.dynamics))).toEqual(new Set(['loud', 'soft']));
+    expect(new Set(on('articulation').map((q) => q.articulation))).toEqual(new Set(['smooth', 'detached']));
+    expect(qs.every((q) => q.dynamicsChoices.join() === 'loud,soft')).toBe(true);
+  });
+
+  it('asks both at stage 4, each change of loudness once a round', () => {
+    const qs = touchRound(2, 'C', rng(5));
+    expect(qs.every((q) => q.asked.join() === 'dynamics,articulation')).toBe(true);
+    expect(qs.map((q) => q.dynamics).sort()).toEqual([...HEARD_DYNAMICS[2]].sort());
+    expect(qs.filter((q) => q.articulation === 'detached')).toHaveLength(3);
+  });
+
+  it('plays a tune in the five-finger position: struck as the dynamics say, held or let go early', () => {
+    const degrees = [0, 1, 2, 3, 4, 3, 2, 0];
+    const play = (d: Parameters<typeof touchQuestion>[2], a: 'smooth' | 'detached') => touchQuestion('G', ['dynamics'], d, a, HEARD_DYNAMICS[2], degrees).notes;
+    const smooth = play('loud', 'smooth');
+    expect(smooth.map((n) => n.midi)).toEqual([67, 69, 71, 72, 74, 72, 71, 67]);
+    expect(smooth.map((n) => n.beats)).toEqual([1, 1, 1, 1, 1, 1, 1, 2]);
+    expect(smooth.every((n) => n.velocity === 0.9)).toBe(true);
+    expect(play('soft', 'detached').map((n) => [n.beats, n.velocity])).toEqual(degrees.map(() => [0.4, 0.3]));
+    const louder = play('louder', 'smooth').map((n) => n.velocity!);
+    expect(louder[0]).toBeCloseTo(0.3);
+    expect(louder[7]).toBeCloseTo(0.9);
+    expect(louder.every((v, i) => i === 0 || v > louder[i - 1])).toBe(true);
+    expect(play('suddenlySoft', 'smooth').map((n) => n.velocity)).toEqual([0.9, 0.9, 0.9, 0.9, 0.3, 0.3, 0.3, 0.3]);
+    expect(play('suddenlyLoud', 'smooth').map((n) => n.velocity)).toEqual([0.3, 0.3, 0.3, 0.3, 0.9, 0.9, 0.9, 0.9]);
+  });
+
+  it('marks each thing asked, and plays the tune once', () => {
+    const q = touchQuestion('C', ['dynamics', 'articulation'], 'softer', 'detached', HEARD_DYNAMICS[2], [0, 2, 4, 2, 0]);
+    expect(earSound(q)).toEqual(q.notes);
+    expect(earMarks(q, ['softer', 'detached'])).toEqual({ right: 2, total: 2 });
+    expect(earMarks(q, ['soft', 'detached'])).toEqual({ right: 1, total: 2 });
+    expect(earMarks(q, null)).toEqual({ right: 0, total: 2 });
+    const one = touchQuestion('C', ['articulation'], 'loud', 'smooth', HEARD_DYNAMICS[1], [0, 2, 4, 2, 0]);
+    expect(earMarks(one, ['smooth'])).toEqual({ right: 1, total: 1 });     // the loudness was not asked
+    expect(notesToAnswer(one)).toBe(0);
+  });
+
+  it('are drills by ear in C, after stage 2 opens, the second after the first', () => {
+    expect(handFree(get('hear.touch1'))).toBe(true);
+    expect(keysOf(get('hear.touch2'))).toEqual(['C']);
+    expect(skillTitle('hear.touch1.C.R')).toBe('Loud or soft? Smooth or detached?');
+    expect(describeSkill(get('hear.touch2'), 'C', 'R').subtitle).toBe('By ear · say how loud a tune was, or how its loudness changed, and how its notes joined');
+    expect(prerequisites({ drill: 'hear.touch1', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.five', key: 'C', hand: 'R' }, { drill: 'scale.up', key: 'C', hand: 'R' }]);
+    expect(prerequisites({ drill: 'hear.touch2', key: 'C', hand: 'R' })).toEqual([{ drill: 'hear.touch1', key: 'C', hand: 'R' }, { drill: 'diatonic', key: 'C', hand: 'R' }]);
+    expect(earRound(get('hear.touch2'), 'C', 'R', rng(1)).every((q) => q.kind === 'touch')).toBe(true);
   });
 });

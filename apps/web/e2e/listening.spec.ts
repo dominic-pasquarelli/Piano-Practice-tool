@@ -313,3 +313,53 @@ test.describe('Listening', () => {
     await expect(page.locator('.tr-sections tbody')).toContainText('Listening100%✓ passed');
   });
 });
+
+test.describe('Hearing how a tune is played', () => {
+  test('stage 2: one thing a question, loud or soft or smooth or detached, and a miss says what to listen for', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('Loud or soft? Smooth or detached? (by ear)').click();
+    await expect(page.locator('.ear-dots li')).toHaveCount(6);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const asked = { dynamics: 0, articulation: 0 };
+    for (let i = 0; i < 6; i++) {
+      const heading = (await page.locator('.ear-heading').textContent())!;
+      expect(['Loud or soft?', 'Smooth or detached?']).toContain(heading);
+      const loudness = heading === 'Loud or soft?';
+      asked[loudness ? 'dynamics' : 'articulation']++;
+      const group = page.getByRole('group', { name: loudness ? 'Dynamics: how loud' : 'Articulation: how the notes join' });
+      await expect(group.getByRole('button')).toHaveText(loudness ? ['Loud', 'Soft'] : ['Smooth', 'Detached']);
+      await group.getByRole('button', { name: loudness ? 'Loud' : 'Detached' }).click();
+      await expect(page.locator('.ear-status')).toContainText(loudness
+        ? /^(✓ Right: loud\.|✗ It was soft; you said loud\. Soft \(piano, p\): each note struck gently)/
+        : /^(✓ Right: detached\.|✗ It was smooth; you said detached\. Smooth \(legato\): each note held until the next begins)/);
+      await expect(group.getByRole('button', { name: loudness ? 'Loud' : 'Detached' })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: i < 5 ? 'Next question' : 'Finish' }).click();
+    }
+    expect(asked).toEqual({ dynamics: 3, articulation: 3 });            // as often as each other
+    await expect(page.getByRole('heading', { name: 'Round complete' })).toBeVisible();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ppt.progress.v1') ?? '{}'));
+    expect(saved['hear.touch1.C.R']).toMatchObject({ attempts: 1 });
+  });
+
+  test('stage 4: how loud and how the notes join, both answered before it is marked', async ({ app, page }) => {
+    await app.screen('Practice');
+    await app.drill('How loud, and smooth or detached? (by ear)').click();
+    await expect(page.locator('.ear-heading')).toHaveText('How was it played?');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const dynamics = page.getByRole('group', { name: 'Dynamics: how loud' }), joining = page.getByRole('group', { name: 'Articulation: how the notes join' });
+    await expect(dynamics.getByRole('button')).toHaveText(['Loud', 'Soft', 'Getting louder', 'Getting softer', 'Loud, then suddenly soft', 'Soft, then suddenly loud']);
+    await dynamics.getByRole('button', { name: 'Soft', exact: true }).click();
+    await dynamics.getByRole('button', { name: 'Getting louder' }).click();      // changed before the other is answered
+    await expect(dynamics.getByRole('button', { name: 'Getting louder' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dynamics.getByRole('button', { name: 'Soft', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.ear-dots li.ok, .ear-dots li.miss')).toHaveCount(0);   // not marked until both are answered
+    await joining.getByRole('button', { name: 'Smooth' }).click();
+    await expect(page.locator('.ear-status')).toContainText(/^(✓ Right: getting louder, and smooth\.|✗ It was [a-z ,]+, and (smooth|detached); you said getting louder, and smooth\. )/);
+    // The right answers are shown in each group.
+    await expect(dynamics.locator('.btn.right')).toHaveCount(1);
+    await expect(joining.locator('.btn.right')).toHaveCount(1);
+    const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+});
+
