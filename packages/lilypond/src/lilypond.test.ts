@@ -54,6 +54,18 @@ describe('reading LilyPond', () => {
     expect([notes(three), changes(three)]).toEqual(['<C4 G4>:4 E4 C4 |', ['more than two voices played as one line: bar 1']]);
   });
 
+  it('writes two voices a stretch at a time, between bar lines nothing goes on over, and a voice with nothing to play left out', () => {
+    // The left hand of a waltz: the bass held under each bar's chord; a tie keeps two bars together.
+    const waltz = ["\\relative c { \\time 3/4 g2. | d'2. ~ | d2. | g,2. }", "\\relative c' { \\time 3/4 r4 <b d>2 | r4 <a c>2 | r4 <a c>2 | s2. }"];
+    expect(notes(waltz)).toBe('<< r:4 <B3 D4>:2 // G2:2. >> | << r:4 <A3 C4>:2 | r:4 <A3 C4>:2 // D3:2.~ | D3 >> | G2:2. |');
+  });
+
+  it('plays a third voice as one line only where it comes', () => {
+    const ly = ["\\relative c { \\time 3/4 g2. | << { r4 d' g } \\\\ { g,2. } >> }", "\\relative c' { \\time 3/4 r4 <b d>2 | r4 <b d>2 }"];
+    expect(notes(ly)).toBe('<< r:4 <B3 D4>:2 // G2:2. >> | << r:4 <B3 D4>:2 // G2:4 D3 G3 >> |');
+    expect(changes(ly)).toEqual(['more than two voices played as one line: bar 2']);
+  });
+
   it('reads an upbeat, and a repeat\'s second half starting with one, played through once', () => {
     const ly = "\\relative c'' { \\time 3/4 \\repeat volta 2 { \\partial 4 e,4 | a2. | gis2 s4 } \\repeat volta 2 { \\partial 4 g4 | c2. | a2 } }";
     const m = readLy(ly);
@@ -123,9 +135,9 @@ describe('reading LilyPond', () => {
   it('reads past what only changes the page', () => {
     const ly = `\\relative c'' { \\clef "treble" \\key g \\major \\time 3/4 \\override Score.RehearsalMark #'extra-offset = #'( -0.6 . 0.0 )
       d4^\\markup { \\italic dolce } g,8[ a] \\stemUp b4 | % a comment
-      \\mark \\markup { \\musicglyph #"scripts.ufermata" } \\new Voice = "ii" \\with { \\remove "X" } { c2. } \\bar "|." }`;
+      \\mark \\markup { \\musicglyph #"scripts.ufermata" } \\new Voice = "ii" \\with { \\remove "X" } { c2. } \\bar "|." \\change Staff=bass d4 \\change Staff = "up" e }`;
     const m = readLy(ly);
-    expect([m.key, writePart(m).notes, m.notices]).toEqual(['G major', 'D5:4 G4:8 A4 B4:4 | C5:2. |', []]);
+    expect([m.key, writePart(m).notes, m.notices]).toEqual(['G major', 'D5:4 G4:8 A4 B4:4 | C5:2. | D5:4 E5 |', []]);
   });
 
   it('says where it cannot read', () => {

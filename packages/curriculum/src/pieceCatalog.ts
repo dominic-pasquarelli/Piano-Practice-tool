@@ -579,7 +579,7 @@ export const PIECES: Piece[] = [
       },
     },
     // The low C of bars 28 and 38 is a key below a 49-key keyboard's, with the right hand's high D: an octave up there.
-    smaller: { L: { 28: 'C3:4-1 r r:2', 38: 'C3:8-5 E3-3 G3-2 C4-1 C3:4-5 r' } },
+    smaller: { R: { 12: 'D4:8-1 G4-2 B4-4 D5-5 C5 B4 A4 G4' }, L: { 28: 'C3:4-1 r r:2', 38: 'C3:8-5 E3-3 G3-2 C4-1 C3:4-5 r' } },
     together: true, uses: ['scale.updown', 'lh.broken.1451', 'diatonic'],
     source: {
       from: 'Sonatinas op. 36 (1797), no. 1, first movement (Spiritoso), from the Sonatina Album (G. Schirmer, 1893) as typeset for the Mutopia Project by Brian D. Rude and placed in the public domain',
@@ -666,6 +666,47 @@ export const PIECES: Piece[] = [
       'The dim. in bar 20 is shown as a closing wedge, and the last chord\'s pp as p, the softest mark here.',
       'The low G and the D above it are held through the last three bars (tied), not played again.',
     ],
+  },
+  {
+    id: 'wooden-soldiers', title: 'March of the Wooden Soldiers', composer: 'Pyotr Ilyich Tchaikovsky', stage: 8, key: 'D', mode: 'major', time: '2/4', bpm: 140,
+    parts: {
+      R: {
+        thumb: 'A4',
+        notes: '<A4-1 D5-4>:8 r D5 r | B4:8.-2( A#4:16-1 B4:8-2) r:16 C#5-3( | <A4 D5>:8) r D5 r | B4:8.( A#4:16 B4:8) r:16 C#5 |'
+          + ' <A4 D5>:8 r <C#5 E5> r | F#5-5 r <D5-3 F#5-5> r | <E5-3 G5-5> r:16 <D5-2 F#5-4>( <C#5-1 E5-3>:8) r:16 <B4-1 D5-3>( | <C#5-2 E5-4>:8) r:4. |'
+          + ' <A4-1 D5-4>:8 r D5 r | B4:8.-2( A#4:16-1 B4:8-2) r:16 C#5-3( | <A4 D5>:8) r D5 r | B4:8.( A#4:16 B4:8) r:16 C#5 |'
+          + ' <A4 D5>:8 r <C#5 E5> r | F#5-5 r <D5-3 F#5-5> r | <C#5-3 E5-5> r:16 <B4-2 D5-4>( <A4-1 C#5-3>:8) r:16 <G#4-1 B4-3>( | A4:8-2) r:4. |'
+          + ' <E4-1 A4-3>:8 r A4-3 r | Bb4:8.-4( A4:16-3 Bb4:8-4) r:16 G#4-2( | A4:8-3) r A4 r | Bb4:8.( A4:16 Bb4:8) r:16 G#4( |'
+          + ' A4:8) r B4-4 r | <G#4-2 C#5-5> r <A4-3 C#5-5> r | <B4-4 D5-5> r:16 C#5-4( B4:8-3) r:16 A4-2( | G#4:8-1) r:4. |'
+          + ' <E4-1 A4-3>:8 r A4-3 r | Bb4:8.-4( A4:16-3 Bb4:8-4) r:16 G#4-2( | A4:8-3) r A4 r | Bb4:8.( A4:16 Bb4:8) r:16 G#4( |'
+          + ' A4:8) r B4-4 r | <G#4-2 C#5-5> r <A4-3 C#5-5> r | <B4-4 D5-5> r:16 C#5-4( B4:8-3) r:16 C#5-4( | A4:8-2) r:4. |'
+          + ' <A4-1 D5-4>:8 r D5 r | B4:8.-2( A#4:16-1 B4:8-2) r:16 C#5-3( | <A4 D5>:8) r D5 r | B4:8.( A#4:16 B4:8) r:16 C#5 |'
+          + ' <A4 D5>:8 r <C#5 E5> r | F#5-5 r <D5-3 F#5-5> r | <E5-3 G5-5> r:16 <D5-2 F#5-4>( <C#5-1 E5-3>:8) r:16 <B4-1 D5-3>( | <C#5-2 E5-4>:8) r:4. |'
+          + ' <A4-1 D5-4>:8 r D5 r | B4:8.( A#4:16 B4:8) r:16 C#5( | D5:8) r D5 r | B4:8.( A#4:16 B4:8) r:16 C#5 |'
+          + ' <A4 D5>:8 r <C#5 E5> r | F#5-5 r <D5-3 F#5-5> r | E5 r:16 D#5( E5:8) r:16 F#5( | D5:8) r:4. |',
+      },
+      L: {
+        thumb: 'A4',
+        notes: '<D4-5 F#4-3>:8 r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( | <D4 F#4>:8) r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( |'
+          + ' <D4 F#4>:8) r A4 r | D5-1 r:4. | <D4-5 A4-1>:8 r:4. | A4:8-. A4:16-. A4-. A4:8-. A4-. |'
+          + ' <D4-5 F#4-3>:8 r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( | <D4 F#4>:8) r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( |'
+          + ' <D4 F#4>:8) r A4 r | D5-1 r D4-5 r | E4:2-1( | A3:8-5-.) A3:16-. A3-. A3:8-. A3-. |'
+          + ' <A3 C#4> r:4. | <A3-5 D4-2 F4-1>:2( | <A3-5 C#4-3 E4-1>:8) r:4. | <A3-5 D4-2 F4-1>:2( |'
+          + ' <A3-5 C#4-3 E4-1>:8) r <E4-3 G#4-1> r | <C#4 E#4> r F#4 r | <B3-5 F#4-1> r:4. | E4:8 r:16 D4( C#4:8) r:16 B3 |'
+          + ' <A3-5 C#4-3>:8 r:4. | <A3-5 D4-2 F4-1>:2( | <A3-5 C#4-3 E4-1>:8) r:4. | <A3-5 D4-2 F4-1>:2( |'
+          + ' <A3-5 C#4-3 E4-1>:8) r <E4-3 G#4-1> r | <C#4 E#4> r F#4 r | <B3-5 F#4-1> r <E4-3 G#4-1> r | A3:8-5 r:16 A3-5( B3:8-4) r:16 C#4-4( |'
+          + ' <D4-3 F#4-1>:8) r:4. | <D4-5 G4-2>:8.( F#4:16-3 G4:8-2) r:16 E4-4( | <D4 F#4>:8) r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( |'
+          + ' <D4 F#4>:8) r A4 r | D5-1 r:4. | <D4-5 A4-1>:8 r:4. | A4:8-. A4:16-. A4-. A4:8-. A4-. |'
+          + ' <D4-5 F#4-3>:8 r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( | <D4 F#4>:8) r:4. | <D4 G4>:8.( F#4:16 G4:8) r:16 E4( |'
+          + ' <D4 F#4>:8) r A4 r | D5-1 r B4-3 r | <G4 B4> r <A4 C#5> r | D4-5 r:4. |',
+      },
+    },
+    clefs: { L: 'treble' }, together: true, uses: ['diatonic', 'touch.legato'],
+    source: {
+      from: "Children's Album, op. 39 (1878), no. 5, from the Schirmer edition (1904) as typeset for the Mutopia Project and placed in the public domain",
+      url: 'https://www.mutopiaproject.org/ftp/TchaikovskyPI/O39/05MarchOfTheWoodenSoldiers/05MarchOfTheWoodenSoldiers.ly', licence: 'Public domain',
+    },
+    about: 'Marked Tempo di marcia: a march for toy soldiers, crisp and light. Nearly every note is an eighth with a rest after it, so lift each one and let the rests be heard. The little figures of three (B, A sharp, B) are joined, and the sixteenth after a rest is often slurred into the next note. The left hand stays high, in the treble clef, just under the right. This typesetting gives no dynamics: keep it light all through.',
   },
 ];
 

@@ -406,6 +406,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   let time: TimeSignature | undefined;
   let expression: Expression | undefined;
   let target: number | undefined, pickup = 0;
+  let clefs: Exercise['clefs'];
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -644,6 +645,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       ({ steps, time, expression } = music);
       pickup = music.pickup;
       target = p.bpm;
+      clefs = p.clefs;
       break;
     }
   }
@@ -661,5 +663,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     ...(expression ? { expression } : {}),
     ...(target ? { target } : {}),
     ...(pickup ? { pickup } : {}),
+    ...(clefs ? { clefs } : {}),
   };
 }

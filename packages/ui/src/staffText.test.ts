@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExpectedNote, Step } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { parseNote, spellMidi } from '@ppt/theory';
-import { type StaffText, describeStaff, signatureText, stepText } from './staffText';
+import { type StaffText, describeStaff, signatureText, stavesText, stepText } from './staffText';
 
 const note = (midi: number, hand: Hand, finger: Finger, name?: string): ExpectedNote => {
   const spelling = name ? { ...parseNote(name), octave: Math.floor(midi / 12) - 1 } : spellMidi(midi);
@@ -10,6 +10,19 @@ const note = (midi: number, hand: Hand, finger: Finger, name?: string): Expected
 };
 const step = (...expect: ExpectedNote[]): Step => ({ expect, dur: 1, label: '' });
 const cMajorUp = [60, 62, 64, 65, 67].map((m, i) => step(note(m, 'R', (i + 1) as Finger)));
+
+describe('stavesText', () => {
+  it('names the hands\' staves by their clefs, the right hand\'s first', () => {
+    expect(stavesText(['treble'])).toBe('Treble staff');
+    expect(stavesText(['treble', 'bass'])).toBe('Treble and bass staves');
+    expect(stavesText(['treble', 'treble'])).toBe('Two treble staves');
+    // A left hand alone, written high.
+    const left = [57, 62].map((m) => step(note(m, 'L', 1)));
+    const base: StaffText = { steps: left, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16 };
+    expect(describeStaff(base)).toMatch(/^Bass staff, /);
+    expect(describeStaff({ ...base, clefs: { L: 'treble' } })).toMatch(/^Treble staff, /);
+  });
+});
 
 describe('signatureText', () => {
   it('names nothing for C major, and each sharp or flat in writing order', () => {

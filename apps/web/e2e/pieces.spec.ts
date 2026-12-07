@@ -19,7 +19,7 @@ test.describe('Pieces', () => {
     const credits = page.locator('.credits');
     await expect(credits).toContainText('Joy to the World: The hymn tune "Antioch" (1839), from the Mutopia Project edition');
     const links = credits.getByRole('link', { name: 'source' });
-    await expect(links).toHaveCount(18);                                           // Joy to the World, four famous openings and the thirteen real pieces
+    await expect(links).toHaveCount(19);                                           // Joy to the World, four famous openings and the fourteen real pieces
     for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^https:\/\/www\.mutopiaproject\.org\//);
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
@@ -92,7 +92,7 @@ test.describe('Pieces', () => {
     const changes = row.locator('details.piece-changes');
     await expect(changes.locator('li').first()).toBeHidden();                       // folded away until asked for
     await changes.locator('summary').click();
-    await expect(changes.locator('li')).toContainText(['Each half is played once, not repeated.', 'On a keyboard of fewer than 51 keys, the left hand plays bars 28 and 38 an octave higher.']);
+    await expect(changes.locator('li')).toContainText(['Each half is played once, not repeated.', 'On a keyboard of fewer than 61 keys, the right hand plays bar 12 an octave lower, and the left hand plays bars 28 and 38 an octave higher.']);
     await expect(page.locator('.credits')).toContainText('Sonatina in C major, first movement: Sonatinas op. 36 (1797), no. 1');
     const axe = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(axe.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);

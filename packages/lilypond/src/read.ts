@@ -53,6 +53,8 @@ export interface LyEvent {
   graces?: { pitches: LyPitch[]; slash?: boolean };
   /** In two voices of one hand, each with its own rhythm: 1 the upper, 2 the lower. A passage's events are together, the upper voice's first. */
   voice?: 1 | 2;
+  /** A rest no edition prints: one of two voices where it has nothing to play (a spacer, or no music at all). */
+  unprinted?: boolean;
 }
 
 /** Something not kept as written, and the beat where it happened. */
@@ -461,6 +463,8 @@ function command(sc: Scanner, st: State, name: string): void {
     case 'tweak': if (sc.at('#')) sc.scheme(); else sc.take(/^[A-Za-z.-]+/); sc.value(); return;
     case 'shape': sc.value(); sc.take(/^[A-Z][A-Za-z.]*/); return;
     case 'barNumberCheck': if (sc.at('#')) sc.scheme(); return;
+    // Notes written on the other staff, still played by this hand: only for the page.
+    case 'change': sc.take(/^Staff\s*=\s*(?:"[^"]*"|[A-Za-z]+)/); return;
     case 'rest': {
       // A rest placed at a pitch: the note before it was a rest.
       const ev = st.last;
@@ -510,11 +514,11 @@ function twoVoices(voices: LyEvent[][], start: number, end: number): LyEvent[] {
   return [upper, lower].flatMap((v, k) => {
     const out: LyEvent[] = [];
     let t = start;
-    const rest = (to: number): void => { if (to > t + EPS) out.push({ at: t, beats: to - t, pitches: [], marks: {}, voice: (k + 1) as 1 | 2 }); };
+    const rest = (to: number): void => { if (to > t + EPS) out.push({ at: t, beats: to - t, pitches: [], marks: {}, voice: (k + 1) as 1 | 2, unprinted: true }); };
     for (const e of v.filter((x) => !x.grace).sort((a, b) => a.at - b.at)) {
       rest(e.at);
-      const { spacer: _, ...kept } = e;
-      out.push({ ...kept, voice: (k + 1) as 1 | 2 });
+      const { spacer, ...kept } = e;
+      out.push({ ...kept, voice: (k + 1) as 1 | 2, ...(spacer ? { unprinted: true } : {}) });
       t = Math.max(t, e.at + e.beats);
     }
     rest(end);
@@ -524,15 +528,37 @@ function twoVoices(voices: LyEvent[][], start: number, end: number): LyEvent[] {
 
 /**
  * Two or more voices at once in one hand. Of one rhythm, they are played as chords; two of different rhythms are
- * kept as two voices (`twoVoices`); more are played as one line of chords, each note until the next one starts.
+ * kept as two voices (`twoVoices`); more are played as one line of chords, each note until the next one starts. Where
+ * one of two voices is itself two for a while (a third voice in the hand), it is played there as one line.
  */
 function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number): LyEvent[] {
-  const notes = voices.flat().filter((e) => !e.grace && e.pitches.length);
-  const onsets = [...new Set(notes.map((e) => e.at))].sort((a, b) => a - b);
+  if (voices.length === 2) voices = voices.map((v) => innerAsOneLine(st, v));
   const pattern = (v: LyEvent[]): string => v.filter((e) => !e.grace && e.pitches.length).map((e) => `${e.at}+${e.beats}`).join();
   const same = voices.every((v) => pattern(v) === pattern(voices[0]));
-  if (!same && voices.length === 2 && !voices.flat().some((e) => e.voice)) return twoVoices(voices, start, end);
+  if (!same && voices.length === 2) return twoVoices(voices, start, end);
   if (!same) st.music.notices.push({ kind: 'voices', at: start });
+  return oneLine(voices, start, end, same);
+}
+
+/** A voice's passages in two voices of their own (as `twoVoices` gives them) played as one line, and noted. */
+function innerAsOneLine(st: State, v: LyEvent[]): LyEvent[] {
+  const out: LyEvent[] = [];
+  for (let k = 0; k < v.length;) {
+    if (!v[k].voice) { out.push(v[k++]); continue; }
+    let j = k;
+    while (j < v.length && v[j].voice) j++;
+    const run = v.slice(k, j), from = Math.min(...run.map((e) => e.at)), to = Math.max(...run.map((e) => e.at + e.beats));
+    st.music.notices.push({ kind: 'voices', at: from });
+    out.push(...oneLine([run.filter((e) => e.voice === 1), run.filter((e) => e.voice === 2)], from, to, false));
+    k = j;
+  }
+  return out;
+}
+
+/** Voices as one line of chords from `start` to `end`: each note until the next one starts; ties kept only when the voices are `same`. */
+function oneLine(voices: LyEvent[][], start: number, end: number, same: boolean): LyEvent[] {
+  const notes = voices.flat().filter((e) => !e.grace && e.pitches.length);
+  const onsets = [...new Set(notes.map((e) => e.at))].sort((a, b) => a - b);
   const out: LyEvent[] = [];
   const rest = (at: number, beats: number): void => { if (beats > EPS) out.push({ at, beats, pitches: [], marks: {} }); };
   rest(start, (onsets[0] ?? end) - start);

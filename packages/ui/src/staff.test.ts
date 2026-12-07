@@ -21,12 +21,12 @@ describe('secondOffsets', () => {
 
 describe('signaturePositions', () => {
   it('places sharps F C G D on the treble staff, and two steps lower on the bass staff', () => {
-    expect(signaturePositions({ accidental: 1, count: 4 }, 'R')).toEqual([8, 5, 9, 6]);
-    expect(signaturePositions({ accidental: 1, count: 4 }, 'L')).toEqual([6, 3, 7, 4]);
+    expect(signaturePositions({ accidental: 1, count: 4 }, 'treble')).toEqual([8, 5, 9, 6]);
+    expect(signaturePositions({ accidental: 1, count: 4 }, 'bass')).toEqual([6, 3, 7, 4]);
   });
   it('places flats B E A on the treble staff, and nothing for C major', () => {
-    expect(signaturePositions({ accidental: -1, count: 3 }, 'R')).toEqual([4, 7, 3]);
-    expect(signaturePositions({ accidental: 0, count: 0 }, 'R')).toEqual([]);
+    expect(signaturePositions({ accidental: -1, count: 3 }, 'treble')).toEqual([4, 7, 3]);
+    expect(signaturePositions({ accidental: 0, count: 0 }, 'treble')).toEqual([]);
   });
 });
 

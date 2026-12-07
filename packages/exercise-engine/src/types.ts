@@ -37,6 +37,12 @@ export interface Step {
   spare?: number[];
 }
 
+/** The clef a staff is written in. */
+export type Clef = 'treble' | 'bass';
+
+/** A hand's clef: its own in `clefs`, else the right hand's treble and the left hand's bass. */
+export const clefOf = (hand: Hand, clefs?: Partial<Record<Hand, Clef>>): Clef => clefs?.[hand] ?? (hand === 'R' ? 'treble' : 'bass');
+
 export interface Exercise {
   id: string;
   /** Key into progress tracking, e.g. "scale.major.G.R". */
@@ -53,6 +59,8 @@ export interface Exercise {
   time?: TimeSignature;
   /** Beats before the first bar line, when the music starts part way through a bar (an upbeat, or pickup). */
   pickup?: number;
+  /** A hand's staff when it is not the usual one (`clefOf`): a left hand written high, in the treble clef. */
+  clefs?: Partial<Record<Hand, Clef>>;
   /** How to play it, marked on the staff: loud or soft, smooth or short, growing or fading, accented (sight-reading from stage 2). */
   expression?: Expression;
   /** The tempo it counts as learned at, in Tempo mode (a piece's marked tempo). Without one, any tempo will do. */

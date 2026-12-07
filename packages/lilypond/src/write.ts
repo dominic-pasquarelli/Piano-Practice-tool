@@ -117,21 +117,28 @@ export function writePart(music: LyMusic): WrittenText {
   let line = 0;
   for (let k = 0; k < events.length;) {
     if (!events[k].voice) { line = write([events[k]], tokens, line); k++; continue; }
-    // Two voices, from the first event of the upper to the last of the lower: bar lines before them written outside.
+    // Two voices: written a stretch at a time, between bar lines nothing goes on over (`voiceStretches`).
     let j = k;
     while (j < events.length && events[j].voice) j++;
-    const both = events.slice(k, j), from = Math.min(...both.map((e) => e.at)), to = Math.max(...both.map((e) => e.at + e.beats));
-    for (; line < lines.length && lines[line] <= from + EPS; line++) if (tokens.length && tokens[tokens.length - 1] !== '|') tokens.push('|');
-    // Each voice, and what comes after them, starts with its length written, for whoever reads it.
-    tokens.push('<<');
-    length = 0;
-    write(both.filter((e) => e.voice === 1), tokens, line);
-    tokens.push('//');
-    length = 0;
-    write(both.filter((e) => e.voice === 2), tokens, line);
-    tokens.push('>>');
-    length = 0;
-    while (line < lines.length && lines[line] < to - EPS) line++;
+    for (const both of voiceStretches(events.slice(k, j), lines)) {
+      const from = Math.min(...both.map((e) => e.at)), to = Math.max(...both.map((e) => e.at + e.beats));
+      for (; line < lines.length && lines[line] <= from + EPS; line++) if (tokens.length && tokens[tokens.length - 1] !== '|') tokens.push('|');
+      const [upper, lower] = ([1, 2] as const).map((v) => both.filter((e) => e.voice === v));
+      // A voice with nothing to play in the stretch (only rests no edition prints) leaves the other written alone.
+      const silent = (v: LyEvent[]): boolean => v.every((e) => e.unprinted);
+      const alone = silent(upper) ? lower : silent(lower) ? upper : null;
+      if (alone) { write(alone.map(({ voice: _, ...e }) => e), tokens, line); continue; }
+      // Each voice, and what comes after them, starts with its length written, for whoever reads it.
+      tokens.push('<<');
+      length = 0;
+      write(upper, tokens, line);
+      tokens.push('//');
+      length = 0;
+      write(lower, tokens, line);
+      tokens.push('>>');
+      length = 0;
+      while (line < lines.length && lines[line] < to - EPS) line++;
+    }
     k = j;
   }
   // Bars: split at the bar lines outside two voices.
@@ -147,6 +154,33 @@ export function writePart(music: LyMusic): WrittenText {
     bars: barTexts,
     changes: [...changes].map(([kind, set]) => `${KIND_TEXT[kind as ChangeKind]}: ${[...set].sort((a, b) => a - b).map((b) => (b ? `bar ${b}` : 'the upbeat')).join(', ')}`),
   };
+}
+
+/**
+ * Two voices' events (the upper's, then the lower's) cut at each bar line that no note, tie or slur of either goes on
+ * over, so each stretch can be written on its own.
+ */
+export function voiceStretches(both: LyEvent[], lines: number[]): LyEvent[][] {
+  const over = (line: number): boolean => ([1, 2] as const).some((v) => {
+    let slur = false;
+    for (const e of both.filter((x) => x.voice === v)) {
+      if (e.at >= line - EPS) break;
+      if (e.marks.slurEnd) slur = false;
+      if (e.marks.slurStart) slur = true;
+      if (e.at + e.beats > line + EPS || (e.tie && Math.abs(e.at + e.beats - line) < EPS)) return true;
+    }
+    return slur;
+  });
+  const from = Math.min(...both.map((e) => e.at)), to = Math.max(...both.map((e) => e.at + e.beats));
+  const cuts = [...lines.filter((l) => l > from + EPS && l < to - EPS && !over(l)), Infinity];
+  const out: LyEvent[][] = [];
+  let start = -Infinity;
+  for (const cut of cuts) {
+    const part = both.filter((e) => e.at >= start - EPS && e.at < cut - EPS);
+    if (part.length) out.push(part);
+    start = cut;
+  }
+  return out;
 }
 
 function marksText(m: LyMarks): string {

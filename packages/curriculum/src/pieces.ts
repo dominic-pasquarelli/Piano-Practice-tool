@@ -1,4 +1,4 @@
-import { type Dynamic, type Expression, type Ornament, type PedalMark, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Clef, type Dynamic, type Expression, type Ornament, type PedalMark, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -44,6 +44,8 @@ export interface Piece {
   /** The tempo to work up to, in quarter beats a minute. */
   bpm: number;
   parts: Partial<Record<Hand, PiecePart>>;
+  /** A hand's clef when its edition does not write it in the usual one: a left hand written high, in the treble clef. */
+  clefs?: Partial<Record<Hand, Clef>>;
   /** Offered hands together too. False for a tune written out for each hand alone. */
   together: boolean;
   /** Drills whose skills it puts to use. */
@@ -381,18 +383,23 @@ export const SMALL_KEYS = 49;
 /** Keys on the keyboard a piece's widest part as written may need: 61, five octaves. */
 export const LARGE_KEYS = 61;
 
+/**
+ * The keys a keyboard needs to play these parts: from the C at or below the lowest note to the C at or above the
+ * highest. Keyboards of 25, 37, 49 and 61 keys run from C to C and their octave buttons move them by octaves, so
+ * A1 to A5, 49 keys apart, needs 61: no 49-key keyboard has both.
+ */
 const keysOf = (parts: Partial<Record<Hand, WrittenPart>>): number => {
   const midis = (Object.values(parts) as WrittenPart[]).flatMap((w) => w.notes.flatMap((n) => n.notes.map((x) => x.midi)));
-  return midis.length ? Math.max(...midis) - Math.min(...midis) + 1 : 0;
+  return midis.length ? Math.ceil(Math.max(...midis) / 12) * 12 - Math.floor(Math.min(...midis) / 12) * 12 + 1 : 0;
 };
-/** How many keys a piece spans as written, from its lowest note to its highest. */
+/** How many keys a piece needs as written, on a keyboard that runs from C to C (`keysOf`). */
 export const pieceKeys = (p: Piece): number => keysOf(writtenParts(p));
 
 /** Whether a piece is played with its bars for a smaller keyboard on a keyboard of `keys` keys: fewer than it spans. */
 export const playedSmaller = (p: Piece, keys: number): boolean => !!p.smaller && pieceKeys(p) > keys;
 
 /**
- * What a smaller keyboard changes, in words, or null: "On a keyboard of fewer than 51 keys, the left hand plays bars
+ * What a smaller keyboard changes, in words, or null: "On a keyboard of fewer than 61 keys, the left hand plays bars
  * 28 and 38 an octave higher." Each bar moved by whole octaves is said so; any other change is "differently".
  */
 export function smallerText(p: Piece): string | null {
@@ -571,7 +578,7 @@ function partsProblems(p: Piece, small: boolean): string[] {
   if (all.some((w) => Math.abs(w.beats - all[0].beats) > EPS)) problems.push('the parts are of different lengths');
   if (p.together && !(parts.R && parts.L)) problems.push('hands together needs both parts');
   const most = p.smaller && !small ? LARGE_KEYS : SMALL_KEYS;
-  if (keysOf(parts) > most) problems.push(`it spans ${keysOf(parts)} keys, more than ${most}`);
+  if (keysOf(parts) > most) problems.push(`it needs ${keysOf(parts)} keys, more than ${most}`);
   if (p.together && parts.R && parts.L) {
     for (const r of parts.R.notes) for (const l of parts.L.notes) {
       const overlap = r.at < l.at + l.beats - EPS && l.at < r.at + r.beats - EPS;

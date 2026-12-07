@@ -1,4 +1,4 @@
-import { type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, timeName } from '@ppt/exercise-engine';
+import { type Clef, type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, clefOf, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { PEDAL_WORD } from './pedal';
@@ -17,6 +17,8 @@ export interface StaffText {
   time?: TimeSignature;
   /** Beats before the first bar line (an upbeat). */
   pickup?: number;
+  /** A hand's clef when it is not its usual one. */
+  clefs?: Partial<Record<Hand, Clef>>;
   /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents, ornaments and grace notes, the pedal. */
   expression?: Expression;
 }
@@ -47,7 +49,12 @@ function byVoice(notes: ExpectedNote[]): { hand?: Hand; voice?: Voice; notes: Ex
   });
 }
 
-const STAVES: Record<string, string> = { R: 'Treble staff', L: 'Bass staff', RL: 'Treble and bass staves' };
+/** "Treble staff", "Treble and bass staves", "Two treble staves": the hands' staves, the right hand's first. */
+export function stavesText(clefs: Clef[]): string {
+  const [a, b] = clefs;
+  const name = `${a[0].toUpperCase()}${a.slice(1)}`;
+  return !b ? `${name} staff` : a === b ? `Two ${a} staves` : `${name} and ${b} staves`;
+}
 
 /** "no key signature", or "key signature of 3 flats: B flat, E flat, A flat". */
 export function signatureText(sig: KeySignature): string {
@@ -101,7 +108,7 @@ function markWords(e: Expression | undefined, step: Step, i: number): { dynamic:
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count, time, pickup = 0, expression }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, time, pickup = 0, clefs, expression }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
@@ -133,7 +140,7 @@ export function describeStaff({ steps, status, current, signature, first, count,
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';
-  const parts = [`${STAVES[hands.join('')] ?? 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
+  const parts = [`${hands.length ? stavesText(hands.map((h) => clefOf(h, clefs))) : 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
   if (current != null && steps[current]) parts.push(`Now step ${current + 1}: ${stepText(steps[current])}.`);
   if (played) parts.push(`${played} played${missed ? `, ${missed} missed` : ''}.`);
   return parts.join(' ');
