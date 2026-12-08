@@ -122,6 +122,8 @@ describe('reading LilyPond', () => {
     expect(notes(ly)).toBe('A2:16 E3 A3 r r \\clef treble E4 | E5:8 r r | \\clef bass A2:4. |');
     expect(notes("{ \\clef treble c''4 \\clef treble d'' }")).toBe('C5:4 D5 |');           // no change, nothing written
     expect(readLy("{ c'4 \\clef alto d' }").notices).toEqual([{ kind: 'unknown command', at: 1, what: '\\clef alto' }]);
+    // The staff's clef, whichever voice writes it: Moonlight's tune has the changes, its triplets the notes.
+    expect(notes(["{ \\clef bass s2 \\clef treble s2 }", "{ c4 d e f }"])).toBe('C3:4 D3 \\clef treble E3 F3 |');
   });
 
   it('moves music by \\transpose\'s interval, spelled by letters, after \\relative has placed it', () => {

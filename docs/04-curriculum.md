@@ -49,8 +49,8 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
   and a line under the bass staff, and judged from the pedal. Gymnopédie No. 1 has pedal marks added (a change on each
   low note, so the bass rings under the chord); the drill before it is `touch.pedal` (stage 5, Touch track): legato
   pedalling on I – IV – V – I.
-- **From stage 4: real short pieces as written**, from public-domain or CC BY editions (so far all from the Mutopia
-  Project's public-domain editions), fingering added. What is played differently is listed with each piece: repeats
+- **From stage 4: real short pieces as written**, from public-domain or CC BY editions (all from the Mutopia
+  Project, all public domain but the Moonlight Sonata's first movement, CC BY-SA by the owner's leave), fingering added. What is played differently is listed with each piece: repeats
   played once, and the few notes changed. Ornaments and grace notes are shown but not judged: playing them, or only
   the written note, is never wrong. A hand's two voices are played as written, stems up and down. A
   piece wider than 49 keys is played as written on a keyboard that has the keys, and says which bars move on a smaller
@@ -58,8 +58,10 @@ Each opens in Practice like a drill, with every hand it has: right, left, and ha
   op. 68 on the Mutopia Project is CC BY-SA, so the pieces so far are from the Notebook for Anna Magdalena Bach and
   Clementi. Triplets are written as printed (three in the time of two, under a 3).
 - **Learned** once played cleanly in Tempo mode at its marked tempo or faster on two different days (the owner's rule).
-- **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits".
-  `pieceProblems` refuses a CC BY piece without both.
+- **Licences:** public domain, or CC BY 3.0 / 4.0 with the credit and a link shown under "Sources and credits", the
+  licence's name linked to its terms. The one exception, the Moonlight Sonata (CC BY-SA 2.5, the owner's choice), is
+  kept in `moonlight.ts`, a file of its own shared under the same licence, with its credit and what was changed.
+  `pieceProblems` refuses a Creative Commons piece without a credit and a link.
 
 Pieces are written as text in `packages/curriculum/src/pieceCatalog.ts`, one line per hand (the notation is in
 `pieces.ts` and HANDOFF). A unit test checks every piece: each bar adds up, the hands are the same length, no key is held

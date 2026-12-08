@@ -1,5 +1,7 @@
 import type { ExpectedNote, Step } from './types';
 
+const EPS = 1e-6;
+
 /**
  * A note (or chord) in one voice, such as one hand's line of a piece: when it starts and how long it is written, in
  * beats from the start. `step` gives its notes and the text for the step it starts (label, detail, roman).
@@ -17,13 +19,14 @@ export interface VoiceNote {
  * The step's text comes from the first voice with a note there. Pure; times are in beats.
  */
 export function stepsFromVoices(voices: VoiceNote[][], total: number): Step[] {
-  const onsets = [...new Set(voices.flat().map((n) => n.at))].sort((a, b) => a - b);
+  // Onsets a hair apart (thirds of a beat added up) are one: notes struck together are one step.
+  const onsets = voices.flat().map((n) => n.at).sort((a, b) => a - b).filter((t, k, all) => k === 0 || t - all[k - 1] > EPS);
   return onsets.map((at, k): Step => {
     const dur = (onsets[k + 1] ?? total) - at;
-    const starting = voices.flatMap((v) => v.filter((n) => n.at === at));
+    const starting = voices.flatMap((v) => v.filter((n) => Math.abs(n.at - at) <= EPS));
     const expect = starting.flatMap((n) => n.step.expect.map((e): ExpectedNote => {
       const { beats: _, ...note } = e;
-      return n.beats === dur ? note : { ...note, beats: n.beats };
+      return Math.abs(n.beats - dur) <= EPS ? note : { ...note, beats: n.beats };
     }));
     const { label, detail, roman } = starting[0].step;
     const spare = [...new Set(starting.flatMap((n) => n.step.spare ?? []))];

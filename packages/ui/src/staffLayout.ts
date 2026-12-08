@@ -200,15 +200,23 @@ export function staffLayout(steps: Step[], time?: TimeSignature, pickup = 0): St
       else all.forEach(beam);
     }
     // Triplets: notes of triplet lengths one after another, a group until they fill a half beat or a whole number of
-    // them (three thirds of a beat make one; a third and two thirds too).
-    let group: typeof notes = [];
-    for (const n of notes) {
-      const last = group[group.length - 1];
-      if (!isTriplet(n.end - n.at) || (last && n.at > last.end + EPS)) { group = []; if (!isTriplet(n.end - n.at)) continue; }
+    // them (three thirds of a beat make one; a third and two thirds too). A note tied on counts by its first written
+    // part. A group can start with a rest, or with the part a note is tied on to: a triplet note off its grid (three
+    // of its length from the bar line) after either starts its group there.
+    let group: typeof notes = [], from = 0;
+    const endOf = (n: typeof notes[number]): number => n.parts[0][1];
+    notes.forEach((n, k) => {
+      const len = endOf(n) - n.at, last = group[group.length - 1];
+      if (!isTriplet(len) || (last && n.at > endOf(last) + EPS)) { group = []; if (!isTriplet(len)) return; }
+      if (!group.length) {
+        const unit = 3 * len, grid = pickup + Math.floor((n.at - pickup) / unit + EPS) * unit, before = notes[k - 1];
+        const open = !before || before.end <= grid + EPS || before.parts.some(([a]) => Math.abs(a - grid) < EPS);
+        from = grid < n.at - EPS && open ? grid : n.at;
+      }
       group.push(n);
-      const span = 2 * (n.end - group[0].at);
+      const span = 2 * (endOf(n) - from);
       if (Math.abs(span - Math.round(span)) < EPS) { tuplets.push({ hand, ...v, steps: group.map((g) => g.step) }); group = []; }
-    }
+    });
   }
   return {
     cols: starts.map(col), total: times.length, bars: barTimes.map(col),

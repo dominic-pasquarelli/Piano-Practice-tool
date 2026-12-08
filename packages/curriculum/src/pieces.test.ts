@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pitchName } from '@ppt/theory';
-import { DRILLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, ornamentText, pieceMusic, pieceProblems, skillTitle, smallerText, spareKeys, withBars, writtenParts } from './index';
+import { DRILLS, LICENCE_URLS, PIECES, PIECE_DRILLS, type Piece, STAGES, drillById, expand, isPiece, lengthOf, parsePart, parseSkill, partVoice, pieceById, pieceKeys, ornamentText, pieceMusic, pieceProblems, skillTitle, smallerText, spareKeys, withBars, writtenParts } from './index';
 
 const names = (text: string, hand: 'R' | 'L' = 'R', thumb = 'C4', bar = 4) =>
   parsePart(text, hand, thumb, bar).notes.map((n) => `${n.notes.map((x) => `${pitchName(x.pitch)}-${x.finger}`).join(' ')}@${n.at}+${n.beats}`);
@@ -41,7 +41,18 @@ describe('the notation of a part', () => {
     expect(part.beats).toBeCloseTo(4);
     expect(() => parsePart('A4:8t B4 C5:4 |', 'R', 'A4', 2)).toThrow('a triplet that does not fill a beat or half a beat');
     expect(() => parsePart('A4:8t B4 | C5 D5:4 |', 'R', 'A4', 2 / 3)).toThrow('a triplet that does not fill a beat or half a beat');
-    expect(() => parsePart('A4:8t r C5 D5:4 |', 'R', 'A4', 2)).toThrow('a rest or tie in a triplet');
+    // A rest can take a note's place, first or in the middle; the group still has to fill its beat.
+    const rested = parsePart('r:8t B4 C5 A4:8t r C5 |', 'R', 'A4', 2);
+    expect(rested.notes.map((n) => [Math.round(n.at * 3), pitchName(n.notes[0].pitch)])).toEqual([[1, 'B4'], [2, 'C5'], [3, 'A4'], [5, 'C5']]);
+    expect(() => parsePart('r:8t B4 C5:4 |', 'R', 'A4', 2)).toThrow('a triplet that does not fill a beat or half a beat');
+    // A note tied on to the next group is one note, its written parts kept.
+    const tied = parsePart('A4:8t B4 C5~ C5 B4 A4 |', 'R', 'A4', 2);
+    expect(tied.notes.map((n) => Math.round(n.beats * 3))).toEqual([1, 1, 2, 1, 1]);
+    expect(tied.notes[2].tied!.map((b) => Math.round(b * 3))).toEqual([1, 1]);
+    // Thirds added up over many bars still land exactly on the bar line.
+    const long = parsePart('A4:8t B4 C5 '.repeat(2 * 300).replace(/((?:\S+ ){6})/g, '$1| '), 'R', 'A4', 2);
+    expect(long.notes[long.notes.length - 1].at + 1 / 3).toBe(600);
+    expect(long.beats).toBe(600);
     expect(() => parsePart('A4:2t B4 C5 |', 'R', 'A4', 4)).toThrow('only quarters, eighths and sixteenths');
   });
 
@@ -230,6 +241,16 @@ describe('a piece wider than 49 keys', () => {
     expect(smallerText({ ...bass, smaller: { L: { 2: '<B2-2 D3-1>:1', 3: '<B2-2 D3-1>:1' } } }))
       .toBe('On a keyboard of fewer than 61 keys, the left hand plays bars 2 and 3 with their lowest notes an octave higher.');
     expect(smallerText({ ...bass, smaller: { L: { 2: '<B2-2 E3-1>:1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 2 differently.');
+    // Only a bar's lowest notes left out, the rest as written; three bars in a row or more as a range.
+    const octaves: Piece = { ...wide, parts: { ...wide.parts, L: { thumb: 'C3', notes: '<C2-5 C3-1>:1 | <B1-5 B2-1>:1 | <B1-5 B2-1>:1 | <A1-5 A2-1>:2 C3-1 |' } } };
+    expect(smallerText({ ...octaves, smaller: { L: { 2: 'B2:1-1', 3: 'B2:1-1', 4: 'A2:2-1 C3-1' } } }))
+      .toBe('On a keyboard of fewer than 61 keys, the left hand plays bars 2–4 without their lowest notes.');
+    expect(smallerText({ ...octaves, smaller: { L: { 2: 'B2:1-1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 2 without its lowest notes.');
+    // A bar whose only change is the note tied on into it goes as the bar the note starts in.
+    const held: Piece = { ...wide, parts: { ...wide.parts, L: { thumb: 'C3', notes: '<C2-5 C3-1>:1 | <B1-5 B2-1>:1~ | <B1-5 B2-1>:2 C3:2-1 |' } } };
+    expect(smallerText({ ...held, smaller: { L: { 2: 'B2:1-1~', 3: 'B2:2-1 C3:2-1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bars 2 and 3 without their lowest notes.');
+    // Leaving out a note above one kept is not "the lowest".
+    expect(smallerText({ ...octaves, smaller: { L: { 4: 'A1:2-1 C3-1' } } })).toBe('On a keyboard of fewer than 61 keys, the left hand plays bar 4 differently.');
     expect(pieceProblems({ ...wide, smaller: undefined })).toEqual(['it needs 61 keys, more than 49']);
   });
 });
@@ -315,5 +336,29 @@ describe('the pieces', () => {
     expect(joy.steps[pin.to].detail).toBe('Bar 16');
     expect(joy.expression!.dynamics.map((d) => d.mark)).toEqual(['f', 'mp', 'f']);
     expect(pieceById('joy-to-the-world')!.source.licence).toBe('Public domain');
+  });
+
+  it('are public domain or CC BY, but for the Moonlight Sonata, CC BY-SA, credited with a link to its terms', () => {
+    const shared = PIECES.filter((p) => p.source.licence !== 'Public domain' && !p.source.licence.startsWith('CC BY '));
+    expect(shared.map((p) => [p.id, p.source.licence, p.source.credit])).toEqual([['moonlight-1', 'CC BY-SA 2.5', 'Stewart Holmes']]);
+    expect(LICENCE_URLS['CC BY-SA 2.5']).toBe('https://creativecommons.org/licenses/by-sa/2.5/');
+    expect(LICENCE_URLS['Public domain']).toBeUndefined();
+  });
+
+  it('play the Moonlight Sonata\'s first movement as written on 61 keys, and without its bass\'s lowest notes on 49', () => {
+    const moon = pieceById('moonlight-1')!;
+    const right = writtenParts(moon).R!, left = writtenParts(moon).L!;
+    expect([Math.round(right.beats / 4), Math.round(left.beats / 4)]).toEqual([69, 69]);
+    expect(pieceKeys(moon)).toBe(61);
+    // Bar 35's top note, D sharp, an octave lower.
+    expect(right.notes.filter((n) => n.bar === 35).map((n) => pitchName(n.notes[0].pitch)).slice(-3)).toEqual(['B♯5', 'A5', 'D♯5']);
+    // The tune goes into the bass clef and back: in bars 37 to 41, then 63 and 65.
+    expect(right.clefs!.map((c) => `${c.clef}@${Math.floor(c.at / 4 + 1e-6) + 1}`)).toEqual(['bass@37', 'treble@42', 'bass@63', 'treble@64', 'bass@65']);
+    // Bar 29 starts its triplets with a rest; bar 63 ties one over the beat.
+    expect(right.notes.find((n) => n.bar === 29 && n.voice === 2)!.at % 4).toBeCloseTo(1 / 3);
+    expect(right.notes.find((n) => n.bar === 63 && n.tied)!.tied!.map((b) => Math.round(b * 3))).toEqual([1, 1]);
+    const low = (keys: number) => Math.min(...pieceMusic(moon, 'L', keys).steps.flatMap((s) => s.expect.map((n) => n.midi)));
+    expect([low(49), low(61)]).toEqual([36, 29]);                                  // C2 (B sharp 1), and F1
+    expect(smallerText(moon)).toBe('On a keyboard of fewer than 61 keys, the left hand plays bars 2–4, 7, 8, 12–21, 23, 27–41, 44, 45, 50, 55, 58, 59, 63 and 65 without their lowest notes.');
   });
 });

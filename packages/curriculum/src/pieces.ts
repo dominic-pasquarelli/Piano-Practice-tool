@@ -13,11 +13,21 @@ export interface PieceSource {
   /** The edition the notes were taken from, or how the tune was set. */
   from: string;
   url?: string;
-  /** Public domain, or Creative Commons Attribution (the credit is shown with the piece). */
-  licence: 'Public domain' | 'CC BY 3.0' | 'CC BY 4.0';
-  /** Who to credit, for a CC BY edition. */
+  /**
+   * Public domain, or Creative Commons Attribution (the credit is shown with the piece). One piece, the Moonlight
+   * Sonata's first movement, is CC BY-SA, by the owner's leave: it is kept in a file of its own, under that licence.
+   */
+  licence: 'Public domain' | 'CC BY 3.0' | 'CC BY 4.0' | 'CC BY-SA 2.5';
+  /** Who to credit, for a Creative Commons edition. */
   credit?: string;
 }
+
+/** Where a Creative Commons licence's terms are, to link with its credit; none for the public domain. */
+export const LICENCE_URLS: Partial<Record<PieceSource['licence'], string>> = {
+  'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'CC BY-SA 2.5': 'https://creativecommons.org/licenses/by-sa/2.5/',
+};
 
 /** One hand's part, in `parsePart`'s notation, and the note under its thumb at the start. */
 export interface PiecePart {
@@ -105,6 +115,11 @@ export interface WrittenPart {
 }
 
 const EPS = 1e-9;
+/**
+ * Positions in beats are kept on a grid of 1/192 beat, which every length the notation writes falls on (a sixth of a
+ * beat in a triplet, a dotted eighth), so thirds added up over a long piece land exactly where whole beats do.
+ */
+const snap = (beats: number): number => Math.round(beats * 192) / 192;
 /** LilyPond's lengths: 1 a whole note, 4 a quarter, 16 a sixteenth; a dot after it adds half. */
 const LENGTH: Record<string, number> = { 1: 4, 2: 2, 4: 1, 8: 0.5, 16: 0.25 };
 /**
@@ -159,8 +174,9 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  * length and the same bar lines. A tie cannot cross into or out of them. Fingers follow one hand position: the lower
  * voice starts from the position the upper started from, and after them the position is the upper voice's.
  *
- * Triplets (`:4t`, `:8t`, `:16t`: three in the time of two) come in groups that fill a beat or half a beat, with
- * no rest or tie in them: `A4:8t B4 C5 D5:4`.
+ * Triplets (`:4t`, `:8t`, `:16t`: three in the time of two) come in groups that fill a beat or half a beat:
+ * `A4:8t B4 C5 D5:4`. A rest can take a note's place (`r:8t B4 C5`), and a note can be tied on to the next group
+ * (`A4:8t B4 C5~ C5 B4 A4`).
  *
  * With an upbeat (`pickup` beats), the first bar line comes after it, and the last bar may be short by as much, as
  * printed music does.
@@ -186,6 +202,12 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   const barLong = (): number => (bar === 0 ? pickup : barLength);
   const fingerAt = (step: number): number => (hand === 'R' ? 1 + step - thumbStep : 1 + thumbStep - step);
   const moveTo = (step: number, finger: number): void => { thumbStep = hand === 'R' ? step - (finger - 1) : step + (finger - 1); };
+  // On past a note or rest: a triplet starts at its first, and ends when its group fills a whole number of half beats.
+  const advance = (inTriplet: boolean): void => {
+    if (inTriplet) triplet ??= at;
+    at = snap(at + length);
+    if (triplet != null && Math.abs(2 * (at - triplet) - Math.round(2 * (at - triplet))) < EPS) triplet = null;
+  };
 
   const tokens = text.match(TOKEN) ?? [];
   // The last bar: whole, or with an upbeat, short by the upbeat's length.
@@ -287,11 +309,10 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
     }
     if (marks.ornament && tied) throw new Error(`${where()}: an ornament on the second half of a tie`);
     if (marks.pedal && tied) throw new Error(`${where()}: the pedal on the second half of a tie`);
-    if (inTriplet && (head === 'r' || tie || tied)) throw new Error(`${where()}: a rest or tie in a triplet is not written yet`);
     if (head === 'r') {
       if (tied) throw new Error(`${where()}: a tie runs into a rest`);
       if (finger || tie || Object.keys(marks).length) throw new Error(`${where()}: a rest takes no finger or marks`);
-      at += length;
+      advance(inTriplet);
       continue;
     }
 
@@ -320,14 +341,12 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
       const prev = out[out.length - 1];
       if (prev.notes.map((n) => n.midi).join() !== notes.map((n) => n.midi).join()) throw new Error(`${where()}: a tie joins different notes`);
       prev.tied = [...(prev.tied ?? [prev.beats]), length];
-      prev.beats += length;
+      prev.beats = snap(prev.beats + length);
     } else {
       out.push({ at, beats: length, bar, notes, marks, ...(voice ? { voice } : {}) });
     }
     tied = tie;
-    if (inTriplet) triplet ??= at;
-    at += length;
-    if (triplet != null && Math.abs(2 * (at - triplet) - Math.round(2 * (at - triplet))) < EPS) triplet = null;
+    advance(inTriplet);
   }
   if (triplet != null) throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
   if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
@@ -413,10 +432,24 @@ export const pieceKeys = (p: Piece): number => keysOf(writtenParts(p));
 /** Whether a piece is played with its bars for a smaller keyboard on a keyboard of `keys` keys: fewer than it spans. */
 export const playedSmaller = (p: Piece, keys: number): boolean => !!p.smaller && pieceKeys(p) > keys;
 
+/** Bars as a list, three or more in a row as a range: "bars 2–4, 7 and 9", "bar 12". */
+function barList(bars: number[]): string {
+  const runs: number[][] = [];
+  for (const b of bars) {
+    const run = runs[runs.length - 1];
+    if (run && b === run[run.length - 1] + 1) run.push(b);
+    else runs.push([b]);
+  }
+  const items = runs.flatMap((r) => (r.length >= 3 ? [`${r[0]}–${r[r.length - 1]}`] : r.map(String)));
+  const word = bars.length > 1 ? 'bars' : 'bar';
+  return `${word} ${items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]}`;
+}
+
 /**
  * What a smaller keyboard changes, in words, or null: "On a keyboard of fewer than 61 keys, the left hand plays bars
  * 28 and 38 an octave higher." Each bar moved by whole octaves is said so, or its lowest or highest notes alone ("bars
- * 18 and 22 with their lowest notes an octave higher"); any other change is "differently".
+ * 18 and 22 with their lowest notes an octave higher"), or played without its lowest notes, the rest as written;
+ * any other change is "differently". A bar that changes only a note tied on from the bar before goes as that bar does.
  */
 export function smallerText(p: Piece): string | null {
   if (!p.smaller) return null;
@@ -432,9 +465,17 @@ export function smallerText(p: Piece): string | null {
       const notes = (w: WrittenPart) => w.notes.filter((n) => n.bar === b).flatMap((n) => n.notes.map((m) => ({ at: n.at, beats: n.beats, midi: m.midi })))
         .sort((p, q) => p.at - q.at || p.midi - q.midi);
       const x = notes(as[h]!), y = notes(small[h]!);
+      // Some notes left out, each below every one kept, and the rest as written.
+      const same = (n: typeof x[number], m: typeof x[number]): boolean => Math.abs(n.at - m.at) < EPS && Math.abs(n.beats - m.beats) < EPS && n.midi === m.midi;
+      if (y.length && y.length < x.length && y.every((n) => x.some((m) => same(n, m)))) {
+        const gone = x.filter((m) => !y.some((n) => same(n, m)));
+        return gone.length === x.length - y.length && Math.max(...gone.map((n) => n.midi)) < Math.min(...y.map((n) => n.midi)) ? 'without their lowest notes' : null;
+      }
       if (x.length !== y.length || x.some((n, k) => y[k].at !== n.at || y[k].beats !== n.beats || (y[k].midi - n.midi) % 12 !== 0)) return null;
       const moved = x.map((n, k) => y[k].midi - n.midi), d = moved.find((m) => m !== 0) ?? 0;
-      if (!d || moved.some((m) => m !== 0 && m !== d)) return null;
+      // No note struck in it changed: only a note tied on from the bar before, said with that bar.
+      if (!d) return '';
+      if (moved.some((m) => m !== 0 && m !== d)) return null;
       const octaves = `${Math.abs(d) === 12 ? 'an octave' : `${Math.abs(d / 12)} octaves`} ${d > 0 ? 'higher' : 'lower'}`;
       if (moved.every((m) => m === d)) return octaves;
       const kept = x.filter((_, k) => !moved[k]).map((n) => n.midi), shifted = x.filter((_, k) => moved[k]).map((n) => n.midi);
@@ -442,10 +483,9 @@ export function smallerText(p: Piece): string | null {
       if (Math.min(...shifted) > Math.max(...kept)) return `with their highest notes ${octaves}`;
       return null;
     };
-    const kinds = new Set(bars.map(shift));
+    const kinds = new Set(bars.map(shift).filter((k) => k !== ''));
     const how = kinds.size !== 1 || [...kinds][0] == null ? 'differently' : [...kinds][0]!.replace('their', bars.length > 1 ? 'their' : 'its');
-    const list = bars.length > 1 ? `bars ${bars.slice(0, -1).join(', ')} and ${bars[bars.length - 1]}` : `bar ${bars[0]}`;
-    return [`the ${h === 'R' ? 'right' : 'left'} hand plays ${list} ${how}`];
+    return [`the ${h === 'R' ? 'right' : 'left'} hand plays ${barList(bars)} ${how}`];
   });
   return `On a keyboard of fewer than ${pieceKeys(p)} keys, ${said.join(', and ')}.`;
 }
@@ -602,13 +642,13 @@ export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B', keys = SMALL_KEYS): 
  * What is wrong with a piece, if anything: parts it cannot read, parts of different lengths or of part bars, hands
  * together with a part missing or both hands on one key at once, more keys than 49 (or than 61 as written, with bars
  * for a smaller keyboard to play instead), slurs or hairpins left open, the pedal pressed while down or let up while
- * up, and a CC BY source with no one to credit.
+ * up, and a Creative Commons source with no one to credit.
  * A piece with bars for a smaller keyboard is checked both ways.
  */
 export function pieceProblems(p: Piece): string[] {
   const problems = partsProblems(p, false);
   if (p.smaller) problems.push(...partsProblems(p, true).map((x) => `for ${SMALL_KEYS} keys: ${x}`));
-  if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a CC BY source needs a credit and a link');
+  if (p.source.licence !== 'Public domain' && !(p.source.credit && p.source.url)) problems.push('a Creative Commons source needs a credit and a link');
   return problems;
 }
 

@@ -1,10 +1,12 @@
+import { MOONLIGHT } from './moonlight';
 import type { DrillTemplate } from './recipes';
 import { type Piece, pieceHands } from './pieces';
 
 /**
  * The pieces, as data: each opens when the test of its stage is passed. Notation: see `parsePart`. Stages 0 to 3
  * have folk tunes and famous themes set for the stage (each hand in the positions and shapes it has learned);
- * real pieces as their composers wrote them come later. Every source is public domain, or CC BY with its credit.
+ * real pieces as their composers wrote them come later. Every source is public domain, or CC BY with its credit;
+ * the one CC BY-SA piece, the Moonlight Sonata's first movement, is in a file of its own under that licence.
  */
 
 const TRADITIONAL = (tune: string): Piece['source'] => ({ from: `${tune}; set for this app`, licence: 'Public domain' });
@@ -790,6 +792,7 @@ export const PIECES: Piece[] = [
       'The pedal, on a line of its own in the edition, goes with the right hand: it is asked for with the right hand alone and hands together. Each lift, printed a thirty-second note before the bar line, comes with the next bar\'s first note.',
     ],
   },
+  MOONLIGHT,
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

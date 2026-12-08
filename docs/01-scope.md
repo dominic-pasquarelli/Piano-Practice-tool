@@ -20,7 +20,8 @@ with fingering that does not have to be unlearned later.
 ## Non-goals (for now)
 
 - A large song library, or loading your own sheet music or MIDI files. Pieces are a small set, chosen for each stage and
-  checked against it (public domain, or CC BY with a credit).
+  checked against it (public domain, or CC BY with a credit; the Moonlight Sonata alone is CC BY-SA, by the owner's
+  leave, in a file of its own).
 - Sight reading as a course of its own. Notation is shown alongside every prompt so it becomes familiar; the sight-reading
   drills are short, made-up tunes at each stage's level, not graded reading exams.
 - Accounts, cloud sync, social features.

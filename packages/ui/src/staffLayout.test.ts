@@ -125,6 +125,27 @@ describe('staffLayout', () => {
     expect(mixed.tuplets).toEqual([{ hand: 'R', steps: [0, 1] }]);
   });
 
+  it('starts a triplet group with the rest that takes its first note\'s place', () => {
+    const third = 1 / 3;
+    // 2/4: right hand (rest) B C, then A B C as a triplet; left hand two quarters.
+    const steps = [step(third, note(48, 'L', 1)), step(third, note(71)), step(third, note(72)),
+      step(third, note(69), note(43, 'L', 1)), step(third, note(71)), step(third, note(72))];
+    const l = staffLayout(steps, { top: 2, bottom: 4 });
+    expect(l.tuplets).toEqual([{ hand: 'R', steps: [1, 2] }, { hand: 'R', steps: [3, 4, 5] }]);
+    expect(l.rests).toEqual([{ hand: 'R', col: 0, beats: expect.closeTo(third), step: 0 }]);
+  });
+
+  it('ends a triplet group at a tie on to the next, and starts the next with the part tied on', () => {
+    const third = 1 / 3;
+    // 2/4: right hand A B C, C tied on to the next beat's first third, then B A; left hand two quarters (the second
+    // a step of its own, at the tied part).
+    const steps = [step(third, note(69), note(48, 'L', 1)), step(third, note(71)), step(third, { ...note(72, 'R', 2 * third), tied: [third, third] }),
+      step(third, note(43, 'L', 1)), step(third, note(71)), step(third, note(69))];
+    const l = staffLayout(steps, { top: 2, bottom: 4 });
+    expect(l.tuplets).toEqual([{ hand: 'R', steps: [0, 1, 2] }, { hand: 'R', steps: [4, 5] }]);
+    expect(l.parts.filter((p) => p.step === 2).map((p) => [p.beats, p.tiedFrom])).toEqual([[expect.closeTo(third), undefined], [expect.closeTo(third), 2]]);
+  });
+
   it('with a pickup, puts the first bar line after it and counts beats from there', () => {
     // 3/4 with a quarter before the first bar line: the bars start at beats 1 and 4 (columns 1 and 4).
     const l = staffLayout(line(1, 1, 1, 1, 1, 0.5, 0.5), { top: 3, bottom: 4 }, 1);

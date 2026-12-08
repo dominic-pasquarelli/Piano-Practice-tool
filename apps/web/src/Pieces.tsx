@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { type HandChoice, PIECES, type Piece, STAGES, drillById, ornamentText, pieceDrillId, pieceHands, skillOf, smallerText } from '@ppt/curriculum';
+import { type HandChoice, LICENCE_URLS, PIECES, type Piece, STAGES, drillById, ornamentText, pieceDrillId, pieceHands, skillOf, smallerText } from '@ppt/curriculum';
 import { stagePassed } from '@ppt/gates';
 import type { Mastery } from '@ppt/progress';
 import { noteName, parseNote } from '@ppt/theory';
@@ -50,7 +50,8 @@ export function Pieces({ onOpen }: { onOpen: (skill: string) => void }): ReactEl
           {PIECES.map((p) => (
             <li key={p.id}>
               <b>{p.title}</b>: {p.source.from}{p.source.url ? <> (<a href={p.source.url} target="_blank" rel="noreferrer">source</a>)</> : null}.
-              {' '}{p.source.licence}{p.source.credit ? `, ${p.source.credit}` : ''}.
+              {' '}{LICENCE_URLS[p.source.licence] ? <a href={LICENCE_URLS[p.source.licence]} target="_blank" rel="noreferrer">{p.source.licence}</a> : p.source.licence}
+              {p.source.credit ? `, ${p.source.credit}` : ''}.
             </li>
           ))}
         </ul>

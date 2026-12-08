@@ -219,9 +219,8 @@ interface State {
   music: LyMusic;
   /** Inside `\transpose`: how far every pitch moves, in letters and in half steps. */
   shift?: { letters: number; semitones: number };
-  /** The clef the staff is drawn in at the last note, and one it changes to before the next. */
-  clef?: LyClef;
-  clefNext?: LyClef;
+  /** Each `\clef` read, where it comes: a staff's, whichever of its voices writes it (`placeClefs`). */
+  clefs: { at: number; clef: LyClef }[];
 }
 
 const stepOf = (p: LyPitch): number => p.octave * 7 + p.letter;
@@ -285,7 +284,6 @@ function emit(st: State, written: LyPitch[], beats: number, spacer = false): voi
     Object.assign(ev.marks, st.pending);
     st.pending = {};
     st.lastNote = ev;
-    if (st.clefNext) { ev.clef = st.clef = st.clefNext; st.clefNext = undefined; }
   }
   st.events.push(ev);
   st.last = ev;
@@ -381,12 +379,10 @@ function command(sc: Scanner, st: State, name: string): void {
       return;
     }
     case 'clef': {
-      // Before the staff's first note, the clef it starts in; after it, a change the next note shows.
       const name = sc.take(/^"([^"]*)"/)?.[1] ?? sc.take(/^[a-zA-Z_^0-9-]+/)?.[0] ?? '';
       const clef = CLEFS[name.replace(/[_^]\d+$/, '')];
-      if (!clef) { notice(st, 'unknown command', `\\clef ${name}`); return; }
-      if (!st.lastNote) st.clef = clef;
-      else st.clefNext = clef === st.clef ? undefined : clef;
+      if (!clef) notice(st, 'unknown command', `\\clef ${name}`);
+      else if (!st.grace) st.clefs.push({ at: st.pos, clef });
       return;
     }
     case 'key': {
@@ -772,7 +768,7 @@ function item(sc: Scanner, st: State): boolean {
  */
 export function readLy(text: string | string[], language: LyLanguage = 'nederlands', settings: string[] = []): LyMusic {
   const music: LyMusic = { time: { top: 4, bottom: 4 }, pickup: 0, events: [], notices: [] };
-  const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music };
+  const st: State = { names: NAMES[language], ref: null, length: 1, pos: 0, scale: 1, grace: false, events: music.events, pending: {}, music, clefs: [] };
   for (const s of settings) item(new Scanner(s), st);
   Object.assign(st, { ref: null, length: 1, pos: 0, events: [], pending: {} });
   music.notices = [];
@@ -784,7 +780,25 @@ export function readLy(text: string | string[], language: LyLanguage = 'nederlan
   }
   music.events = placeGraces(st, st.events);
   while (music.events.length && music.events[music.events.length - 1].spacer) music.events.pop();
+  placeClefs(music.events, st.clefs);
   return music;
+}
+
+/**
+ * Clef changes onto the notes they come before: the staff's, whichever voice writes them, each on the first note
+ * at or after it. A clef before the staff's first note is the one it starts in, and a change to the clef it is
+ * already in is none.
+ */
+function placeClefs(events: LyEvent[], clefs: { at: number; clef: LyClef }[]): void {
+  const notes = events.filter((e) => e.pitches.length && !e.grace).sort((a, b) => a.at - b.at);
+  if (!notes.length) return;
+  let now: LyClef | undefined;
+  for (const { at, clef } of [...clefs].sort((a, b) => a.at - b.at)) {
+    if (at < notes[0].at + EPS) { now = clef; continue; }
+    const note = notes.find((n) => n.at > at - EPS);
+    if (!note || clef === now) continue;
+    note.clef = now = clef;
+  }
 }
 
 /** The note names a .ly file is written in: `\language "english"`, or `\include "english.ly"` as older files have it. */
