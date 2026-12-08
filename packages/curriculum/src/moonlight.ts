@@ -24,7 +24,7 @@ export const MOONLIGHT: Piece = {
           + ' << r:2 r:4 G#4:8.-5\\p G#4:16-5 // E3:8t-1 G#3-2 C#4-4 G#3-1 C#4-3 E4-4 G#3-1 C#4-2 E4-3 G#3-1 C#4-2 E4-3 >> |'   // 5
           + ' << G#4:2.-5 G#4:8.-5 G#4:16-5 // G#3:8t-1 D#4-3 F#4-4 G#3-1 D#4-3 F#4-4 G#3-1 D#4-3 F#4-4 G#3-1 D#4-3 F#4-4 >> |'
           + ' << G#4:2-5 A4-5 // G#3:8t-1 C#4-2 E4-3 G#3-1 C#4-2 E4-3 A3-1 C#4-2 F#4-4 A3-1 C#4-2 F#4-4 >> |'
-          + ' << G#4:2-4 F#4:4-4 B4-5 // G#3:8t-1 B3-2 E4-3 G#3-1 B3-2 E4-3 A3-1 B3-2 D#4-3 A3-1 B3-1 D#4-3 >> |'
+          + ' << G#4:2-4 F#4:4-4 B4-5 // G#3:8t-1 B3-2 E4-3 G#3-1 B3-2 E4-3 A3-1 B3-2 D#4-3 A3-1 B3-2 D#4-3 >> |'
           + ' << E4:8-3 r:8 r:4 r:2 // G#3:8t-1 B3-2 E4-4 G#3-1 B3-2 E4-4 G#3-1 B3-2 E4-4 G#3-1 B3-2 E4-4 >> |'   // 9
           + ' << r:2 r:4 G4:8.-5 G4:16-5 // G3:8t-1 B3-2 E4-5 G3-1 B3-2 E4-5 G3-1 B3-2 E4-4 G3-1 B3-2 E4-4 >> |'
           + ' << G4:2.-5 G4:8.-5 G4:16-5 // G3:8t-1 B3-2 F4-4 G3-1 B3-2 F4-4 G3-1 B3-2 F4-4 G3-1 B3-2 F4-4 >> |'
@@ -163,6 +163,7 @@ export const MOONLIGHT: Piece = {
     'The pp marks are shown as p, the softest mark here, and the words cresc. and decresc. and the phrase marks are left out.',
     'The pause over the last chord is not shown.',
     'In bars 9, 46 and 60 the tune\'s first note is shown as an eighth, not a quarter: the triplets strike its key again before the quarter is out, and one key cannot be held and struck at once.',
+    'In bar 8 the right hand\'s last B takes finger 2, as in the beat before; the edition\'s 1 looks like a misprint.',
     'Where the edition changes finger on a held note, one finger is shown: the first, or the second where the notes under the held one need the first.',
   ],
 };
