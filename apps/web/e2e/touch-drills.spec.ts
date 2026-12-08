@@ -6,7 +6,7 @@ test.describe('Touch drills', () => {
   test('a scale legato up and staccato down: the marks on the staff, then judged from the keys', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Scale: legato up, staccato down').click();
+    await app.openDrill('Scale: legato up, staccato down');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: C 4 \(slur begins\), D 4, .*C 5 \(slur ends\), B 4 staccato, .*D 4 staccato, C 4\./);
     await expect(staff.locator('path.slur')).toHaveCount(1);
@@ -25,7 +25,7 @@ test.describe('Touch drills', () => {
   test('a scale in threes, both hands: an accent on the first of each three, heard in each hand', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Scale in threes, accented').click();
+    await app.openDrill('Scale in threes, accented');
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: chord C 3 C 4 \(both hands accented\) \(slur begins\), chord D 3 D 4, /);
@@ -47,7 +47,7 @@ test.describe('Touch drills', () => {
   test('a scale with a crescendo up and a diminuendo down: louder to the top and softer back, or told to', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Scale: crescendo up, diminuendo down').click();
+    await app.openDrill('Scale: crescendo up, diminuendo down');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: piano C 4, D 4 \(crescendo begins\), .*B 4 \(crescendo ends\), forte C 5, B 4 \(diminuendo begins\), .*D 4 \(diminuendo ends\), piano C 4\./);
     await expect(staff.locator('path.hairpin')).toHaveCount(2);
@@ -70,7 +70,7 @@ test.describe('Touch drills', () => {
   test('a five-finger pattern, both hands, forte up and piano down: each half under its own slur', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Five-finger pattern: forte up, piano down').click();
+    await app.openDrill('Five-finger pattern: forte up, piano down');
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: forte chord C 3 C 4 \(slur begins\), .*chord G 3 G 4 \(slur ends\), piano chord F 3 F 4 \(slur begins\), .*chord C 3 C 4 \(slur ends\)\./);
@@ -92,7 +92,7 @@ test.describe('Touch drills', () => {
   test('broken chords in the left hand: each chord under its own slur, its root accented', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Broken chords, roots accented: I – IV – V – I').click();
+    await app.openDrill('Broken chords, roots accented: I – IV – V – I');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: C 3 accented \(slur begins\), G 3, C 4, G 3 \(slur ends\), F 2 accented \(slur begins\), /);
     await expect(staff.locator('path.slur')).toHaveCount(4);
@@ -109,7 +109,7 @@ test.describe('Touch drills', () => {
   test('legato pedal on I – IV – V – I: the line under the staff, and the pedal judged from the keyboard\'s CC 64', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('I – IV – V – I with legato pedal').click();
+    await app.openDrill('I – IV – V – I with legato pedal');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /: chord [^,]+ \(pedal down\), chord [^,]+ \(pedal changed\), chord [^,]+ \(pedal changed\), chord [^,]+ \(pedal changed\)\./);
     await expect(staff.locator('text.ped')).toHaveText(['Ped.']);
@@ -137,7 +137,7 @@ test.describe('Touch drills', () => {
   test('a two-octave swell over two pages: the diminuendo drawn open where the page turns, and played as one', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Two-octave scale: crescendo up, diminuendo down').click();
+    await app.openDrill('Two-octave scale: crescendo up, diminuendo down');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /Steps 1 to 16 of 29: piano C 4, D 4 \(crescendo begins\), .*B 5 \(crescendo ends\), forte C 6, B 5 \(diminuendo begins\)\./);
     // The crescendo is whole on this page, closed at its start; the diminuendo runs on, so it is two open lines.

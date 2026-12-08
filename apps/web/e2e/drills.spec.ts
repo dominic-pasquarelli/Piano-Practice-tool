@@ -6,7 +6,7 @@ test.describe('Curriculum drills', () => {
   test.beforeEach(async ({ app }) => { await app.screen('Practice'); });
 
   test('finding notes hides the keys and the staff, whatever the mode', async ({ app, page }) => {
-    await app.drill('Find the notes').click();
+    await app.openDrill('Find the notes');
     await expect(page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Wait' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.kb .key.target')).toHaveCount(0);
     await expect(page.locator('.staff')).toHaveCount(0);
@@ -16,7 +16,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('left-hand roots switch to the left hand and play F2 to C3', async ({ app, page }) => {
-    await app.drill('Left-hand roots: I – IV – V – I').click();
+    await app.openDrill('Left-hand roots: I – IV – V – I');
     await expect(page.locator('.hand.idle')).toHaveCount(1);       // right hand rests
     await expect(app.key(48)).toHaveClass(/target/);
     await expect(app.key(48).locator('.fg')).toHaveText('5');
@@ -25,7 +25,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('ii7 – V7 – Imaj7 asks for four-note chords', async ({ app }) => {
-    await app.drill('ii7 – V7 – Imaj7').click();
+    await app.openDrill('ii7 – V7 – Imaj7');
     const steps: [string, number[]][] = [['Dm7/C', [60, 62, 65, 69]], ['G7/B', [59, 62, 65, 67]], ['Cmaj7/B', [59, 60, 64, 67]]];
     for (const [name, chord] of steps) {
       await expect(app.prompt).toHaveText(name);
@@ -35,7 +35,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('chord kinds on one root: each a half step lower in one note, the diminished 7th spelled with B♭♭', async ({ app, page }) => {
-    await app.drill('Major 7th down to diminished 7th').click();
+    await app.openDrill('Major 7th down to diminished 7th');
     const steps: [string, number[]][] = [['Cmaj7', [60, 64, 67, 71]], ['C7', [60, 64, 67, 70]], ['Cm7', [60, 63, 67, 70]], ['Cm7♭5', [60, 63, 66, 70]], ['C°7', [60, 63, 66, 69]]];
     for (const [i, [name, chord]] of steps.entries()) {
       await expect(app.prompt).toHaveText(name);
@@ -46,7 +46,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('harmonic minor in D♭ is spelled as C♯ minor with B♯', async ({ app, page }) => {
-    await app.drill('Harmonic minor scale, up').click();
+    await app.openDrill('Harmonic minor scale, up');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
     await expect(app.prompt).toHaveText('C♯');
     await expect(page.locator('.strip .chip').nth(6)).toContainText('B♯');
@@ -58,7 +58,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('a minor progression in D♭ plays C♯ minor with a G♯ major dominant', async ({ app, page }) => {
-    await app.drill('i – iv – V – i (minor)').click();
+    await app.openDrill('i – iv – V – i (minor)');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
     await expect(page.locator('.eyebrow .as-written')).toHaveText('i – iv – V – i in C♯ minor');   // keeps its case
     await expect(page.locator('.strip .chip b')).toHaveText(['C♯m', 'F♯m/C♯', 'G♯/B♯', 'C♯m']);
@@ -69,7 +69,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('left-hand roots in A minor play A2 D3 E3 A2', async ({ app, page }) => {
-    await app.drill('Left-hand roots: i – iv – V – i (minor)').click();
+    await app.openDrill('Left-hand roots: i – iv – V – i (minor)');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     await expect(page.locator('.eyebrow .as-written')).toHaveText('Bass roots: i – iv – V – i in A minor');
     await expect(page.locator('.strip .chip b')).toHaveText(['Am', 'Dm', 'E', 'Am']);
@@ -78,7 +78,7 @@ test.describe('Curriculum drills', () => {
   });
 
   test('both-hands lines show left-hand fingers under the bass staff', async ({ app, page }) => {
-    await app.drill('Major scale, up').click();
+    await app.openDrill('Major scale, up');
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();
     await expect(page.locator('.staff .h-R text.lab')).toHaveCount(8);
     await expect(page.locator('.staff .h-L text.lab').first()).toHaveText('5');

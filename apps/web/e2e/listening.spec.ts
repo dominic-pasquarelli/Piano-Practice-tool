@@ -23,7 +23,7 @@ async function oneItemTest(page: import('@playwright/test').Page, item: object, 
 test.describe('Listening', () => {
   test('major or minor: each answer is marked, and a round is saved like a run of a drill', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Major or minor? (by ear)').click();
+    await app.openDrill('Major or minor? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('Major or minor?');
     await expect(page.locator('.ear-dots li')).toHaveCount(6);
     await expect(page.getByRole('group', { name: 'Show' })).toHaveCount(0);       // nothing to show or hide: it is heard
@@ -46,7 +46,7 @@ test.describe('Listening', () => {
 
   test('play it back: the tune is shown on the keys after a miss, and the drill sits on the skill map as a listening skill', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Play it back: 3 notes').click();
+    await app.openDrill('Play it back: 3 notes');
     await expect(page.locator('.ear-heading')).toHaveText('Play it back');
     await expect(page.locator('.ear-what')).toContainText('it starts on the key note, C');
     await page.clock.install();
@@ -84,7 +84,7 @@ test.describe('Listening', () => {
 
   test('I – IV – I or I – V – I: the middle chord is named, and a miss shows what it was', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('I – IV – I or I – V – I? (by ear)').click();
+    await app.openDrill('I – IV – I or I – V – I? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('Which chord?');
     await expect(page.locator('.ear-chords li')).toHaveText(['I', '?', 'I']);
     await expect(page.getByRole('group', { name: 'Hand' })).toHaveCount(0);
@@ -104,7 +104,7 @@ test.describe('Listening', () => {
   test('i – iv – i or i – V – i: D♭ is heard as C♯ minor, and the tip explains the major V', async ({ app, page }) => {
     await page.clock.install();
     await app.screen('Practice');
-    await app.drill('i – iv – i or i – V – i? (minor, by ear)').click();
+    await app.openDrill('i – iv – i or i – V – i? (minor, by ear)');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D♭' }).click();
     await expect(page.locator('.ear-what')).toHaveText('Three chords in C♯ minor, played twice: i, then iv or V, then i again. Which is the middle one?');
     await expect(page.locator('.ear-chords li')).toHaveText(['i', '?', 'i']);
@@ -145,7 +145,7 @@ test.describe('Listening', () => {
 
   test('minor or major 3rd: named with buttons, the two notes shown on the keys after, half right by always saying minor', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Minor or major 3rd? (by ear)').click();
+    await app.openDrill('Minor or major 3rd? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('Which interval?');
     await expect(page.locator('.ear-what')).toHaveText('Two notes, one after the other going up or down. Is it a minor 3rd or a major 3rd?');
     await expect(page.locator('.ear-dots li')).toHaveCount(8);
@@ -194,7 +194,7 @@ test.describe('Listening', () => {
     const play = async (...midis: number[]) => { for (const m of midis) { await sendMidi(page, [0x90, m, 100]); await sendMidi(page, [0x80, m, 0]); } };
     // Practice: C up to E is a major 3rd up, whatever was heard.
     await app.screen('Practice');
-    await app.drill('Minor or major 3rd? (by ear)').click();
+    await app.openDrill('Minor or major 3rd? (by ear)');
     await expect(page.locator('.ear-play')).toContainText('Or play it back on the keys, from any note');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.locator('.ear-status')).toHaveText('Minor 3rd or major 3rd?', { timeout: 5000 });
@@ -220,7 +220,7 @@ test.describe('Listening', () => {
 
   test('which seventh chord: named with buttons, its notes shown on the keys after, a quarter right by always saying major 7th', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Which seventh chord? (by ear)').click();
+    await app.openDrill('Which seventh chord? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('What kind of chord?');
     await expect(page.locator('.ear-what')).toHaveText('A chord, its notes played together once, with its root at the bottom. Name it: major 7th, minor 7th, dominant 7th or half-diminished 7th.');
     const answers = page.getByRole('group', { name: 'Your answer' });
@@ -285,7 +285,7 @@ test.describe('Listening', () => {
     await fakeMidi(page);
     await page.clock.install();
     await app.screen('Practice');
-    await app.drill('Clap back a rhythm (by ear)').click();
+    await app.openDrill('Clap back a rhythm (by ear)');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'G', exact: true }).click();
     await expect(page.locator('.ear .eyebrow')).toContainText('Clap back a rhythm · By ear · tap two bars back on any key');
     await expect(page.locator('.ear-heading')).toHaveText('Clap it back');
@@ -318,7 +318,7 @@ test.describe('Listening', () => {
 test.describe('Hearing how a tune is played', () => {
   test('stage 2: one thing a question, loud or soft or smooth or detached, and a miss says what to listen for', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Loud or soft? Smooth or detached? (by ear)').click();
+    await app.openDrill('Loud or soft? Smooth or detached? (by ear)');
     await expect(page.locator('.ear-dots li')).toHaveCount(6);
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     const asked = { dynamics: 0, articulation: 0 };
@@ -344,7 +344,7 @@ test.describe('Hearing how a tune is played', () => {
 
   test('stage 4: how loud and how the notes join, both answered before it is marked', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('How loud, and smooth or detached? (by ear)').click();
+    await app.openDrill('How loud, and smooth or detached? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('How was it played?');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     const dynamics = page.getByRole('group', { name: 'Dynamics: how loud' }), joining = page.getByRole('group', { name: 'Articulation: how the notes join' });
@@ -366,7 +366,7 @@ test.describe('Hearing how a tune is played', () => {
   test('stage 6: one of those, then the tempo, which the timing of the notes bears out', async ({ app, page }) => {
     await recordSound(page);
     await app.screen('Practice');
-    await app.drill('Getting slower or faster? (by ear)').click();
+    await app.openDrill('Getting slower or faster? (by ear)');
     await expect(page.locator('.ear-heading')).toHaveText('How was it played?');
     const tempo = page.getByRole('group', { name: 'Tempo: how fast' }), loudness = page.getByRole('group', { name: 'Dynamics: how loud' });
     /** When each note of the question starts, on the audio clock, from the notes started since `from`. */

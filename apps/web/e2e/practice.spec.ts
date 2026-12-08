@@ -32,8 +32,27 @@ test.describe('Practice screen', () => {
     await expect(dot).toHaveClass(/learning/);
   });
 
-  test('plays a C major scale from the computer keyboard', async ({ app }) => {
+  test('the drill library folds by stage, with the open drill\'s stage unfolded', async ({ app, page }) => {
+    const stage = (n: RegExp) => page.locator('.library .disclosure-head button').filter({ hasText: n });
+    await expect(stage(/^5 · Progressions/)).toHaveAttribute('aria-expanded', 'true');
+    await expect(stage(/^2 · Scales/)).toHaveAttribute('aria-expanded', 'false');
+    await expect(app.drill('Major scale, up')).toBeHidden();
+    // Each heading counts the stage's solid drills in this key.
+    await expect(stage(/^2 · Scales/)).toContainText(/0\/\d+/);
+
+    await stage(/^2 · Scales/).click();
+    await expect(stage(/^2 · Scales/)).toHaveAttribute('aria-expanded', 'true');
     await app.drill('Major scale, up').click();
+    await expect(app.prompt).toHaveText('C');
+    // Space on a focused heading folds it rather than restarting the drill.
+    await stage(/^5 · Progressions/).focus();
+    await page.keyboard.press('Space');
+    await expect(stage(/^5 · Progressions/)).toHaveAttribute('aria-expanded', 'false');
+    await expect(app.drill('I – V – vi – IV')).toBeHidden();
+  });
+
+  test('plays a C major scale from the computer keyboard', async ({ app }) => {
+    await app.openDrill('Major scale, up');
     await expect(app.prompt).toHaveText('C');
     await app.tap('asdfghjk');
     await expect(app.summary).toContainText('8 of 8 steps clean');
@@ -48,7 +67,7 @@ test.describe('Practice screen', () => {
   });
 
   test('Loop repeats the drill and reports the last pass', async ({ app, page }) => {
-    await app.drill('Major five-finger pattern').click();
+    await app.openDrill('Major five-finger pattern');
     await page.getByRole('button', { name: /Loop/ }).click();
     await app.tap('asdfgfdsa');               // C D E F G F E D C
     await expect(app.stats).toContainText('Pass 2 (last: 9/9 clean)');
@@ -56,7 +75,7 @@ test.describe('Practice screen', () => {
   });
 
   test('Both hands shows two staves and two active hands', async ({ app, page }) => {
-    await app.drill('Major scale, up').click();
+    await app.openDrill('Major scale, up');
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'Both' }).click();
     await expect(page.locator('.staff .clef')).toHaveCount(2);
     await expect(page.locator('.hand.idle')).toHaveCount(0);

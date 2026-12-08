@@ -107,8 +107,8 @@ export function Settings(props: SettingsProps): ReactElement {
 
       <section className="card" aria-labelledby="set-goal">
         <h2 id="set-goal" className="eyebrow">Daily goal</h2>
-        <div className="seg" role="group" aria-label="Daily goal">
-          {GOALS.map((m) => <button key={m} aria-pressed={goalMin === m} onClick={() => onGoal(m)}>{m ? `${m} min` : 'Off'}</button>)}
+        <div className="keys" role="group" aria-label="Daily goal">
+          {GOALS.map((m) => <button key={m} className="chipbtn wide" aria-pressed={goalMin === m} onClick={() => onGoal(m)}>{m ? `${m} min` : 'Off'}</button>)}
         </div>
         <p className="hint">Minutes of playing a day. Any day with at least a minute keeps your streak going, goal or not.</p>
       </section>

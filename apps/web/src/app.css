@@ -4,6 +4,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .app { max-width: 1440px; margin: 0 auto; padding: 14px 18px 28px; }
 header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+header .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+/* In a narrow window the tabs scroll sideways rather than push the page wider than the window. */
+header nav.seg { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+header nav.seg button { flex: none; }
 .spacer { flex: 1; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -16,15 +20,18 @@ header h1 { font-size: 15px; margin: 0; font-weight: 600; }
 .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
 .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 main { display: grid; gap: 14px; min-width: 0; }
 .top { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 1100px) { .top { grid-template-columns: 1fr; } }
 
-.library { display: grid; gap: 8px; }
+.library { display: grid; gap: 8px; align-content: start; }
+/* Beside a drill on wide screens the list stays in view and scrolls on its own. */
+@media (min-width: 901px) { .library { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; overscroll-behavior: contain; } }
 .library h2 { margin: 0; font-weight: normal; }
-.library h3 { margin: 8px 0 2px; font-size: 12px; color: var(--muted); font-weight: 600; }
-.library section { display: grid; gap: 2px; }
+.library .stage { display: grid; gap: 2px; }
+.library .stage .disclosure-body:not([hidden]) { display: grid; gap: 2px; }
+.library .stage .disclosure-head { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
 .drill { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-size: 14px; }
 .drill:hover { background: var(--bg); }
 .drill[aria-pressed="true"] { background: var(--rh-soft); color: var(--rh-ink); font-weight: 600; }
@@ -74,9 +81,10 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 .explore-controls { display: grid; gap: 10px; }
 
 .home { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 900px) { .home { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 900px) { .home { grid-template-columns: minmax(0, 1fr); } }
 .home h2 { margin: 2px 0 6px; font-size: 22px; }
-.home-side { display: grid; gap: 14px; }
+.home-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .btn.big { padding: 10px 22px; font-size: 16px; font-weight: 600; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -219,7 +227,7 @@ main:focus-visible { outline: none; }
 .tr-missed { margin: 0; padding-left: 18px; font-size: 14px; }
 
 /* Practice mix on Home. */
-.home-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.home-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
 .practice-mix .pm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .practice-mix .seg button { padding: 6px 12px; }
 .pm-weak-title { font-size: 13px; margin: 14px 0 4px; }

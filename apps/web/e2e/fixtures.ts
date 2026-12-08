@@ -66,6 +66,15 @@ export class App {
     return this.page.locator('button.drill').filter({ hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, (new|learning|solid|stale)$`) });
   }
 
+  /** Open a drill from the Practice library, unfolding its stage first if it is folded. */
+  async openDrill(title: string): Promise<void> {
+    const drill = this.drill(title);
+    if (!(await drill.isVisible())) {
+      await this.page.locator('.library .stage').filter({ has: drill }).locator('.disclosure-head button').click();
+    }
+    await drill.click();
+  }
+
   get prompt(): Locator { return this.page.locator('.prompt .name'); }
   get stats(): Locator { return this.page.locator('.stats'); }
   get summary(): Locator { return this.page.locator('.summary'); }

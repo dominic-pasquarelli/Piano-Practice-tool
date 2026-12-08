@@ -6,7 +6,7 @@ const send = (page: import('@playwright/test').Page, ...bytes: number[]): Promis
 test.describe('Keys and buttons for actions', () => {
   test('N goes to the next drill, and − and + change the tempo', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Major five-finger pattern').click();
+    await app.openDrill('Major five-finger pattern');
     await page.getByRole('group', { name: 'Timing' }).getByRole('button', { name: 'Tempo' }).click();
     await expect(page.locator('.tempo output')).toHaveText('60 bpm');
     await page.keyboard.press('+');

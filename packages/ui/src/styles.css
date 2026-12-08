@@ -252,7 +252,9 @@
 .lit-keys .kb { height: 110px; }
 
 /* Practice calendar (GitHub style). Squares 12px with a 3px gap; a dot in the panel colour marks a reached goal. */
-.pcal { margin: 0; }
+/* If the card is narrower than the calendar it scrolls, opening on the latest weeks (rtl starts at the right). */
+.pcal { margin: 0; min-width: 0; overflow-x: auto; direction: rtl; }
+.pcal > * { direction: ltr; }
 .pcal-grid { display: grid; justify-content: start; grid-template-columns: auto repeat(var(--weeks), 12px); grid-template-rows: auto repeat(7, 12px); gap: 3px;
   overflow-x: auto; padding-bottom: 2px; }
 .pcal-month { grid-row: 1; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -287,3 +289,15 @@
 .trend-band { fill: var(--heat-track); }
 .trend-hit { fill: transparent; }
 .trend-readout { min-height: 1.4em; margin-top: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Disclosure: a heading button that opens and closes the section under it. */
+.disclosure-head { margin: 0; }
+.disclosure-head button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; margin: 0 -6px; border: 0; border-radius: 6px;
+  background: none; color: inherit; font: inherit; text-align: left; }
+.disclosure-head button:hover { background: var(--bg); }
+.disclosure-mark { flex: none; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent currentColor; transition: transform .12s; }
+.disclosure.open .disclosure-mark { transform: rotate(90deg); }
+.disclosure-title { flex: 1; }
+.disclosure-body[hidden] { display: none !important; }
+.disclosure-note { flex: none; font-weight: normal; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .disclosure-mark { transition: none; } }

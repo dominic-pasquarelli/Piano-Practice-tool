@@ -21,12 +21,12 @@ test.describe('Your keyboard', () => {
     await page.evaluate(() => localStorage.setItem('ppt.keyRange', JSON.stringify({ lo: 60, hi: 84 })));
     await page.reload();
     await app.screen('Practice');
-    await app.drill('Major five-finger pattern').click();
+    await app.openDrill('Major five-finger pattern');
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'R' }).click();
     await expect(page.locator('.kb-hint')).toHaveCount(0);
     await page.getByRole('group', { name: 'Hand' }).getByRole('button', { name: 'L' }).click();
     await expect(page.locator('.kb-hint')).toHaveText("This needs C3 to G3. Press your keyboard's octave down (−) button once.");
-    await app.drill('Every octave').click();
+    await app.openDrill('Every octave');
     await expect(page.locator('.kb-hint')).toContainText('cannot reach all of it at once');
   });
 

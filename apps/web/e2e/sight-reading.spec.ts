@@ -26,7 +26,7 @@ async function playSteps(page: Page, steps: number[][]): Promise<void> {
 test.describe('Sight-reading', () => {
   test('a new tune on the staff each run, read with nothing on the keys, in bars with a time signature', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Sight-reading: five-finger tunes').click();
+    await app.openDrill('Sight-reading: five-finger tunes');
     const show = page.getByRole('group', { name: 'Show' });
     await expect(show.getByRole('button', { name: 'Staff only' })).toHaveAttribute('aria-pressed', 'true');
     await expect(show.getByRole('button', { name: 'Keys' })).toBeDisabled();
@@ -59,7 +59,7 @@ test.describe('Sight-reading', () => {
 
   test('minor tunes: read in the minor key signature and played in the minor position', async ({ app, page }) => {
     await app.screen('Practice');
-    await app.drill('Sight-reading: minor tunes').click();
+    await app.openDrill('Sight-reading: minor tunes');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'D', exact: true }).click();
     await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble staff, key signature of 1 flat: B flat, [34]\/4 time\. \d+ steps: /);
     await expect(page.locator('.kb .key.target')).toHaveCount(0);
@@ -77,7 +77,7 @@ test.describe('Sight-reading', () => {
   test('a tune between the hands: both staves, a whole-bar rest where a hand has nothing to play, played from the staff', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: tunes between the hands').click();
+    await app.openDrill('Sight-reading: tunes between the hands');
     await expect(page.locator('svg.staff')).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. \d+ steps: /);
     await expect(page.locator('svg.staff rect.rest')).toHaveCount(4);            // each of the four bars is one hand's
     const steps = await pageSteps(page);
@@ -93,7 +93,7 @@ test.describe('Sight-reading', () => {
   test('eight bars hands together: a page at a time, the left hand moving under the tune', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: eight bars, hands together').click();
+    await app.openDrill('Sight-reading: eight bars, hands together');
     const staff = page.locator('svg.staff');
     await expect(staff).toHaveAttribute('aria-label', /^Treble and bass staves, no key signature, [234]\/4 time\. (Steps 1 to 16 of )?\d+( steps)?: (?:mezzo )?(?:forte|piano) chord [A-G] [234] /);
     // Eight bars of 2/4 can fit on one page, a busy tune can need three, and one tune in three is in the left hand: ask
@@ -123,7 +123,7 @@ test.describe('Sight-reading', () => {
   test('the tune in the left hand: read in the bass clef under chord notes held in the right hand', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: eight bars, hands together').click();
+    await app.openDrill('Sight-reading: eight bars, hands together');
     const staff = page.locator('svg.staff');
     // One tune in three: its first step is three notes, the tune's first note under two in the right hand.
     const lowTune = /: (?:mezzo )?(?:forte|piano) chord [A-G] [234] [A-G] 4 [A-G] 4/;
@@ -156,7 +156,7 @@ test.describe('Sight-reading', () => {
   test('marked forte and piano, staccato and legato from stage 2: drawn, read out, and judged from the keys', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: tunes with rhythm').click();
+    await app.openDrill('Sight-reading: tunes with rhythm');
     const staff = page.locator('svg.staff');
     // Every tune has an echo of forte and piano; ask for one with both staccato notes and a slur.
     const both = (l: string): boolean => l.includes('staccato') && l.includes('(slur begins)');
@@ -199,7 +199,7 @@ test.describe('Sight-reading', () => {
   test('from stage 4, mezzo piano and mezzo forte, crescendo and diminuendo, and accents: drawn, read out, and judged', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: hands together').click();
+    await app.openDrill('Sight-reading: hands together');
     const staff = page.locator('svg.staff');
     // About one tune in two has a crescendo or diminuendo: ask for one with that and an accent.
     const all = (l: string): boolean => /accented/.test(l) && /(crescendo|diminuendo) begins/.test(l);
@@ -247,7 +247,7 @@ test.describe('Sight-reading', () => {
   test('rests inside a tune: drawn in their own place, read out, and nothing to play for them', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: hands together').click();
+    await app.openDrill('Sight-reading: hands together');
     const staff = page.locator('svg.staff');
     // Not every tune has a rest: ask for new ones until one does.
     for (let i = 0; i < 12 && !/, rest/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
@@ -271,7 +271,7 @@ test.describe('Sight-reading', () => {
   test('a note tied over a bar line: two notes and a tie on the staff, played once and held', async ({ app, page }) => {
     await fakeMidi(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: eight bars, hands together').click();
+    await app.openDrill('Sight-reading: eight bars, hands together');
     const staff = page.locator('svg.staff');
     for (let i = 0; i < 20 && !/tied over the bar line/.test((await staff.getAttribute('aria-label')) ?? ''); i++) {
       await page.getByRole('button', { name: 'New tune' }).click();
@@ -291,7 +291,7 @@ test.describe('Sight-reading', () => {
   test('6/8 in stage 8: written 6 over 8, counted in two dotted quarters', async ({ app, page }) => {
     await recordSound(page);
     await app.screen('Practice');
-    await app.drill('Sight-reading: hands together in minor').click();
+    await app.openDrill('Sight-reading: hands together in minor');
     await page.getByRole('group', { name: 'Key' }).getByRole('button', { name: 'A', exact: true }).click();
     const staff = page.locator('svg.staff');
     // 6/8 comes up two tunes in five, the tune in the right hand two in three: its first step is A 2 and one note.

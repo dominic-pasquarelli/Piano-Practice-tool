@@ -96,13 +96,15 @@ export function App(): ReactElement {
             <button key={s} aria-pressed={screen === s} aria-keyshortcuts={String(i + 1)} title={`${label} (${i + 1})`} onClick={() => setScreen(s)}>{label}</button>
           ))}
         </nav>
-        <span className="spacer" />
-        <StreakPill goalMin={goalMin} onOpen={() => setScreen('home')} />
-        <button className="pill" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound: off' : 'Sound: on'}</button>
-        <button className="pill" onClick={cycleTheme}>Theme: {theme[0].toUpperCase() + theme.slice(1)}</button>
-        <button className="pill" onClick={() => void midi.connect()} title="Click to look for MIDI devices again">
-          <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
-        </button>
+        {/* The pills move as one group, so a narrow window wraps them onto a row of their own. */}
+        <div className="status">
+          <StreakPill goalMin={goalMin} onOpen={() => setScreen('home')} />
+          <button className="pill" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound: off' : 'Sound: on'}</button>
+          <button className="pill" onClick={cycleTheme}>Theme: {theme[0].toUpperCase() + theme.slice(1)}</button>
+          <button className="pill" onClick={() => void midi.connect()} title="Click to look for MIDI devices again">
+            <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
+          </button>
+        </div>
       </header>
       {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onKeepGoing={keepGoing} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} onLesson={openLesson} />
         : screen === 'practice' ? (
