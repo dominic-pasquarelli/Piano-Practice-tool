@@ -25,6 +25,9 @@ test.describe('Practice screen', () => {
     await expect(app.summary).toContainText('Drill complete');
     await expect(app.summary).toContainText('4 of 4 steps clean');
     await expect(page.locator('.strip .chip.hit')).toHaveCount(4);
+    // The summary takes the waterfall's place, in view without scrolling.
+    await expect(page.locator('.lane')).toHaveCount(0);
+    await expect(app.summary.getByRole('button', { name: /^Next:/ })).toBeInViewport();
 
     const dot = app.drill('I – V – vi – IV').locator('.mastery');
     await expect(dot).toHaveClass(/learning/);

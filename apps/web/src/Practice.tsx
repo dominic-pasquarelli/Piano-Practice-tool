@@ -239,7 +239,23 @@ function DrillPractice(props: PracticeProps): ReactElement {
             <span className="spacer" />
             <span className="stats">{passText}{partText}Step {Math.min(run.step + 1, total)} of {total} · {wrong}{off}{rampText}</span>
           </div>
-          {show.fall && guided ? (
+          {/* A finished drill's summary takes the waterfall's place, where the player is already looking. */}
+          {fin ? (
+            <div className={`summary card${show.fall && guided ? ' in-lane' : ''}`}>
+              <h2>Drill complete</h2>
+              <p>{summary}</p>
+              {touch ? <TouchSummary report={touch} /> : null}
+              <LearnedNote record={progress.get(exercise.skill)} target={exercise.target} now={Date.now()} />
+              <div className="summary-actions">
+                <button className="btn" onClick={again}>{fresh ? 'Again, a new tune' : 'Again'}</button>
+                {active ? (
+                  <SessionNext upNext={sessionNext} onNext={onSessionNext} onKeepGoing={onKeepGoing} />
+                ) : (
+                  <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
+                )}
+              </div>
+            </div>
+          ) : show.fall && guided ? (
             <Waterfall ref={waterfall} range={view} steps={steps} starts={run.starts} total={run.passBeats} first={run.first} last={run.last} base={run.base} loop={loop} countIn={run.countIn}
               meter={run.meter} pickup={run.pickup} status={run.status} current={fin ? null : run.step} overlay={overlay} />
           ) : null}
@@ -276,20 +292,6 @@ function DrillPractice(props: PracticeProps): ReactElement {
             {fresh ? <button className="btn" onClick={newTune} title="Another tune to read">New tune</button> : null}
             <button className={`btn${waiting && !fin ? ' primary' : ''}`} onClick={mode === 'tempo' ? start : reset}>{waiting ? 'Start' : 'Restart'}</button>
           </div>
-          {fin ? (
-            <div className="summary card">
-              <h2>Drill complete</h2>
-              <p>{summary}</p>
-              {touch ? <TouchSummary report={touch} /> : null}
-              <LearnedNote record={progress.get(exercise.skill)} target={exercise.target} now={Date.now()} />
-              <button className="btn" onClick={again}>{fresh ? 'Again, a new tune' : 'Again'}</button>
-              {active ? (
-                <SessionNext upNext={sessionNext} onNext={onSessionNext} onKeepGoing={onKeepGoing} />
-              ) : (
-                <button className="btn primary" onClick={() => setDrillId(nextDrill.id)}>Next: {nextDrill.title}</button>
-              )}
-            </div>
-          ) : null}
           <p className="note">
             Computer keyboard: <kbd>A</kbd> to <kbd>K</kbd> are the white keys from {pitchName(spellMidi(keysBase))}, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
             {' '}<kbd>Space</kbd> restarts (or starts Tempo mode), <kbd>L</kbd> toggles Loop, <kbd>N</kbd> goes to the next drill, <kbd>−</kbd> and <kbd>+</kbd> change the tempo. Clicked keys stay down in Wait mode so chords can be built with a mouse.

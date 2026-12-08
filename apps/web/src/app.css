@@ -76,7 +76,11 @@ main { display: grid; gap: 14px; min-width: 0; }
 .tempo { display: inline-flex; align-items: center; gap: 6px; }
 .tempo .btn { padding: 4px 10px; }
 .tempo output { min-width: 62px; text-align: center; font-variant-numeric: tabular-nums; }
-.summary { margin-top: 14px; text-align: center; }
+.summary { margin: 0 0 10px; text-align: center; }
+/* In the waterfall's place: as tall as the lane, so the keyboard does not jump. */
+.summary.in-lane { min-height: 200px; display: flex; flex-direction: column; justify-content: center; }
+.summary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.summary-actions .btn { margin: 0; }
 .summary h2 { margin: 0 0 4px; font-size: 22px; }
 .summary p { margin: 0 0 12px; color: var(--muted); }
 .summary .another-day { color: var(--ink); max-width: 52ch; margin: 0 auto 12px; }
