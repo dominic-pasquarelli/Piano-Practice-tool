@@ -84,7 +84,7 @@ function LessonsReady({ onLesson }: { onLesson: (id: string) => void }): ReactEl
       <ul>
         {ready.map((r) => (
           <li key={r.lesson}>
-            <button className="btn primary" onClick={() => onLesson(r.lesson)}>Read: {lessonById(r.lesson)?.title}</button>
+            <button className="btn" onClick={() => onLesson(r.lesson)}>Read: {lessonById(r.lesson)?.title}</button>
             <span className="muted"> opens {r.opens.map((d) => drillById(d)?.title ?? d).join(' and ')}</span>
           </li>
         ))}

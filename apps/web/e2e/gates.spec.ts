@@ -91,7 +91,15 @@ test.describe('Stage tests', () => {
     await expect(card).toContainText('Stage 1 · Five-finger patterns');
     await expect(card).toContainText('Opens when 44 more of its 44 skills are solid.');
     await app.skillKeys();
-    await expect(page.getByRole('region', { name: 'Stage tests' })).toContainText(/Passed .*Next spot check/);
+    const map = page.getByRole('region', { name: 'Stage tests' });
+    await expect(map).toContainText(/Passed .*Next spot check/);
     await expect(page.getByRole('button', { name: /^C major five-finger pattern, right hand: not started/ }).first()).toBeVisible();
+    // The skill map shows the passed stage and the next in full; the six after them are folded.
+    await expect(map.locator('.st-row:visible')).toHaveCount(2);
+    const later = map.getByRole('button', { name: /^Later stages: 6/ });
+    await expect(later).toHaveAttribute('aria-expanded', 'false');
+    await later.click();
+    await expect(map.locator('.st-row:visible')).toHaveCount(8);
+    await expect(map).toContainText('Stage 8 · Widening');
   });
 });

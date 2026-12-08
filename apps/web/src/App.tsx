@@ -81,6 +81,7 @@ export function App(): ReactElement {
   /** Open a lesson; leaving it goes back to this screen. */
   const openLesson = (id: string): void => { setLessonId(id); setLessonFrom(screen === 'lesson' ? 'skills' : screen); setScreen('lesson'); };
 
+  const themeName = theme[0].toUpperCase() + theme.slice(1);
   const device = status.devices.length ? status.devices[0]
     : !status.supported ? 'No MIDI in this browser · using mouse'
     : status.state === 'denied' ? 'MIDI blocked · using mouse'
@@ -100,9 +101,11 @@ export function App(): ReactElement {
         <div className="status">
           <StreakPill goalMin={goalMin} onOpen={() => setScreen('home')} />
           <button className="pill" onClick={() => setMuted(!muted)} aria-pressed={muted}>{muted ? 'Sound: off' : 'Sound: on'}</button>
-          <button className="pill" onClick={cycleTheme}>Theme: {theme[0].toUpperCase() + theme.slice(1)}</button>
-          <button className="pill" onClick={() => void midi.connect()} title="Click to look for MIDI devices again">
-            <span className={`dot${status.devices.length ? ' on' : ''}`} />{device}
+          <button className="pill" onClick={cycleTheme} aria-label={`Theme: ${themeName}`} title={`Theme: ${themeName}. Click to change.`}>
+            <svg className="theme-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" /><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" /></svg>{themeName}
+          </button>
+          <button className="pill" onClick={() => void midi.connect()} title={`${device}. Click to look for MIDI devices again.`}>
+            <span className={`dot${status.devices.length ? ' on' : ''}`} /><span className="pill-text">{device}</span>
           </button>
         </div>
       </header>

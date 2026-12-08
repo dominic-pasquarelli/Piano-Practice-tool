@@ -4,12 +4,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .app { max-width: 1440px; margin: 0 auto; padding: 14px 18px 28px; }
 header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 header h1 { font-size: 15px; margin: 0; font-weight: 600; }
-header .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+header .status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 /* In a narrow window the tabs scroll sideways rather than push the page wider than the window. */
 header nav.seg { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 header nav.seg button { flex: none; }
+header nav.seg button { padding: 6px 12px; }
+.theme-mark { width: 13px; height: 13px; flex: none; }
+.theme-mark circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.theme-mark path { fill: currentColor; }
 .spacer { flex: 1; }
-.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.pill-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .dot.on { background: var(--ok); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
@@ -210,6 +215,10 @@ main:focus-visible { outline: none; }
 .st-row.passed .st-words::before { content: '✓ '; color: var(--ok-ink); }
 .stage-tests > p { margin: 10px 0 0; }
 .skills .stage-tests ul { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.st-later { margin-top: 10px; }
+.st-later .disclosure-head { font-size: 13px; font-weight: 600; color: var(--muted); }
+.st-later .disclosure-note { margin-left: 4px; flex: 1; font-weight: normal; }
+.st-later .disclosure-title { flex: none; }
 .test-screen { display: grid; gap: 14px; }
 .test-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .test-top .eyebrow { margin: 0; }

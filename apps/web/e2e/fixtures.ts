@@ -48,7 +48,6 @@ export class App {
     await expect(this.page.locator(drawn).first()).toBeVisible();
   }
 
-  /** Replace saved progress (ProgressStore's storage format) and reload. */
   /** The Skill map screen's Keys view: every drill by key and hand. */
   async skillKeys(): Promise<void> {
     await this.screen('Skill map');
@@ -56,6 +55,7 @@ export class App {
     await expect(this.page.locator('.skill-map')).toBeVisible();
   }
 
+  /** Replace saved progress (ProgressStore's storage format) and reload. */
   async seedProgress(records: Record<string, object>): Promise<void> {
     await this.page.evaluate((r) => localStorage.setItem('ppt.progress.v1', JSON.stringify(r)), records);
     await this.page.reload();

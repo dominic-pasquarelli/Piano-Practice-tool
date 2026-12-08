@@ -1,6 +1,7 @@
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { STAGES } from '@ppt/curriculum';
 import { stageOpen, statusWords } from '@ppt/gates';
+import { Disclosure } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { type StageTestControls, gateRows, useGateBook } from './useStageTest';
 
@@ -21,10 +22,31 @@ export function StageTests({ tests, onOpen, all = false }: { tests: StageTestCon
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rows = useMemo(() => gateRows(book, now), [book, version]);
   const next = rows.find((r) => book.gates[r.spec.stage]?.passedAt == null);
-  const shown = all ? rows : rows.filter((r) => r === next || r.status.state === 'check' || (r.status.state !== 'passed' && book.gates[r.spec.stage]?.passedAt != null));
+  const today = rows.filter((r) => r === next || r.status.state === 'check' || (r.status.state !== 'passed' && book.gates[r.spec.stage]?.passedAt != null));
+  // The skill map lists every stage: those passed and the next in full, the ones after it folded.
+  const nextAt = next ? rows.indexOf(next) : rows.length;
+  const shown = all ? rows.slice(0, nextAt + 1) : today;
+  const later = all ? rows.slice(nextAt + 1) : [];
+  const [showLater, setShowLater] = useState(false);
   const active = tests.test && !tests.test.finishedAt ? tests.test : null;
   const take = (stage: number, kind: 'test' | 'check'): void => { tests.begin(stage, kind); onOpen(); };
   if (!shown.length && !active) return null;
+
+  const row = ({ spec, status }: (typeof rows)[number]): ReactElement => {
+    const words = statusWords(status, WHEN, now);
+    const kind = status.state === 'check' ? 'check' : 'test';
+    return (
+      <li key={spec.stage} className={`st-row ${status.state}`}>
+        <div>
+          <b>Stage {spec.stage} · {stageTitle(spec.stage)}</b>
+          <span className="st-words">{words.text}</span>
+        </div>
+        {words.canTake && !active ? (
+          <button className="btn primary" onClick={() => take(spec.stage, kind)}>{kind === 'check' ? 'Take the spot check' : 'Take the test'}</button>
+        ) : null}
+      </li>
+    );
+  };
 
   return (
     <section className="card stage-tests" aria-labelledby="st-tests">
@@ -35,23 +57,13 @@ export function StageTests({ tests, onOpen, all = false }: { tests: StageTestCon
           <button className="btn primary" onClick={onOpen}>Continue</button>
         </div>
       ) : null}
-      <ul>
-        {shown.map(({ spec, status }) => {
-          const words = statusWords(status, WHEN, now);
-          const kind = status.state === 'check' ? 'check' : 'test';
-          return (
-            <li key={spec.stage} className={`st-row ${status.state}`}>
-              <div>
-                <b>Stage {spec.stage} · {stageTitle(spec.stage)}</b>
-                <span className="st-words">{words.text}</span>
-              </div>
-              {words.canTake && !active ? (
-                <button className="btn primary" onClick={() => take(spec.stage, kind)}>{kind === 'check' ? 'Take the spot check' : 'Take the test'}</button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <ul>{shown.map(row)}</ul>
+      {later.length ? (
+        <Disclosure className="st-later" level={3} open={showLater} onToggle={setShowLater}
+          title={`Later stages: ${later.length}`} note={showLater ? null : `${stageTitle(later[0].spec.stage)} to ${stageTitle(later[later.length - 1].spec.stage)}`}>
+          <ul>{later.map(row)}</ul>
+        </Disclosure>
+      ) : null}
       {!all ? (
         <p className="muted small">
           {next && !stageOpen(next.spec.stage + 1, book) ? `Stage ${next.spec.stage + 1} opens once this test is passed on two different days. ` : ''}
