@@ -1,5 +1,5 @@
 import { type ReactElement, memo } from 'react';
-import { type Clef, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, clefOf } from '@ppt/exercise-engine';
+import { type Clef, type ClefChange, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, clefAt } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, accidentalSign, signatureLetters, staffStep, writtenAccidental } from '@ppt/theory';
 import { type NoteValue, noteValue, restValue } from './rhythm';
@@ -26,6 +26,8 @@ export interface StaffProps {
   pickup?: number;
   /** A hand's clef when it is not its usual one (`clefOf`): a left hand written high, on a second treble staff. */
   clefs?: Partial<Record<Hand, Clef>>;
+  /** Where a hand's staff changes clef part way through: a small clef before the step it changes at. */
+  clefChanges?: ClefChange[];
   /**
    * How to play it: dynamics and hairpins between the staves, slurs over a hand's notes, staccato dots and accents;
    * ornaments over a note and grace notes before it, small, with room made for them; the sustain pedal under the
@@ -44,10 +46,13 @@ export function staffPage(n: number, current: number | null, pageSize: number): 
 const GAP = 10;                       // distance between staff lines
 const LAB_DY = 10;                    // line height of a chord's stacked finger numbers
 const STEM = 29;                      // a stem's length past the farthest notehead
-const CLEF: Record<Clef, { glyph: string; bottomStep: number; dy: number }> = {
-  treble: { glyph: '\u{1D11E}', bottomStep: 30, dy: 1 },   // bottom line is E4
-  bass: { glyph: '\u{1D122}', bottomStep: 18, dy: -9 },    // bottom line is G2
+/** Each clef's glyph, the step of its bottom line, how far its baseline sits below the bottom line, and the line it marks (G or F). */
+const CLEF: Record<Clef, { glyph: string; bottomStep: number; dy: number; line: number }> = {
+  treble: { glyph: '\u{1D11E}', bottomStep: 30, dy: 1, line: 2 },   // bottom line is E4; it curls round G4
+  bass: { glyph: '\u{1D122}', bottomStep: 18, dy: -9, line: 6 },    // bottom line is G2; its dots are either side of F3
 };
+/** A clef change part way along: drawn this much smaller, in room of its own this wide before its step. */
+const CLEF_SMALL = 0.62, CLEF_ROOM = 26;
 
 /** Staff positions (0 = bottom line, 1 = first space) of the signature's sharps or flats on the treble staff; bass is two lower. */
 const SIG_POS = { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] } as const;
@@ -242,11 +247,11 @@ export interface HandReach {
  * `posOf`: a note's staff position in its hand's staff (0 = bottom line); `marks`: the keys (`hand voice:step`) of
  * the notes with staccato dots and accents.
  */
-export function staffReach(steps: Step[], layout: StaffLayout, posOf: (n: ExpectedNote, h: Hand) => number,
+export function staffReach(steps: Step[], layout: StaffLayout, posOf: (n: ExpectedNote, h: Hand, step: number) => number,
   marks: { staccato: Set<string>; accents: Set<string> }): Record<Hand, HandReach> {
   const reach: Record<Hand, HandReach> = { R: { over: new Map(), under: new Map() }, L: { over: new Map(), under: new Map() } };
   const add = (m: Map<number, number>, col: number, px: number): void => { m.set(col, Math.max(m.get(col) ?? -Infinity, px)); };
-  const at = (step: number, h: Hand, v: 0 | Voice): number[] => steps[step].expect.filter((n) => n.hand === h && (n.voice ?? 0) === v).map((n) => posOf(n, h));
+  const at = (step: number, h: Hand, v: 0 | Voice): number[] => steps[step].expect.filter((n) => n.hand === h && (n.voice ?? 0) === v).map((n) => posOf(n, h, step));
   const over = (p: number): number => (p * GAP) / 2 - 4 * GAP, under = (p: number): number => -(p * GAP) / 2;
   // A beamed group's stems: one direction, ending together, the beam over every column between.
   const beamed = new Map<string, { up: boolean; end: number }>();
@@ -301,7 +306,7 @@ const BEAM_GAP = 7;
  * P13: the drill in standard notation, current step highlighted. Right hand on a treble staff, left hand on a bass
  * staff, unless `clefs` says otherwise.
  */
-export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16, time, pickup = 0, clefs, expression }: StaffProps): ReactElement {
+export const Staff = memo(function Staff({ steps: all, status: allStatus, current: allCurrent, labels, signature = NO_SIGNATURE, pageSize = 16, time, pickup = 0, clefs, clefChanges, expression }: StaffProps): ReactElement {
   const hands = (['R', 'L'] as Hand[]).filter((h) => all.some((s) => s.expect.some((n) => n.hand === h)));
   const { first, page, pages } = staffPage(all.length, allCurrent, pageSize);
   const steps = all.slice(first, first + pageSize), count = Math.min(all.length, pageSize);
@@ -314,8 +319,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const slots = Math.max(c1 - c0, count);
   const sigCount = signatureLetters(signature).length;
   const timeX = sigCount ? SIG_X + sigCount * SIG_DX + 8 : 62;
-  const clef = (h: Hand): (typeof CLEF)[Clef] => CLEF[clefOf(h, clefs)];
-  const posOf = (n: ExpectedNote, h: Hand): number => staffStep(n.spelling) - clef(h).bottomStep;   // 0 = bottom line
+  const clefName = (h: Hand, step: number): Clef => clefAt(h, step, clefs, clefChanges);
+  const clef = (h: Hand, step: number): (typeof CLEF)[Clef] => CLEF[clefName(h, step)];
+  const posOf = (n: ExpectedNote, h: Hand, step: number): number => staffStep(n.spelling) - clef(h, step).bottomStep;   // 0 = bottom line
   const inLine = (s: Step, h: Hand, v: 0 | Voice): ExpectedNote[] => s.expect.filter((n) => n.hand === h && (n.voice ?? 0) === v);
   const inHand = (s: Step, h: Hand): ExpectedNote[] => s.expect.filter((n) => n.hand === h);
   const markKey = (m: { hand: Hand; voice?: Voice; step: number }): string => `${m.hand}${m.voice ?? 0}:${m.step}`;
@@ -325,7 +331,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   // second, moved left), and the room each column on the page needs for them, past the bar line before it.
   const graceAt = new Map((expression?.graces ?? []).map((g) => [markKey(g), g]));
   const graceSpot = (g: Grace): { at: number[]; span: number } => {
-    const ns = inLine(all[g.step], g.hand, g.voice ?? 0), ps = ns.map((n) => posOf(n, g.hand));
+    const ns = inLine(all[g.step], g.hand, g.voice ?? 0), ps = ns.map((n) => posOf(n, g.hand, g.step));
     const acc = ns.some((n) => writtenAccidental(n.spelling, signature) !== null), second = ps.some((p) => ps.includes(p + 1));
     return graceOffsets((acc ? 18 : 6) + (second ? HEAD_W : 0), g.notes.map((n) => writtenAccidental(n, signature) !== null));
   };
@@ -335,6 +341,9 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const c = colOf(g.step);
     pad.set(c, Math.max(pad.get(c) ?? 0, graceSpot(g).span - 12));
   }
+  // A clef change on the page: a small clef before its step, in room of its own, left of any grace notes there.
+  const changes = (clefChanges ?? []).filter((ch) => ch.step > first && ch.step < first + steps.length && hands.includes(ch.hand));
+  for (const c of new Set(changes.map((ch) => colOf(ch.step)))) pad.set(c, (pad.get(c) ?? 0) + CLEF_ROOM);
   const padTotal = [...pad.values()].reduce((a, b) => a + b, 0);
   const x0 = timeX + (time ? TIME_W : 0) - (sigCount ? 2 : 0), width = Math.max(460, x0 + slots * 30 + padTotal + 10), dx = (width - x0 - padTotal - 10) / slots;
   /** The left edge and the centre of a column: each column as wide, and wider by the room its grace notes need. */
@@ -347,7 +356,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   // A voice's rest, from its staff's bottom line: clear of the other voice's notes in its column.
   const restAt = new Map(layout.rests.map((r) => {
     const others = r.voice ? layout.parts.filter((q) => q.hand === r.hand && q.voice && q.voice !== r.voice && q.col === r.col)
-      .flatMap((q) => inLine(all[q.step], q.hand, q.voice!).map((n) => -(posOf(n, q.hand) * GAP) / 2)) : [];
+      .flatMap((q) => inLine(all[q.step], q.hand, q.voice!).map((n) => -(posOf(n, q.hand, q.step) * GAP) / 2)) : [];
     return [r, voiceRestY(0, r.beats, r.voice, others)];
   }));
   // With both hands on a line, the left hand's fingers go under the bass staff, as printed music does.
@@ -382,14 +391,21 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   for (const h of hands) {
     const bottom = bottoms[h]!;
     for (let l = 0; l < 5; l++) out.push(<line key={`${h}l${l}`} className="ln" x1={4} x2={width - 4} y1={bottom - l * GAP} y2={bottom - l * GAP} />);
-    out.push(<text key={`${h}clef`} className="clef" x={10} y={bottom + clef(h).dy}>{clef(h).glyph}</text>);
-    signaturePositions(signature, clefOf(h, clefs)).forEach((p, k) => out.push(
+    out.push(<text key={`${h}clef`} className="clef" x={10} y={bottom + clef(h, first).dy}>{clef(h, first).glyph}</text>);
+    signaturePositions(signature, clefName(h, first)).forEach((p, k) => out.push(
       <text key={`${h}sig${k}`} className="sig" x={SIG_X + k * SIG_DX} y={bottom - (p * GAP) / 2 + 4.5}>{accidentalSign(signature.accidental)}</text>,
     ));
     if (time) {
       out.push(<text key={`${h}t1`} className="time" x={timeX + TIME_W / 2 - 4} y={bottom - 2 * GAP - 2}>{time.top}</text>,
         <text key={`${h}t2`} className="time" x={timeX + TIME_W / 2 - 4} y={bottom - 2}>{time.bottom}</text>);
     }
+  }
+  for (const ch of changes) {
+    // Drawn smaller about the line it marks, so it still curls round G or sits either side of F.
+    const c = CLEF[ch.clef], bottom = bottoms[ch.hand]!, lineY = bottom - (c.line * GAP) / 2;
+    out.push(<g key={`${ch.hand}clef${ch.step}`} transform={`translate(${edge(colOf(ch.step)) + 3} ${lineY}) scale(${CLEF_SMALL})`}>
+      <text className="clef" x={0} y={bottom + c.dy - lineY}>{c.glyph}</text>
+    </g>);
   }
   if (pages > 1) out.push(<text key="page" className="page" x={8} y={20}>{`${page + 1} / ${pages}`}</text>);
   const top = bottoms[hands[0]]! - 4 * GAP, bot = bottoms[hands[hands.length - 1]]!;
@@ -413,7 +429,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const on = whole.steps.map((i) => i >= first && i < first + steps.length);
     const g = { ...whole, steps: whole.steps.filter((_, k) => on[k]), beats: whole.beats.filter((_, k) => on[k]) };
     if (g.steps.length < 2) continue;
-    const v = g.voice ?? 0, ps = g.steps.map((i) => inLine(all[i], g.hand, v).map((n) => posOf(n, g.hand))), flat = ps.flat();
+    const v = g.voice ?? 0, ps = g.steps.map((i) => inLine(all[i], g.hand, v).map((n) => posOf(n, g.hand, i))), flat = ps.flat();
     const up = v ? v === 1 : (Math.min(...flat) + Math.max(...flat)) / 2 < 4;
     const end = up ? Math.min(...ps.map((q) => yOf(Math.max(...q), g.hand))) - STEM : Math.max(...ps.map((q) => yOf(Math.min(...q), g.hand))) + STEM;
     const two = g.beats.map((b) => noteValue(b).flags === 2);
@@ -442,7 +458,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     if (!part) continue;
     const v = t.voice ?? 0, { on, openStart, openEnd } = part;
     const at = on.map((i) => {
-      const ps = inLine(all[i], t.hand, v).map((n) => posOf(n, t.hand)), up = stemUp(t.hand, v, i, ps);
+      const ps = inLine(all[i], t.hand, v).map((n) => posOf(n, t.hand, i)), up = stemUp(t.hand, v, i, ps);
       return { i, up, end: stemEnd(t.hand, v, i, ps, up), x: mid(colOf(i)) + (up ? 5.4 : -5.4) };
     });
     const up = at[0].up, s = up ? -1 : 1, far = up ? Math.min(...at.map((a) => a.end)) : Math.max(...at.map((a) => a.end));
@@ -474,7 +490,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const each = (only == null ? linesAt(all[step], h) : [only]).flatMap((v) => {
       const notes = inLine(all[step], h, v);
       if (!notes.length) return [];
-      const ps = notes.map((n) => posOf(n, h)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
+      const ps = notes.map((n) => posOf(n, h, step)), up = stemUp(h, v, step, ps), end = stemEnd(h, v, step, ps, up);
       const marks = markReach(`${h}${v}:${step}`, ps, up, v !== 0), tup = tupletReach.get(`${h}${v}:${step}`);
       // The marks go on the notehead's side, or past the stem's end in one of two voices.
       const reach = v ? pad : Math.max(pad, marks), past = v ? marks : 0;
@@ -498,7 +514,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
    */
   const graceNotes = (h: Hand, v: 0 | Voice, g: Grace, x: number, k0: string): ReactElement[] => {
     const out: ReactElement[] = [], { at } = graceSpot(g), up = v !== 2, s = up ? -1 : 1;
-    const ps = g.notes.map((n) => staffStep(n) - clef(h).bottomStep), xs = at.map((d) => x - d), ys = ps.map((p) => yOf(p, h));
+    const ps = g.notes.map((n) => staffStep(n) - clef(h, g.step).bottomStep), xs = at.map((d) => x - d), ys = ps.map((p) => yOf(p, h));
     const one = g.notes.length === 1, end = up ? Math.min(...ys) - GRACE_STEM : Math.max(...ys) + GRACE_STEM;
     g.notes.forEach((n, k) => {
       const cx = xs[k], cy = ys[k], p = ps[k], sx = cx - s * 3.8;
@@ -529,7 +545,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   const drawPart = (h: Hand, v: 0 | Voice, step: number, notes: ExpectedNote[], c: number, beats: number, tiedFrom?: number): ReactElement[] => {
     const x = mid(c), hp: ReactElement[] = [], k0 = `${h}${v}:${c}`, key = `${h}${v}:${step}`;
     const value: NoteValue = time ? noteValue(beats) : { open: beats >= 2, stem: true, dotted: false, flags: 0 };
-    const ps = notes.map((n) => posOf(n, h)), lo = Math.min(...ps), hi = Math.max(...ps);
+    const ps = notes.map((n) => posOf(n, h, step)), lo = Math.min(...ps), hi = Math.max(...ps);
     const y = (p: number): number => yOf(p, h);
     // A tied part continues a note written as a quarter or longer: never beamed.
     const beam = tiedFrom == null ? beams.get(key) : undefined, up = stemUp(h, v, step, ps);
@@ -593,7 +609,7 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
     const notes = distinctKeys(inHand(all[step], h));
     if (!notes.length || labels !== 'fingers' || !(h === 'R' || lhBelow || hands.length === 1)) return null;
     const x = mid(colOf(step));
-    const fingers = notes.map((n) => ({ p: posOf(n, h), f: n.finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
+    const fingers = notes.map((n) => ({ p: posOf(n, h, step), f: n.finger })).sort((a, b) => b.p - a.p).map((n) => n.f);
     const ly = h === 'L' && lhBelow ? height - 8 - pedalRoom - (fingers.length - 1) * LAB_DY : 20;
     return (
       <text key={`${h}lab`} className={`lab${fingers.length > 1 ? ' sm' : ''}`} x={x} y={ly}>
@@ -706,5 +722,5 @@ export const Staff = memo(function Staff({ steps: all, status: allStatus, curren
   if (tupletMarks.length) out.push(<g key="tuplets" className="marks">{tupletMarks}</g>);
   out.push(...expressionMarks());
 
-  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, time, pickup, clefs, expression })}>{out}</svg>;
+  return <svg className={`staff h-${hands.length === 1 ? hands[0] : 'R'}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={describeStaff({ steps: all, status: allStatus, current: allCurrent, signature, first, count, time, pickup, clefs, clefChanges, expression })}>{out}</svg>;
 });

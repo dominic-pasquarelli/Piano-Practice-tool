@@ -174,6 +174,25 @@ describe('the notation of a part', () => {
     expect(pieceProblems(tune('C3:1\\sustainOff\\sustainOn |'))).toEqual(['the pedal is changed in bar 1 while it is up']);
     expect(() => parsePart('C3:2~ C3\\sustainOn r |', 'L', 'G3', 4)).toThrow('the pedal on the second half of a tie');
   });
+
+  it('reads a clef change before the note it comes at, and gives it the step of that hand\'s next note', () => {
+    const part = parsePart('C3:2 r:4 \\clef treble E4-1 | \\clef bass r:2 G2-5 |', 'L', 'G3', 4);
+    expect(part.clefs).toEqual([{ at: 3, clef: 'treble' }, { at: 4, clef: 'bass' }]);
+    expect(parsePart('C3:1 |', 'L', 'G3', 4).clefs).toBeUndefined();
+    expect(() => parsePart('\\clef alto C3:1 |', 'L', 'G3', 4)).toThrow('"alto" is not a clef the staff draws');
+    expect(() => parsePart('C3:1 | \\clef', 'L', 'G3', 4)).toThrow('"\\clef" with no clef after it');
+    const tune: Piece = {
+      id: 'test-clef', title: 'Clef', composer: 'Test', stage: 5, key: 'C', mode: 'major', time: '4/4', bpm: 60,
+      parts: { R: { thumb: 'C5', notes: 'C5:4 D5 E5 F5 | G5:1 |' }, L: { thumb: 'G3', notes: 'C3:2 r:4 \\clef treble E4-1 | \\clef bass r:2 G2:2-5 |' } },
+      together: true, uses: [], source: { from: 'test', licence: 'Public domain' },
+    };
+    // Hands together a step each quarter then the bar's whole: the treble clef at E4 (step 3), the bass at G2,
+    // which comes after the rest (step 4 is G5's alone, so step 5).
+    expect(pieceMusic(tune, 'B').clefChanges).toEqual([{ hand: 'L', step: 3, clef: 'treble' }, { hand: 'L', step: 5, clef: 'bass' }]);
+    expect(pieceMusic(tune, 'L').clefChanges).toEqual([{ hand: 'L', step: 1, clef: 'treble' }, { hand: 'L', step: 2, clef: 'bass' }]);
+    expect(pieceMusic(tune, 'R').clefChanges).toBeUndefined();
+    expect(expand(drillById('piece.fur-elise-opening')!, 'A', 'L').clefChanges?.map((c) => c.clef)).toEqual(['treble', 'bass']);
+  });
 });
 
 describe('a piece wider than 49 keys', () => {

@@ -754,6 +754,42 @@ export const PIECES: Piece[] = [
       'In bar 37 the right hand takes the chords on the second and third beats (A and D, then B, D and G) under its F, as the left hand plays E, B and E.',
     ],
   },
+  {
+    id: 'fur-elise-opening', title: 'Für Elise, the opening section, as written', composer: 'Ludwig van Beethoven', stage: 8, key: 'A', mode: 'minor', time: '3/8', pickup: '8', bpm: 72,
+    parts: {
+      R: {
+        thumb: 'A4',
+        notes: 'E5:16-5\\p D#5-4 | E5-5 D#5-4 E5-5 B4-2 D5-4 C5-3 | A4:8-1\\sustainOn r:16 C4-1 E4-2 A4-4 | B4:8-5\\sustainOff\\sustainOn r:16 E4-1 G#4-2 B4-4 |'
+          + ' C5:8-5\\sustainOff\\sustainOn r:16 E4-1 E5-5 D#5-4 | E5-5\\sustainOff D#5-4 E5-5 B4-2 D5-4 C5-3 | A4:8-1\\sustainOn r:16 C4-1 E4-2 A4-4 | B4:8-5\\sustainOff\\sustainOn r:16 E4-1 C5-5 B4-4 |'
+          + ' A4:8-3\\sustainOff r:16 B4-1 C5-2 D5-3 | E5:8.-4\\sustainOn G4:16-1 F5-5 E5-4 | D5:8.-3\\sustainOff\\sustainOn F4:16-1 E5-5 D5-4 | C5:8.-3\\sustainOff\\sustainOn E4:16-1 D5-5 C5-4 |'
+          + ' B4:8-3 r:16 E4-1 E5-5 r | r E5-1 E6-5 r r D#5-4 | E5:8-5\\sustainOff r:16 D#5-4 E5-5 D#5-4 | E5-5 D#5-4 E5-5 B4-2 D5-4 C5-3 |'
+          + ' A4:8-1\\sustainOn r:16 C4-1 E4-2 A4-4 | B4:8-5\\sustainOff\\sustainOn r:16 E4-1 G#4-2 B4-4 | C5:8-5\\sustainOff\\sustainOn r:16 E4-1 E5-5 D#5-4 | E5-5\\sustainOff D#5-4 E5-5 B4-2 D5-4 C5-3 |'
+          + ' A4:8-1\\sustainOn r:16 C4-1 E4-2 A4-4 | B4:8-5\\sustainOff r:16 E4-1 C5-5 B4-4 | A4:4-3 |',
+      },
+      L: {
+        thumb: 'A3',
+        notes: 'r:8 | r:4. | A2:16-5\\p E3-2 A3-1 r r:8 | E2:16-5 E3-2 G#3-1 r r:8 |'
+          + ' A2:16-5 E3-2 A3-1 r r:8 | r:4. | A2:16-5 E3-2 A3-1 r r:8 | E2:16-5 E3-2 G#3-1 r r:8 |'
+          + ' A2:16-5 E3-2 A3-1 r r:8 | C3:16-5 G3-2 C4-1 r r:8 | G2:16-5 G3-2 B3-1 r r:8 | A2:16-5 E3-2 A3-1 r r:8 |'
+          + ' E2:16-5 E3-1 E4-5 r r \\clef treble E4-5( | E5-1) r r D#5-2 E5-1 r | r D#5-2 E5-1 r r:8 | r:4. |'
+          + ' \\clef bass A2:16-5 E3-2 A3-1 r r:8 | E2:16-5 E3-2 G#3-1 r r:8 | A2:16-5 E3-2 A3-1 r r:8 | r:4. |'
+          + ' A2:16-5 E3-2 A3-1 r r:8 | E2:16-5 E3-2 G#3-1 r r:8 | A2:16-5 E3-2 A3-1 r |',
+      },
+    },
+    smaller: { R: { 13: 'r:16 E4-1 E5-5 r r D#5-4' } },
+    together: true, uses: ['triad.broken', 'touch.pedal'],
+    source: {
+      from: 'Beethoven, Bagatelle in A minor, WoO 59 (1810), from the Breitkopf & Härtel edition of 1888, as typeset for the Mutopia Project by Stelios Samelis and placed in the public domain',
+      url: 'https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly', licence: 'Public domain',
+    },
+    about: 'Marked "Poco moto": moving a little, and soft. The tune rocks between E and D sharp, fingers 5 and 4, and falls to A; between its phrases the left hand\'s broken chords climb from the bass and the right hand answers them. In the second half the tune steps down from E, D and C, leaping down and back up each time, then Es pass up the keyboard from hand to hand, an octave at a time, before the tune comes back. The pedal goes down with each broken chord and changes as the next one sounds.',
+    changes: [
+      'Only the opening section is here. Each of its halves is played once, the first with its second ending; the edition plays each twice.',
+      'The second half ends on A, as the first half\'s first ending does, where the edition goes on into the middle section.',
+      'The pp marks are shown as p, the softest mark here.',
+      'The pedal, on a line of its own in the edition, goes with the right hand: it is asked for with the right hand alone and hands together. Each lift, printed a thirty-second note before the bar line, comes with the next bar\'s first note.',
+    ],
+  },
 ];
 
 /** The drill a piece is practised as: its own key, each hand alone and then together. */

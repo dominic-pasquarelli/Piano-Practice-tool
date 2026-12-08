@@ -1,4 +1,4 @@
-import { type Clef, type Dynamic, type Expression, type Ornament, type PedalMark, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
+import { type Clef, type ClefChange, type Dynamic, type Expression, type Ornament, type PedalMark, type Step, type TimeSignature, type Voice, type VoiceNote, barBeats, beatStarts, isTriplet, parseTime, stepsFromVoices } from '@ppt/exercise-engine';
 import type { Finger, Hand } from '@ppt/fingering';
 import { type SpelledPitch, midiOf, noteName, parseNote, pitchName, staffStep } from '@ppt/theory';
 
@@ -98,6 +98,8 @@ export interface WrittenNote {
 
 export interface WrittenPart {
   notes: WrittenNote[];
+  /** Where its staff changes clef, in order: from the note at `at` (or the first after it) on. */
+  clefs?: { at: number; clef: Clef }[];
   /** Its length in quarter beats. */
   beats: number;
 }
@@ -149,6 +151,9 @@ function pitchOf(name: string, octave: string): SpelledPitch {
  * The sustain pedal, as LilyPond writes it, on the note it moves with: `\sustainOn` pressed as the note sounds,
  * `\sustainOff` let up, and both (`\sustainOff\sustainOn`) let up and pressed again: a change, legato pedalling.
  *
+ * A clef change, as LilyPond writes it, before the note it comes at: `\clef treble` or `\clef bass`. It changes only
+ * how the hand's staff is drawn from that note on (`WrittenPart.clefs`).
+ *
  * Two voices in one hand, each with its own rhythm, are written `<< upper // lower >>`, as LilyPond writes
  * `<< { } \\ { } >>`: the upper voice (stems up), then the lower (stems down), each with its own rests, the same
  * length and the same bar lines. A tie cannot cross into or out of them. Fingers follow one hand position: the lower
@@ -176,6 +181,7 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   let voice: 0 | Voice = 0;
   let started = { at, bar, barStart, thumbStep }, upperEnd = started;
   const out: WrittenNote[] = [];
+  const clefs: { at: number; clef: Clef }[] = [];
   const where = (): string => `${hand === 'R' ? 'Right' : 'Left'} hand, ${bar ? `bar ${bar}` : 'the upbeat'}${voice ? `, ${voice === 1 ? 'upper' : 'lower'} voice` : ''}`;
   const barLong = (): number => (bar === 0 ? pickup : barLength);
   const fingerAt = (step: number): number => (hand === 'R' ? 1 + step - thumbStep : 1 + thumbStep - step);
@@ -186,6 +192,13 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   const lastBarOk = (inBar: number): boolean =>
     Math.abs(inBar - barLong()) < EPS || (pickup > 0 && bar > 0 && Math.abs(inBar - (barLength - pickup)) < EPS);
   for (const [k, token] of tokens.entries()) {
+    if (token === '\\clef') continue;
+    if (tokens[k - 1] === '\\clef') {
+      if (token !== 'treble' && token !== 'bass') throw new Error(`${where()}: "${token}" is not a clef the staff draws (treble or bass)`);
+      if (tied) throw new Error(`${where()}: a clef change inside a tie`);
+      clefs.push({ at, clef: token });
+      continue;
+    }
     if (triplet != null && (token === '<<' || token === '//' || token === '>>' || token === '|')) {
       throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
     }
@@ -319,10 +332,12 @@ export function parsePart(text: string, hand: Hand, thumb: string, barLength: nu
   if (triplet != null) throw new Error(`${where()}: a triplet that does not fill a beat or half a beat`);
   if (tied) throw new Error(`${where()}: the last note is tied to nothing`);
   if (voice) throw new Error(`${where()}: two voices with no ">>"`);
+  if (tokens[tokens.length - 1] === '\\clef') throw new Error(`${where()}: "\\clef" with no clef after it`);
   out.sort((a, b) => a.at - b.at);
+  clefs.sort((a, b) => a.at - b.at);
   const inBar = at - barStart;
   if (inBar > EPS && !lastBarOk(inBar)) throw new Error(`${where()}: the last bar has ${inBar} beats, not ${barLong()}`);
-  return { notes: out, beats: at };
+  return { notes: out, beats: at, ...(clefs.length ? { clefs } : {}) };
 }
 
 /** The hands a piece is offered in: each part alone, then together. */
@@ -505,8 +520,7 @@ export function partVoice(part: WrittenPart, hand: Hand): VoiceNote[] {
  * `from`: the beat the steps start at, when the hands played start after a rest.
  */
 export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[], from = 0): Expression | undefined {
-  const starts = beatStarts(steps.map((s) => s.dur));
-  const stepAt = (t: number): number => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t - from + EPS) i++; return i; };
+  const stepAt = stepFinder(steps, from);
   const e: Expression = { dynamics: [], slurs: [], staccato: [], hairpins: [], accents: [] };
   const pedal = new Map<number, PedalMark>();
   for (const [hand, part] of Object.entries(parts) as [Hand, WrittenPart][]) {
@@ -537,6 +551,21 @@ export function partsExpression(parts: Partial<Record<Hand, WrittenPart>>, playe
   return Object.values(e).some((list) => list?.length) ? e : undefined;
 }
 
+/** The step sounding at a beat of the piece, for steps that start at its beat `from`. */
+function stepFinder(steps: Step[], from: number): (t: number) => number {
+  const starts = beatStarts(steps.map((s) => s.dur));
+  return (t) => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t - from + EPS) i++; return i; };
+}
+
+/** Where the hands played change clef, by step: each change at the hand's first note at or after it. */
+export function partsClefs(parts: Partial<Record<Hand, WrittenPart>>, played: Hand[], steps: Step[], from = 0): ClefChange[] {
+  const stepAt = stepFinder(steps, from);
+  return played.flatMap((hand) => (parts[hand]?.clefs ?? []).flatMap(({ at, clef }) => {
+    const note = parts[hand]!.notes.find((n) => n.at > at - EPS);
+    return note ? [{ hand, step: stepAt(note.at), clef }] : [];
+  })).sort((a, b) => a.step - b.step);
+}
+
 /** Two pedal marks at one time, as one: the same mark, or a change. */
 const bothPedal = (a: PedalMark | undefined, b: PedalMark): PedalMark => (!a || a === b ? b : 'change');
 
@@ -547,6 +576,8 @@ export interface PieceMusic {
   time: TimeSignature;
   /** Beats before the first bar line. */
   pickup: number;
+  /** Where a hand's staff changes clef. */
+  clefChanges?: ClefChange[];
 }
 
 /**
@@ -560,8 +591,11 @@ export function pieceMusic(p: Piece, hand: 'R' | 'L' | 'B', keys = SMALL_KEYS): 
   const from = Math.min(...voices.flat().map((n) => n.at));
   const steps = stepsFromVoices(voices.map((v) => v.map((n) => ({ ...n, at: n.at - from }))), Math.max(...played.map((h) => parts[h]?.beats ?? 0)) - from);
   const time = parseTime(p.time), meter = barBeats(time);
-  const expression = partsExpression(parts, played, steps, from);
-  return { steps, time, pickup: (((pickupOf(p) - from) % meter) + meter) % meter, ...(expression ? { expression } : {}) };
+  const expression = partsExpression(parts, played, steps, from), clefChanges = partsClefs(parts, played, steps, from);
+  return {
+    steps, time, pickup: (((pickupOf(p) - from) % meter) + meter) % meter,
+    ...(expression ? { expression } : {}), ...(clefChanges.length ? { clefChanges } : {}),
+  };
 }
 
 /**

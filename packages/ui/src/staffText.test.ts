@@ -22,6 +22,20 @@ describe('stavesText', () => {
     expect(describeStaff(base)).toMatch(/^Bass staff, /);
     expect(describeStaff({ ...base, clefs: { L: 'treble' } })).toMatch(/^Treble staff, /);
   });
+
+  it('says where a hand changes clef, and names the staves a page starts with', () => {
+    const steps = [step(note(72, 'R', 1), note(48, 'L', 5)), step(note(76, 'R', 3), note(64, 'L', 1)), step(note(74, 'R', 2), note(43, 'L', 5))];
+    const base: StaffText = { steps, status: [], current: null, signature: { accidental: 0, count: 0 }, first: 0, count: 16,
+      clefChanges: [{ hand: 'L', step: 1, clef: 'treble' }, { hand: 'L', step: 2, clef: 'bass' }] };
+    const text = describeStaff(base);
+    expect(text).toMatch(/^Treble and bass staves, /);
+    expect(text).toContain('(left hand changes to treble clef) chord E 4 E 5');
+    expect(text).toContain('(left hand changes to bass clef) chord G 2 D 5');
+    // A page starting in the change: its staves as they are there, and no change said at its first step.
+    const page = describeStaff({ ...base, first: 1, count: 1 });
+    expect(page).toMatch(/^Two treble staves, /);
+    expect(page).not.toContain('changes to');
+  });
 });
 
 describe('signatureText', () => {

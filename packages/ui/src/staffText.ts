@@ -1,4 +1,4 @@
-import { type Clef, type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, clefOf, timeName } from '@ppt/exercise-engine';
+import { type Clef, type ClefChange, type Dynamic, type ExpectedNote, type Expression, type Ornament, type Step, type StepStatus, type TimeSignature, type Voice, clefAt, timeName } from '@ppt/exercise-engine';
 import type { Hand } from '@ppt/fingering';
 import { type KeySignature, signatureLetters, spokenNoteName, spokenPitchName } from '@ppt/theory';
 import { PEDAL_WORD } from './pedal';
@@ -19,6 +19,8 @@ export interface StaffText {
   pickup?: number;
   /** A hand's clef when it is not its usual one. */
   clefs?: Partial<Record<Hand, Clef>>;
+  /** Where a hand's staff changes clef. */
+  clefChanges?: ClefChange[];
   /** Marks for how to play: dynamics, crescendos and diminuendos, slurs, staccato and accents, ornaments and grace notes, the pedal. */
   expression?: Expression;
 }
@@ -108,7 +110,7 @@ function markWords(e: Expression | undefined, step: Step, i: number): { dynamic:
 }
 
 /** The staff in words: which staves, the key signature, the notes on this page, the step being played and how many are done. */
-export function describeStaff({ steps, status, current, signature, first, count, time, pickup = 0, clefs, expression }: StaffText): string {
+export function describeStaff({ steps, status, current, signature, first, count, time, pickup = 0, clefs, clefChanges = [], expression }: StaffText): string {
   const hands = (['R', 'L'] as Hand[]).filter((h) => steps.some((s) => s.expect.some((n) => n.hand === h)));
   const shown = steps.slice(first, first + count);
   const played = status.filter(Boolean).length, missed = status.filter((s) => s === 'miss').length;
@@ -136,11 +138,14 @@ export function describeStaff({ steps, status, current, signature, first, count,
       const where = t.steps[0] === i ? 'begins' : t.steps[t.steps.length - 1] === i ? 'ends' : null;
       return where ? [` (${hands.length > 1 ? `${handWord(t.hand)} hand ` : ''}triplet ${where})`] : [];
     }).join('');
-    const note = m.dynamic + m.graces + (groups.join(' and ') || 'rest') + m.touch + m.ornaments + tied + triplet + m.spans + resting;
+    // A clef change after the page's first step: "(left hand changes to treble clef) E 4".
+    const clef = clefChanges.filter((c) => c.step === i && i > first && hands.includes(c.hand))
+      .map((c) => `(${hands.length > 1 ? `${handWord(c.hand)} hand ` : ''}changes to ${c.clef} clef) `).join('');
+    const note = clef + m.dynamic + m.graces + (groups.join(' and ') || 'rest') + m.touch + m.ornaments + tied + triplet + m.spans + resting;
     return rests.some((r) => r.col > layout!.cols[i]) ? `${note}, rest` : note;
   });
   const timeText = time ? `, ${timeName(time)} time${pickup > 0 ? ', starting with an upbeat' : ''}` : '';
-  const parts = [`${hands.length ? stavesText(hands.map((h) => clefOf(h, clefs))) : 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
+  const parts = [`${hands.length ? stavesText(hands.map((h) => clefAt(h, first, clefs, clefChanges))) : 'Staff'}, ${signatureText(signature)}${timeText}. ${range[0].toUpperCase()}${range.slice(1)}: ${notes.join(', ')}.`];
   if (current != null && steps[current]) parts.push(`Now step ${current + 1}: ${stepText(steps[current])}.`);
   if (played) parts.push(`${played} played${missed ? `, ${missed} missed` : ''}.`);
   return parts.join(' ');

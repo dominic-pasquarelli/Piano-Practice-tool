@@ -6,9 +6,10 @@
  *
  * Covered: `\relative` (with or without a start note) and absolute pitches; Dutch note names (`fis`, `bes`, `es`), and
  * English and German ones when the file says so; lengths with dots, carried on; chords `< >` and `q`; rests `r`, spacers `s`, bar rests `R`; ties, slurs,
- * staccato, accents, fingering, dynamics and hairpins; the sustain pedal; `\transpose`; `\partial`; `\repeat` (played through once, or unfolded);
- * `\grace` and its kin, put before the note after them; `\trill`, `\prall`, `\mordent` and `\turn`; `<< >>` voices;
- * tuplets, scaled; and commands that only change how the page looks.
+ * staccato, accents, fingering, dynamics and hairpins; the sustain pedal, also from a line of marks only (`\new Dynamics`);
+ * `\transpose`; `\partial`; `\repeat` (played through once, or unfolded); `\grace` and its kin, put before the note
+ * after them; `\trill`, `\prall`, `\mordent` and `\turn`; `<< >>` voices; tuplets, scaled; `\clef` changes (treble and
+ * bass), kept on the note after them; and commands that only change how the page looks.
  */
 
 /** A note as written: its letter (0 is C), sharps (+) or flats (-), and octave (middle C is in octave 4). */
@@ -55,7 +56,12 @@ export interface LyEvent {
   voice?: 1 | 2;
   /** A rest no edition prints: one of two voices where it has nothing to play (a spacer, or no music at all). */
   unprinted?: boolean;
+  /** The staff changes to this clef just before it (`\clef`, after the staff's first note). */
+  clef?: LyClef;
 }
+
+/** The clefs the app draws. */
+export type LyClef = 'treble' | 'bass';
 
 /** Something not kept as written, and the beat where it happened. */
 export interface LyNotice {
@@ -105,6 +111,8 @@ const SHOWN: Record<string, LyOrnament> = { trill: 'trill', startTrillSpan: 'tri
 /** Ornaments left out, and noted. */
 const ORNAMENTS = new Set(['reverseturn', 'prallprall', 'prallmordent', 'upprall', 'downprall', 'upmordent',
   'downmordent', 'lineprall', 'pralldown', 'prallup', 'arpeggio']);
+/** Clefs by their LilyPond names, an octave mark (`treble_8`) set aside: it changes the page, not the notes. */
+const CLEFS: Record<string, LyClef> = { treble: 'treble', violin: 'treble', G: 'treble', G2: 'treble', bass: 'bass', F: 'bass' };
 const ARTICULATIONS: Record<string, keyof LyMarks | null> = {
   staccato: 'staccato', staccatissimo: 'staccato', accent: 'accent', marcato: 'accent', tenuto: null, portato: null, fermata: null,
 };
@@ -211,6 +219,9 @@ interface State {
   music: LyMusic;
   /** Inside `\transpose`: how far every pitch moves, in letters and in half steps. */
   shift?: { letters: number; semitones: number };
+  /** The clef the staff is drawn in at the last note, and one it changes to before the next. */
+  clef?: LyClef;
+  clefNext?: LyClef;
 }
 
 const stepOf = (p: LyPitch): number => p.octave * 7 + p.letter;
@@ -274,6 +285,7 @@ function emit(st: State, written: LyPitch[], beats: number, spacer = false): voi
     Object.assign(ev.marks, st.pending);
     st.pending = {};
     st.lastNote = ev;
+    if (st.clefNext) { ev.clef = st.clef = st.clefNext; st.clefNext = undefined; }
   }
   st.events.push(ev);
   st.last = ev;
@@ -282,11 +294,13 @@ function emit(st: State, written: LyPitch[], beats: number, spacer = false): voi
 
 /**
  * A mark written after a note: on a rest, a dynamic or the pedal waits for the next note and a hairpin's end goes back
- * to the last. Two pedal marks on one note (up, then down again) are a change.
+ * to the last; on a spacer it is kept there, at its time, for the note it comes to (`spacerMarks`), as a line of marks
+ * only (`\new Dynamics`) writes them. Two pedal marks on one note (up, then down again) are a change.
  */
 function mark<K extends keyof LyMarks>(st: State, key: K, value: LyMarks[K]): void {
   const ev = st.last;
   if (!ev || ev.grace) return;
+  if (ev.spacer) { addMark(ev.marks, key, value); return; }
   if (key === 'pedal') {
     const on = ev.pitches.length ? ev.marks : st.pending, was = on.pedal;
     on.pedal = was && was !== value ? 'change' : (value as LyMarks['pedal']);
@@ -298,6 +312,27 @@ function mark<K extends keyof LyMarks>(st: State, key: K, value: LyMarks[K]): vo
     return;
   }
   ev.marks[key] = value;
+}
+
+/** A mark added to a note's: a second pedal mark, up after down or down after up, makes a change. */
+function addMark<K extends keyof LyMarks>(marks: LyMarks, key: K, value: LyMarks[K]): void {
+  if (key === 'pedal' && marks.pedal && marks.pedal !== value) marks.pedal = 'change';
+  else marks[key] = value;
+}
+
+/**
+ * Marks written on spacers moved to the first note at or after them: in `events`, a voice's own; or, for `others`,
+ * the notes of the voices beside a line of marks only. Marks with no note after them stay where they are.
+ */
+function spacerMarks(events: LyEvent[], others: LyEvent[] = events): void {
+  const notes = others.filter((e) => e.pitches.length && !e.grace).sort((a, b) => a.at - b.at);
+  for (const s of events) {
+    if (!s.spacer || !Object.keys(s.marks).length) continue;
+    const to = notes.find((n) => n.at > s.at - EPS);
+    if (!to) continue;
+    for (const [k, v] of Object.entries(s.marks) as [keyof LyMarks, never][]) addMark(to.marks, k, v);
+    s.marks = {};
+  }
 }
 
 function command(sc: Scanner, st: State, name: string): void {
@@ -345,7 +380,15 @@ function command(sc: Scanner, st: State, name: string): void {
       st.shift = was;
       return;
     }
-    case 'clef': if (sc.at('"')) sc.string(); else sc.take(/^[a-zA-Z_^0-9-]+/); return;
+    case 'clef': {
+      // Before the staff's first note, the clef it starts in; after it, a change the next note shows.
+      const name = sc.take(/^"([^"]*)"/)?.[1] ?? sc.take(/^[a-zA-Z_^0-9-]+/)?.[0] ?? '';
+      const clef = CLEFS[name.replace(/[_^]\d+$/, '')];
+      if (!clef) { notice(st, 'unknown command', `\\clef ${name}`); return; }
+      if (!st.lastNote) st.clef = clef;
+      else st.clefNext = clef === st.clef ? undefined : clef;
+      return;
+    }
     case 'key': {
       const k = sc.take(st.names.re), mode = sc.take(/^\\([a-z]+)/);
       if (k && !st.music.key) {
@@ -482,6 +525,7 @@ function command(sc: Scanner, st: State, name: string): void {
  * left out), and noted too when no note follows them (a rest, or the end).
  */
 function placeGraces(st: State, events: LyEvent[]): LyEvent[] {
+  spacerMarks(events);
   const out: LyEvent[] = [];
   let run: LyEvent[] = [];
   const drop = (): void => { if (run.length) notice(st, 'grace note', undefined, run[0].at); run = []; };
@@ -532,6 +576,13 @@ function twoVoices(voices: LyEvent[][], start: number, end: number): LyEvent[] {
  * one of two voices is itself two for a while (a third voice in the hand), it is played there as one line.
  */
 function mergeVoices(st: State, voices: LyEvent[][], start: number, end: number): LyEvent[] {
+  // A line of marks only (a `\new Dynamics`): its marks go to the music beside it, at their times.
+  const playing = voices.filter((v) => v.some((e) => e.pitches.length));
+  if (playing.length && playing.length < voices.length) {
+    for (const v of voices) if (!playing.includes(v)) spacerMarks(v, playing.flat());
+    voices = playing;
+    if (voices.length === 1) return voices[0];
+  }
   if (voices.length === 2) voices = voices.map((v) => innerAsOneLine(st, v));
   const pattern = (v: LyEvent[]): string => v.filter((e) => !e.grace && e.pitches.length).map((e) => `${e.at}+${e.beats}`).join();
   const same = voices.every((v) => pattern(v) === pattern(voices[0]));
@@ -574,8 +625,8 @@ function oneLine(voices: LyEvent[][], start: number, end: number, same: boolean)
     pitches.sort((a, b) => stepOf(a) - stepOf(b) || a.alter - b.alter);
     const marks: LyMarks = Object.assign({}, ...here.map((e) => e.marks));
     delete marks.finger;
-    const graces = here.find((e) => e.graces)?.graces;
-    out.push({ at: t, beats: stop - t, pitches, marks, ...(graces ? { graces } : {}), ...(same && here.every((e) => e.tie) ? { tie: true } : {}) });
+    const graces = here.find((e) => e.graces)?.graces, clef = here.find((e) => e.clef)?.clef;
+    out.push({ at: t, beats: stop - t, pitches, marks, ...(graces ? { graces } : {}), ...(clef ? { clef } : {}), ...(same && here.every((e) => e.tie) ? { tie: true } : {}) });
     rest(stop, next - stop);
   }
   return out;
@@ -745,9 +796,9 @@ export function lyLanguage(file: string): LyLanguage {
 /** The music a .ly file names `name` (`upper = \relative c'' { … }`), from just after its `=`. */
 export function lyVariable(file: string, name: string): string {
   const quoted = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // `name = …`, or a staff written in place: `\new Staff = "name" \with { … } { … }`.
+  // `name = …`, or a staff (or a line of marks) written in place: `\new Staff = "name" \with { … } { … }`.
   const m = new RegExp(`^\\s*${quoted}\\s*=`, 'm').exec(file)
-    ?? new RegExp(`\\\\(?:new|context)\\s+Staff\\s*=\\s*"${quoted}"(?:\\s*\\\\with\\s*\\{[^}]*\\})?`).exec(file);
+    ?? new RegExp(`\\\\(?:new|context)\\s+[A-Za-z]+\\s*=\\s*"${quoted}"(?:\\s*\\\\with\\s*\\{[^}]*\\})?`).exec(file);
   if (!m) throw new Error(`No music named ${name}`);
   return file.slice(m.index + m[0].length);
 }

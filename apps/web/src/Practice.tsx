@@ -197,7 +197,7 @@ function DrillPractice(props: PracticeProps): ReactElement {
             {recall && !fin
               ? <p className="recall-note">From memory: find the notes from the name alone. The staff comes back when you finish.</p>
               : <>
-                <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} pickup={exercise.pickup} clefs={exercise.clefs} expression={exercise.expression} />
+                <Staff steps={steps} status={run.status} current={fin ? null : run.step} labels={reading && !fin ? 'none' : exercise.kind === 'chords' ? 'names' : 'fingers'} signature={exercise.signature} time={exercise.time} pickup={exercise.pickup} clefs={exercise.clefs} clefChanges={exercise.clefChanges} expression={exercise.expression} />
                 {exercise.expression ? <p className="marks-key">{marksKey(exercise.expression)}</p> : null}
               </>}
           </section>

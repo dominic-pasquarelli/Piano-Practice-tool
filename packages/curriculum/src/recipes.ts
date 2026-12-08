@@ -406,7 +406,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
   let time: TimeSignature | undefined;
   let expression: Expression | undefined;
   let target: number | undefined, pickup = 0;
-  let clefs: Exercise['clefs'];
+  let clefs: Exercise['clefs'], clefChanges: Exercise['clefChanges'];
 
   switch (recipe.kind) {
     case 'fingerNumbers': {
@@ -642,7 +642,7 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
       const p = pieceById(recipe.piece);
       if (!p) throw new Error(`No piece ${recipe.piece}`);
       const music = pieceMusic(p, hand, opts.keys);
-      ({ steps, time, expression } = music);
+      ({ steps, time, expression, clefChanges } = music);
       pickup = music.pickup;
       target = p.bpm;
       clefs = p.clefs;
@@ -664,5 +664,6 @@ export function expand(template: DrillTemplate, key: string, hand: HandChoice, o
     ...(target ? { target } : {}),
     ...(pickup ? { pickup } : {}),
     ...(clefs ? { clefs } : {}),
+    ...(clefChanges ? { clefChanges } : {}),
   };
 }

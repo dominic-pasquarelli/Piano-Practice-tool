@@ -109,6 +109,21 @@ describe('reading LilyPond', () => {
     expect(notes("\\relative c { c2\\sustainOn r\\sustainOff | g'1\\sustainOn }")).toBe('C3:2\\sustainOn r | G3:1\\sustainOff\\sustainOn |');
   });
 
+  it('reads a line of marks only, as \\new Dynamics writes the pedal, onto the notes they come at or before', () => {
+    // Für Elise's pedal: down with the bar, up a thirty-second before the next, so a change at its first note.
+    const file = `\\score { << \\new Staff = "up" \\relative c'' { \\time 3/8 a8 c16 e a8 | b8 e,16 gis b8 | c4. }
+      \\new Dynamics = "pedal" { s4\\sustainOn s16. s32\\sustainOff | s4\\sustainOn s16. s32\\sustainOff | s4. } >> }`;
+    expect(notes([lyVariable(file, 'up'), lyVariable(file, 'pedal')]))
+      .toBe('A4:8\\sustainOn C5:16 E5 A5:8 | B5\\sustainOff\\sustainOn E5:16 G#5 B5:8 | C6:4.\\sustainOff |');
+  });
+
+  it('keeps a clef change on the note after it; the clef a staff starts in is its own', () => {
+    const ly = "{ \\clef bass \\time 3/8 a,16 e a r r \\clef treble e'16 | e''8 r \\clef \"bass\" r | a,4. }";
+    expect(notes(ly)).toBe('A2:16 E3 A3 r r \\clef treble E4 | E5:8 r r | \\clef bass A2:4. |');
+    expect(notes("{ \\clef treble c''4 \\clef treble d'' }")).toBe('C5:4 D5 |');           // no change, nothing written
+    expect(readLy("{ c'4 \\clef alto d' }").notices).toEqual([{ kind: 'unknown command', at: 1, what: '\\clef alto' }]);
+  });
+
   it('moves music by \\transpose\'s interval, spelled by letters, after \\relative has placed it', () => {
     expect(notes("\\transpose c d \\relative c' { c4 e g fis }")).toBe('D4:4 F#4 A4 G#4 |');
     expect(notes("\\transpose c es { c'4 e' g' b' }")).toBe('Eb4:4 G4 Bb4 D5 |');        // E up a minor third is G, not F##

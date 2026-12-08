@@ -43,6 +43,20 @@ export type Clef = 'treble' | 'bass';
 /** A hand's clef: its own in `clefs`, else the right hand's treble and the left hand's bass. */
 export const clefOf = (hand: Hand, clefs?: Partial<Record<Hand, Clef>>): Clef => clefs?.[hand] ?? (hand === 'R' ? 'treble' : 'bass');
 
+/** A hand's staff changing clef part way through, from a step on: a left hand going up into the treble clef. */
+export interface ClefChange {
+  hand: Hand;
+  step: number;
+  clef: Clef;
+}
+
+/** A hand's clef at a step: the last change at or before it, else its clef from the start (`clefOf`). */
+export function clefAt(hand: Hand, step: number, clefs?: Partial<Record<Hand, Clef>>, changes: ClefChange[] = []): Clef {
+  let clef = clefOf(hand, clefs), at = -1;
+  for (const c of changes) if (c.hand === hand && c.step <= step && c.step >= at) ({ clef, step: at } = c);
+  return clef;
+}
+
 export interface Exercise {
   id: string;
   /** Key into progress tracking, e.g. "scale.major.G.R". */
@@ -61,6 +75,8 @@ export interface Exercise {
   pickup?: number;
   /** A hand's staff when it is not the usual one (`clefOf`): a left hand written high, in the treble clef. */
   clefs?: Partial<Record<Hand, Clef>>;
+  /** Where a hand's staff changes clef part way through, in step order. */
+  clefChanges?: ClefChange[];
   /** How to play it, marked on the staff: loud or soft, smooth or short, growing or fading, accented (sight-reading from stage 2). */
   expression?: Expression;
   /** The tempo it counts as learned at, in Tempo mode (a piece's marked tempo). Without one, any tempo will do. */
