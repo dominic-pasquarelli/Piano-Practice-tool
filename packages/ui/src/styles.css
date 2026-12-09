@@ -42,6 +42,9 @@
 .h-R { --hc: var(--rh); --hs: var(--rh-soft); --hi: var(--rh-ink); }
 .h-L { --hc: var(--lh); --hs: var(--lh-soft); --hi: var(--lh-ink); }
 
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* P1 Keyboard */
 .kb { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
 .key { position: relative; cursor: pointer; --hc: var(--rh); --hs: var(--rh-soft); --hi: var(--rh-ink); }
@@ -306,3 +309,21 @@
 .lock-mark { width: 10px; height: 12px; flex: none; vertical-align: -1px; }
 .lock-mark path { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .lock-mark rect { fill: currentColor; }
+
+/* Checklist: numbered steps, ticked when done, each with its own control. */
+.checklist { display: grid; gap: 8px; }
+.checklist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.checklist-head h2 { margin: 0; }
+.checklist-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.checklist-intro { margin: 0; color: var(--muted); font-size: 14px; }
+.checklist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.checklist-step { display: flex; align-items: center; gap: 12px; }
+.checklist-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  border: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
+.checklist-step.done .checklist-mark { border-color: var(--ok); background: var(--ok-soft); color: var(--ok-ink); }
+.checklist-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.checklist-step.done .checklist-text b { color: var(--muted); font-weight: 600; }
+.checklist-detail { font-size: 13px; color: var(--muted); }
+.checklist-action { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.checklist-hide { justify-self: start; font-size: 13px; }
+@media (max-width: 520px) { .checklist-step { flex-wrap: wrap; } .checklist-action { margin-left: 36px; } }

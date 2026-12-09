@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useState } from 'react';
 import { KEYBOARD_SIZES, keysIn, rangeFrom } from '@ppt/input';
 import { noteWithOctave, setKeyRange, useKeyRange } from './keyRange';
-import { notes } from './services';
+import { notes, setup } from './services';
 
 /** Settings: how many keys the player's keyboard has, chosen from a list or found by playing its two end keys. */
 export function KeyboardSize(): ReactElement {
@@ -18,6 +18,7 @@ export function KeyboardSize(): ReactElement {
       const r = rangeFrom(finding.first, e.midi);
       if (!r) { setProblem('Those two keys are less than an octave apart. Try again: the lowest key first.'); setFinding({ first: null }); return; }
       setKeyRange(r);
+      setup.mark('size');
       setProblem('');
       setFinding(null);
     });
@@ -27,7 +28,7 @@ export function KeyboardSize(): ReactElement {
   const listed = KEYBOARD_SIZES.some((s) => s.keys === keys);
   const pick = (value: string): void => {
     const s = KEYBOARD_SIZES.find((x) => String(x.keys) === value);
-    if (s) setKeyRange({ lo: s.lo, hi: s.hi });
+    if (s) { setKeyRange({ lo: s.lo, hi: s.hi }); setup.mark('size'); }
   };
 
   return (

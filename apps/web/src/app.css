@@ -165,7 +165,6 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: i
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 main:focus-visible { outline: none; }
 /* Read by screen readers, not shown. */
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .skip { position: absolute; left: 12px; top: -48px; z-index: 10; padding: 8px 14px; border-radius: 8px;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 .skip:focus { top: 8px; }
@@ -351,3 +350,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--rh-ink); tex
 .lesson-prompt { margin: 4px 0 8px; font-size: 18px; }
 .lesson-opens, .lessons-ready ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 .lesson-done h3 { margin-top: 0; }
+
+/* Settings: a card opened from Home's setup checklist is marked for a moment. */
+.card.jumped { box-shadow: 0 0 0 3px var(--focus); transition: box-shadow .4s; }
+@media (prefers-reduced-motion: reduce) { .card.jumped { transition: none; } }

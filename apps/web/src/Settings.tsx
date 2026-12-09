@@ -3,7 +3,8 @@ import type { AudioLevels, PianoVoice, SampleStatus } from '@ppt/audio';
 import { type MidiStatus, midiDevice } from '@ppt/input';
 import { noteName, spellMidi } from '@ppt/theory';
 import { type Theme, useNotes, useSampleStatus } from './hooks';
-import { audio, keyboard } from './services';
+import { audio, keyboard, setup } from './services';
+import { playTestChord } from './setup';
 import { useTapTest } from './useTapTest';
 import { KeyboardSize } from './KeyboardSize';
 import { MidiControls } from './MidiControls';
@@ -20,6 +21,9 @@ export interface SettingsProps {
   onTheme: (t: Theme) => void;
   status: MidiStatus;
   onRescan: () => void;
+  /** A card to bring into view on opening, by its heading's id (from Home's setup checklist); cleared with onJumped. */
+  jumpTo?: string | null;
+  onJumped?: () => void;
   /** Player's latency in ms; tempo mode judges notes this much earlier. */
   offsetMs: number;
   onOffset: (ms: number) => void;
@@ -52,7 +56,7 @@ const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${M
 
 /** Settings: sound levels, theme, input check and the latency test. */
 export function Settings(props: SettingsProps): ReactElement {
-  const { screens, muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal } = props;
+  const { screens, muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal, jumpTo, onJumped } = props;
   const sampleStatus = useSampleStatus();
   const set = audio.sampleSet;
   const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
@@ -65,11 +69,21 @@ export function Settings(props: SettingsProps): ReactElement {
     tap.tap(e.time);
   });
   useEffect(() => { keyboard.base = 60; }, []);
+  // Opened from the setup checklist: bring that card into view, its main control focused, and mark it for a moment.
+  useEffect(() => {
+    if (!jumpTo) return;
+    const card = document.getElementById(jumpTo)?.closest('section');
+    onJumped?.();
+    if (!card) return;
+    card.scrollIntoView({ block: 'start' });
+    (card.querySelector<HTMLElement>('.primary:not(:disabled)') ?? card.querySelector<HTMLElement>('button:not(:disabled), select'))?.focus({ preventScroll: true });
+    card.classList.add('jumped');
+    const t = setTimeout(() => card.classList.remove('jumped'), 1600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo]);
 
-  const testChord = (): void => {
-    [60, 64, 67].forEach((m) => audio.noteOn(m, 0.7));
-    setTimeout(() => { [60, 64, 67].forEach((m) => audio.noteOff(m)); rerender((n) => n + 1); }, 700);
-  };
+  const testChord = (): void => playTestChord(() => rerender((n) => n + 1));
   const lastName = last ? (() => { const s = spellMidi(last.midi); return `${noteName(s)}${s.octave}`; })() : null;
   const devices = !status.supported ? 'This browser has no Web MIDI. The computer keyboard and mouse still work.'
     : status.state === 'denied' ? 'MIDI access was refused. Allow MIDI for this site, then look again.'
@@ -193,7 +207,7 @@ export function Settings(props: SettingsProps): ReactElement {
                 {tap.result.spreadMs > UNEVEN_MS ? ' Your taps were uneven, so this may not be reliable. Try again with a steady pulse.' : ''}
               </p>
               <div className="set-row">
-                <button className="btn primary" onClick={() => onOffset(clampOffset(tap.result!.offsetMs))}>Use {signed(clampOffset(tap.result.offsetMs))}</button>
+                <button className="btn primary" onClick={() => { onOffset(clampOffset(tap.result!.offsetMs)); setup.mark('latency'); }}>Use {signed(clampOffset(tap.result.offsetMs))}</button>
                 <button className="btn" onClick={tap.start}>Try again</button>
               </div>
             </>

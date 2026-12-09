@@ -7,6 +7,7 @@ import { SessionList, duration } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
 import { PracticeMix } from './PracticeMix';
+import { type SetupCardProps, SetupCard } from './SetupCard';
 import { StageTests } from './StageTests';
 import { type StageTestControls, useGateBook } from './useStageTest';
 import { progress } from './services';
@@ -71,6 +72,8 @@ export interface HomeProps {
   onKeepGoing: () => void;
   /** Open a lesson. */
   onLesson: (id: string) => void;
+  /** For the setup checklist: whether sound is off, the timing correction, and Settings opened at a card. */
+  setup: SetupCardProps;
 }
 
 /** Lessons that would open drills now: read one, answer its questions, and the drills it opens join the sessions. */
@@ -101,7 +104,7 @@ function stagesText(stages: number[]): string {
   return `stages ${stages[0]} to ${stages[stages.length - 1]}`;
 }
 
-export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing, onLesson }: HomeProps): ReactElement {
+export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing, onLesson, setup }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,6 +122,7 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
   return (
     <main id="main" className="home">
       <div className="home-main">
+      {active ? null : <SetupCard {...setup} />}
       <section className="card today">
         {active ? (
           <>

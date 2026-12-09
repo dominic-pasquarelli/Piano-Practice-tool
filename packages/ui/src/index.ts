@@ -24,3 +24,4 @@ export * from './LessonPage';
 export * from './pedal';
 export * from './Disclosure';
 export * from './LockMark';
+export * from './Checklist';
