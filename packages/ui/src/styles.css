@@ -301,3 +301,8 @@
 .disclosure-body[hidden] { display: none !important; }
 .disclosure-note { flex: none; font-weight: normal; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .disclosure-mark { transition: none; } }
+
+/* LockMark: a padlock in the text colour. */
+.lock-mark { width: 10px; height: 12px; flex: none; vertical-align: -1px; }
+.lock-mark path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.lock-mark rect { fill: currentColor; }

@@ -23,3 +23,4 @@ export * from './treeText';
 export * from './LessonPage';
 export * from './pedal';
 export * from './Disclosure';
+export * from './LockMark';

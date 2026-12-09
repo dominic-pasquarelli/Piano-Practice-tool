@@ -1,4 +1,4 @@
-import { CURRICULUM, KEY_ORDER, STAGES, type SkillRef, drillById, keysOf, lessonsOpening, prerequisites, skillOf } from '@ppt/curriculum';
+import { CURRICULUM, KEY_ORDER, SKILL_ORDER, STAGES, type SkillRef, drillById, keysOf, lessonsOpening, prerequisites, skillOf } from '@ppt/curriculum';
 import { type Mastery, type ProgressView, isStarted, masteryOf } from '@ppt/progress';
 
 /** A skill's standing on the map: its mastery, or 'locked' while a prerequisite is not yet solid. */
@@ -68,4 +68,32 @@ export function buildSkillMap(progress: ProgressView, now: number, stageOpen: St
       })),
     })).filter((s) => s.rows.length),
   };
+}
+
+export interface StageCounts {
+  /** Skills in each mastery state, over the stages open now. */
+  mastery: Record<Mastery, number>;
+  /** Skills in the stages open now. */
+  open: number;
+  /** Skills in the whole course. */
+  course: number;
+  /** The stages open now, in order. */
+  stages: number[];
+}
+
+/**
+ * How far the player is into what is open to them: skills (drill × key × hand) counted over the stages the
+ * stage tests have opened, so a new player's count is out of stage 0's skills rather than the whole course's.
+ */
+export function countOpenStages(progress: ProgressView, now: number, stageOpen: StageOpen = allOpen): StageCounts {
+  const mastery: Record<Mastery, number> = { new: 0, learning: 0, solid: 0, stale: 0 };
+  const stages = STAGES.map((s) => s.n).filter((n) => stageOpen(n) && CURRICULUM.some((d) => d.stage === n));
+  let open = 0;
+  for (const ref of SKILL_ORDER) {
+    const d = drillById(ref.drill);
+    if (!d || !stages.includes(d.stage)) continue;
+    open++;
+    mastery[masteryOf(progress.get(skillOf(ref)), now)]++;
+  }
+  return { mastery, open, course: SKILL_ORDER.length, stages };
 }

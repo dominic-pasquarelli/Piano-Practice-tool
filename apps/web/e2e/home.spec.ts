@@ -10,6 +10,14 @@ test.describe('Home and today\'s session', () => {
     await expect(plan.nth(0)).toContainText('Right hand');
     await expect(plan.nth(1)).toContainText('Left hand');
     await expect(page.locator('.today h2')).toHaveText('5 new');
+    // Progress counts the stages open now (stage 0 for a new player), with the whole course apart.
+    const progress = page.getByRole('region', { name: 'Progress' });
+    await expect(progress).toContainText(/0 of (\d+) started/);
+    await expect(progress).toContainText('In stage 0, open to you now.');
+    const [, open] = (await progress.textContent())?.match(/0 of (\d+) started/) ?? [];
+    const [, course] = (await progress.textContent())?.match(/whole course has ([\d,]+) skills/) ?? [];
+    expect(Number(open)).toBeGreaterThan(0);
+    expect(Number(open)).toBeLessThan(Number(course.replace(/,/g, '')));
   });
 
   test('plays through a session, then summarises it', async ({ app, page }) => {

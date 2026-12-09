@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react';
 import { type AudioLevels, DEFAULT_LEVELS, type PianoVoice } from '@ppt/audio';
-import { type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
+import { DRILLS, type HandChoice, drillById, parseSkill, skillId } from '@ppt/curriculum';
 import { Explore } from './Explore';
 import { Home } from './Home';
 import { Jam } from './Jam';
@@ -30,7 +30,8 @@ export function App(): ReactElement {
   const session = useSession();
   const tests = useStageTest();
   const [key, setKey] = usePersistent('ppt.key', 'C');
-  const [drillId, setDrillId] = usePersistent('ppt.drill', 'prog.1564');
+  // A new player's Practice opens on the course's first drill, in stage 0, which is always open.
+  const [drillId, setDrillId] = usePersistent('ppt.drill', DRILLS[0].id);
   const [handPref, setHand] = usePersistent<HandChoice>('ppt.hand', 'R');
   const [muted, setMuted] = usePersistent('ppt.muted', false);
   const [theme, cycleTheme, setTheme] = useTheme();

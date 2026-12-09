@@ -1,7 +1,32 @@
 import { expect, test } from './fixtures';
 
-// Default drill on a fresh profile: I – V – vi – IV in C, right hand, Wait mode.
-// The computer keyboard's A key is middle C (MIDI 60) for every drill used here.
+// The drill these tests start on: I – V – vi – IV in C, right hand, Wait mode (see fixtures.ts; a new player's own
+// default is tested under "Practice for a new player"). The computer keyboard's A key is middle C (MIDI 60) for every
+// drill used here.
+
+test.describe('Practice for a new player', () => {
+  test.use({ firstRun: true });
+
+  test('opens on stage 0\'s first drill; stages not open yet are marked, and still playable', async ({ app, page }) => {
+    await app.screen('Practice');
+    const stage = (n: RegExp) => page.locator('.library .disclosure-head button').filter({ hasText: n });
+    await expect(app.drill('Finger numbers')).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage(/^0 · Orientation/)).toHaveAttribute('aria-expanded', 'true');
+    await expect(stage(/^0 · Orientation/)).not.toContainText('not open yet');
+    await expect(stage(/^0 · Orientation/).locator('.lock-mark')).toHaveCount(0);
+    for (const n of [/^1 · /, /^5 · /, /^8 · /]) {
+      await expect(stage(n)).toContainText('not open yet');
+      await expect(stage(n).locator('.lock-mark')).toHaveCount(1);
+    }
+    await expect(stage(/^1 · /)).toHaveAttribute('title', /^Opens once the stage 0 test is passed\./);
+
+    await app.openDrill('Major scale, up');
+    await expect(page.locator('.library .stage').filter({ has: app.drill('Major scale, up') }).locator('.stage-note')).toHaveText(/^Opens once the stage 1 test is passed\. You can try these now/);
+    await expect(app.prompt).toHaveText('C');
+    await app.tap('asdfghjk');
+    await expect(app.summary).toContainText('8 of 8 steps clean');
+  });
+});
 
 test.describe('Practice screen', () => {
   test.beforeEach(async ({ app }) => { await app.screen('Practice'); });

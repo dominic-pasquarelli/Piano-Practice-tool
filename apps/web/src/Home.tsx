@@ -1,8 +1,8 @@
 import { type ReactElement, useMemo } from 'react';
 import { SKILL_ORDER, describeSkill, drillById, lessonById, skillOf } from '@ppt/curriculum';
-import { type Mastery, isDue } from '@ppt/progress';
+import { isDue } from '@ppt/progress';
 import { stageOpen } from '@ppt/gates';
-import { type SessionItem, planSession, readyLessons } from '@ppt/session';
+import { type SessionItem, countOpenStages, planSession, readyLessons } from '@ppt/session';
 import { SessionList, duration } from '@ppt/ui';
 import { useProgressVersion } from './hooks';
 import { PracticeCard } from './PracticeTime';
@@ -94,19 +94,26 @@ function LessonsReady({ onLesson }: { onLesson: (id: string) => void }): ReactEl
   );
 }
 
+/** "stage 0", "stages 0 and 1", "stages 0 to 3" (stage 7 has no drills, so 6 then 8 still reads as a run). */
+function stagesText(stages: number[]): string {
+  if (stages.length === 1) return `stage ${stages[0]}`;
+  if (stages.length === 2) return `stages ${stages[0]} and ${stages[1]}`;
+  return `stages ${stages[0]} to ${stages[stages.length - 1]}`;
+}
+
 export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMin, tests, onTest, onKeepGoing, onLesson }: HomeProps): ReactElement {
   const version = useProgressVersion();
   const { active, last } = session;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const book = useGateBook(), read = useLessonBook();
   const plan = useMemo(() => planSession(progress, { now: Date.now(), stageOpen: (n) => stageOpen(n, book), lessonDone: doneIn(read), refresh: book.refresh }), [version, book, read]);
+  // Counted over the stages open now, so a new player's count is out of stage 0 rather than the whole course.
   const counts = useMemo(() => {
-    const now = Date.now(), c: Record<Mastery, number> = { new: 0, learning: 0, solid: 0, stale: 0 };
-    for (const ref of SKILL_ORDER) c[progress.mastery(skillOf(ref), now)]++;
+    const now = Date.now(), c = countOpenStages(progress, now, (n) => stageOpen(n, book));
     const due = SKILL_ORDER.filter((ref) => { const r = progress.get(skillOf(ref)); return r && isDue(r, now); }).length;
-    return { ...c, due, total: SKILL_ORDER.length };
+    return { ...c.mastery, due, open: c.open, course: c.course, stages: c.stages };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
+  }, [version, book]);
   const recent = last && Date.now() - last.finishedAt < SUMMARY_FOR_MS ? last : null;
 
   return (
@@ -148,8 +155,9 @@ export function Home({ session, onPlay, onExplore, onJam, onMap, onStats, goalMi
             {(['solid', 'learning', 'stale'] as const).map((m) => (
               <div key={m}><span className={`mastery ${m}`} /> <b>{counts[m]}</b> {m}</div>
             ))}
-            <div><span className="mastery new" /> <b>{counts.total - counts.new}</b> of {counts.total} started</div>
+            <div><span className="mastery new" /> <b>{counts.open - counts.new}</b> of {counts.open} started</div>
           </div>
+          <p className="muted small">In {stagesText(counts.stages)}, open to you now. The whole course has {counts.course.toLocaleString()} skills: each drill in each key and hand.</p>
           <p className="muted">{counts.due ? `${plural(counts.due, 'skill')} due for review now.` : 'Nothing due for review right now.'}</p>
           <div className="actions"><button className="btn" onClick={onMap}>Open the skill map</button></div>
         </section>

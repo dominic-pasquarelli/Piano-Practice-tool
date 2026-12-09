@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, KEY_ORDER } from '@ppt/curriculum';
+import { DRILLS, KEY_ORDER, SKILL_ORDER } from '@ppt/curriculum';
 import { DAY_MS, type KeyValue, ProgressStore } from '@ppt/progress';
-import { buildSkillMap } from './index';
+import { buildSkillMap, countOpenStages } from './index';
 
 const mem = (): KeyValue => {
   const data: Record<string, string> = {};
@@ -43,5 +43,28 @@ describe('buildSkillMap', () => {
     expect(right('A')).toMatchObject({ skill: 'minor.up.A.R', state: 'new' });
     expect(right('C').state).toBe('locked');
     expect(right('D').state).toBe('locked');                         // D minor waits for A minor
+  });
+});
+
+describe('countOpenStages', () => {
+  it('counts a new player out of stage 0 alone, and the course apart', () => {
+    const c = countOpenStages(new ProgressStore(mem()), NOW, (n) => n === 0);
+    const stage0 = SKILL_ORDER.filter((r) => DRILLS.find((d) => d.id === r.drill)?.stage === 0).length;
+    expect(c.stages).toEqual([0]);
+    expect(c.open).toBe(stage0);
+    expect(c.mastery).toEqual({ new: stage0, learning: 0, solid: 0, stale: 0 });
+    expect(c.course).toBe(SKILL_ORDER.length);
+    expect(c.open).toBeLessThan(c.course);
+  });
+  it('counts played skills by mastery, and leaves out those in stages not yet open', () => {
+    const p = new ProgressStore(mem());
+    p.record('orient.fingers.C.L', { accuracy: 0.5, mode: 'wait', at: NOW - 10 });
+    p.record('scale.up.C.R', { accuracy: 0.5, mode: 'wait', at: NOW - 10 });   // stage 2, not open
+    const c = countOpenStages(p, NOW, (n) => n <= 1);
+    expect(c.stages).toEqual([0, 1]);
+    expect(c.mastery.learning).toBe(1);
+    expect(c.mastery.new + c.mastery.learning).toBe(c.open);
+    expect(countOpenStages(p, NOW).open).toBe(SKILL_ORDER.length);
+    expect(countOpenStages(p, NOW).mastery.learning).toBe(2);
   });
 });

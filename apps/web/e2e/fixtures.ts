@@ -3,12 +3,20 @@ import { type Locator, type Page, expect, test as base } from '@playwright/test'
 /**
  * Shared fixture: every test starts on a fresh page (empty localStorage) and fails if the
  * page logs a console error or throws.
+ *
+ * The Practice tests were written on I – V – vi – IV in C, the app's first default drill, so a test starts there
+ * unless it opens another. A new player's default is now stage 0's first drill: `test.use({ firstRun: true })`
+ * starts from the app's own defaults, as a new player sees them.
  */
-export const test = base.extend<{ app: App }>({
-  app: async ({ page }, use) => {
+export const test = base.extend<{ app: App; firstRun: boolean }>({
+  firstRun: [false, { option: true }],
+  app: async ({ page, firstRun }, use) => {
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
+    if (!firstRun) {
+      await page.addInitScript(() => { if (localStorage.getItem('ppt.drill') == null) localStorage.setItem('ppt.drill', JSON.stringify('prog.1564')); });
+    }
     await page.goto('/');
     await expect(page.getByRole('navigation', { name: 'Screen' })).toBeVisible();
     await use(new App(page));
