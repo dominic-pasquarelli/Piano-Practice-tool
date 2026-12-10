@@ -62,11 +62,12 @@ Then open <http://localhost:5173>. If `pnpm` is missing, run `corepack enable` f
 
 ## 6. Desktop app
 
-```bash
-pnpm desktop
-```
+Install it from the [releases page](https://github.com/dominic-pasquarelli/Piano-Practice-tool/releases/latest),
+following [INSTALL.md](INSTALL.md). (`pnpm desktop` runs it from the source instead.)
 
-1. Does it open? Does step 1 (MIDI notes) work inside it? Does it play sound?
+1. Did the installer and the first open go as the guide says? Note any message that differs.
+2. Does it open? Does step 1 (MIDI notes) work inside it? Does it play sound?
+3. **Settings → App version.** Which version does it show, and what does the line under it say?
 
 ## 7. Sustain pedal
 

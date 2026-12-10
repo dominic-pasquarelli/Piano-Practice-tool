@@ -11,7 +11,13 @@ stage tests (stages 0 to 6 and 8) that have to be passed on two days before the 
 practice time with streaks, a calendar and personal bests, statistics, Explore and Jam screens, and Settings for your keyboard's size, its buttons and pads,
 and a latency test. Progress is saved locally. See [docs/HANDOFF.md](docs/HANDOFF.md) for what is done and what is next.
 
-## Run it
+## Install
+
+Download the installer for Windows, macOS or Linux from the
+[releases page](https://github.com/dominic-pasquarelli/Piano-Practice-tool/releases/latest).
+[docs/INSTALL.md](docs/INSTALL.md) walks through the first open (the app is not code-signed yet) and how updates work.
+
+## Run it from the source
 
 Needs Node 22+ and pnpm 10+.
 
@@ -36,11 +42,13 @@ Plug in the keyboard and allow MIDI access; without one, click the on-screen key
 | `pnpm typecheck` | TypeScript check across the workspace |
 | `pnpm desktop` | Build the web app and open it in Electron |
 | `pnpm desktop:dev` | Open Electron against the running dev server |
-| `pnpm desktop:package` | Build an installer for this computer's system into `apps/desktop/release` (Windows: NSIS installer, macOS: DMG, Linux: AppImage) |
-| `pnpm desktop:smoke` | Launch the unpacked desktop build and check that it loads, with its icons, the recorded piano and storage working |
+| `pnpm desktop:package` | Build an installer for this computer's system into `apps/desktop/release` (Windows: one-click installer, macOS: DMG and zip for Apple Silicon and Intel, Linux: AppImage) |
+| `pnpm desktop:smoke` | Launch the unpacked desktop build and check that it loads, with its update bridge, icons, the recorded piano and storage working |
 
 Installers are built on the system they are for: build the Windows installer on Windows and the DMG on a Mac.
-They are not code-signed, so Windows SmartScreen and macOS Gatekeeper will ask for confirmation the first time.
+Releases are built on all three by GitHub Actions when a version tag is pushed (`.github/workflows/release.yml`;
+see *Releasing* in [docs/HANDOFF.md](docs/HANDOFF.md)), and installed copies update from them.
+They are not code-signed, so Windows SmartScreen and macOS Gatekeeper ask for confirmation the first time.
 `pnpm --filter @ppt/desktop package:dir` builds the app without an installer, which is what `desktop:smoke` launches.
 The app icon's source is `apps/web/public/icon.svg`; after changing it, run `pnpm --filter @ppt/desktop icons` to redraw the PNGs.
 
