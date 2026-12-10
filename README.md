@@ -98,4 +98,5 @@ A synthesised piano is also built in; choose between them in Settings.
 | [docs/07-gates.md](docs/07-gates.md) | Stage tests, sending back, spot checks, and ways to practise: the research and the owner's decisions |
 | [docs/08-hardware-check.md](docs/08-hardware-check.md) | Step-by-step check on a real keyboard |
 | [docs/09-tracks.md](docs/09-tracks.md) | Tracks, the skill tree with health, lessons, more triad drills |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installing the desktop app on Windows, macOS or Linux, updates, where progress is kept |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, known gaps, next steps |
