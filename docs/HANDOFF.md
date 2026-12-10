@@ -184,10 +184,10 @@ The older entries (key signatures, staff paging, timing correction, part practic
 
 ## Releasing
 
-1. Set the new version in `apps/desktop/package.json` (`0.1.1`, `0.2.0`, …) and write `docs/releases/v<version>.md` (what changed, for players; the release page shows it).
-2. Commit and push, then push a tag that matches: `git tag v<version>` and `git push origin v<version>`.
-3. `.github/workflows/release.yml` runs: it checks the tag matches the version, runs the typecheck and unit tests, drafts the release, builds Windows, macOS and Linux in parallel and uploads them to the draft, checks every installer and `latest*.yml` is there, then publishes it. Installed copies find it within six hours or at their next start.
-4. A failed run leaves a draft that nobody's app sees. Fix the cause, delete the draft and the tag (`git push origin :refs/tags/v<version>`), and tag again.
+1. Set the new version in `apps/desktop/package.json` (`0.1.1`, `0.2.0`, …) and write `docs/releases/v<version>.md` (what changed, for players; the release page shows it). Commit and push.
+2. On GitHub: **Actions → Release → Run workflow** on the default branch. (Pushing a tag `v<version>` does the same. A cloud session cannot push tags: its git proxy refuses them, so the owner clicks the button.)
+3. `.github/workflows/release.yml` reads the version, refuses one already released, runs the typecheck and unit tests, drafts the release `v<version>`, builds Windows, macOS and Linux in parallel and uploads them to the draft, checks every installer and `latest*.yml` is there, then publishes it, which creates the tag. Installed copies find it within six hours or at their next start.
+4. A failed run leaves a draft that nobody's app sees. Fix the cause and run it again: the draft is reused and pointed at the new commit.
 
 To try an update by hand without publishing: build two versions (`electron-builder --linux AppImage --publish never`, the second with `-c.extraMetadata.version=<newer>`), serve the newer one's folder with its `latest-linux.yml` on `http://localhost:<port>/`, and start the older one with `PPT_UPDATE_URL` set to that address (only localhost is accepted).
 

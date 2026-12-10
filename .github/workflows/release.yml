@@ -1,9 +1,11 @@
 # Builds the installers and publishes them as a GitHub release, which installed copies update from.
-# To release: set the version in apps/desktop/package.json, add docs/releases/v<version>.md, commit, then push the
-# tag v<version>. See "Releasing" in docs/HANDOFF.md and docs/INSTALL.md for what players see.
+# To release: set the version in apps/desktop/package.json, add docs/releases/v<version>.md and push, then either
+# click Run workflow (Actions → Release) or push the tag v<version>. The release is tagged v<version>.
+# See "Releasing" in docs/HANDOFF.md, and docs/INSTALL.md for what players see.
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 
@@ -22,6 +24,8 @@ jobs:
   check:
     name: Test and draft the release
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,23 +36,34 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: The tag matches the app's version
+      - name: The version to release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./apps/desktop/package.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match apps/desktop/package.json version $version"
             exit 1
           fi
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "::error::$tag is already released. Raise the version in apps/desktop/package.json first."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: pnpm typecheck
       - run: pnpm test
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then exit 0; fi
-          notes="docs/releases/$GITHUB_REF_NAME.md"
+          # A draft left by a failed run is reused, pointed at this commit; publishing it creates the tag there.
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" --target "$GITHUB_SHA"; exit 0; fi
+          notes="docs/releases/$TAG.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Piano Practice Tool ${GITHUB_REF_NAME#v}" "$@"
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Piano Practice Tool ${TAG#v}" "$@"
 
   build:
     name: Build for ${{ matrix.name }}
@@ -82,15 +97,17 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
       - name: Every installer and update file is there
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
           echo "$assets"
           for want in latest.yml latest-mac.yml latest-linux.yml '\.exe$' '\.dmg$' '-mac\.zip$' '\.AppImage$'; do
             echo "$assets" | grep -q -- "$want" || { echo "::error::Missing $want"; exit 1; }
@@ -99,4 +116,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        run: gh release edit "$TAG" --draft=false --latest
