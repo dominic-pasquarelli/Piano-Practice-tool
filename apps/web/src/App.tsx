@@ -21,6 +21,8 @@ import { useSession } from './useSession';
 import { useStageTest } from './useStageTest';
 import { useKeepGoing } from './useKeepGoing';
 import { useSetupWatch } from './setup';
+import { useDesktopUpdate } from './desktop';
+import { UpdateBar } from './DesktopUpdates';
 
 /** 'test' is a stage test or spot check, 'lesson' a lesson: opened from Home or the skill map, not from the tabs. */
 type Screen = 'home' | 'practice' | 'skills' | 'pieces' | 'explore' | 'jam' | 'stats' | 'settings' | 'test' | 'lesson';
@@ -44,6 +46,7 @@ export function App(): ReactElement {
   const [lessonFrom, setLessonFrom] = useState<Screen>('skills');
   const status = useMidiStatus();
   useSetupWatch();
+  const update = useDesktopUpdate();
   // A card to show when Settings opens (from Home's setup checklist), by its heading's id.
   const [settingsAt, setSettingsAt] = useState<string | null>(null);
   const openSettings = (section: string): void => { setSettingsAt(section); setScreen('settings'); };
@@ -115,6 +118,7 @@ export function App(): ReactElement {
           </button>
         </div>
       </header>
+      <UpdateBar update={update} />
       {screen === 'home' ? <Home goalMin={goalMin} session={session} tests={tests} onTest={() => setScreen('test')} onPlay={() => setScreen('practice')} onKeepGoing={keepGoing} onExplore={() => setScreen('explore')} onJam={() => setScreen('jam')} onMap={() => setScreen('skills')} onStats={() => setScreen('stats')} onLesson={openLesson}
           setup={{ muted, offsetMs, onSettings: openSettings }} />
         : screen === 'practice' ? (
@@ -130,7 +134,7 @@ export function App(): ReactElement {
         : screen === 'settings' ? (
           <Settings screens={SCREENS.length} muted={muted} onMuted={setMuted} levels={{ ...DEFAULT_LEVELS, ...levels }} onLevels={setLevels} theme={theme} onTheme={setTheme}
             status={status} onRescan={() => void midi.connect()} offsetMs={offsetMs} onOffset={setOffset} voice={voice} onVoice={setVoice} goalMin={goalMin} onGoal={setGoal}
-            jumpTo={settingsAt} onJumped={() => setSettingsAt(null)} />
+            jumpTo={settingsAt} onJumped={() => setSettingsAt(null)} update={update} />
         )
         : <Explore keyName={key} onKey={setKey} />}
     </div>

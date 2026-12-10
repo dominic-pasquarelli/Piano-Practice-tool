@@ -1,5 +1,6 @@
 {
   "name": "@ppt/desktop",
+  "productName": "Piano Practice Tool",
   "version": "0.1.0",
   "private": true,
   "main": "main.cjs",
@@ -21,13 +22,25 @@
     "appId": "app.pianopracticetool.desktop",
     "productName": "Piano Practice Tool",
     "executableName": "piano-practice-tool",
-    "publish": null,
+    "extraMetadata": {
+      "name": "piano-practice-tool"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dominic-pasquarelli",
+        "repo": "Piano-Practice-tool",
+        "releaseType": "draft"
+      }
+    ],
     "directories": {
       "output": "release",
       "buildResources": "build"
     },
     "files": [
       "main.cjs",
+      "preload.cjs",
+      "updates.cjs",
       "package.json",
       "build/icon.png"
     ],
@@ -37,28 +50,66 @@
         "to": "web"
       }
     ],
+    "artifactName": "Piano-Practice-Tool-${version}-${os}-${arch}.${ext}",
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Piano Practice Tool",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Piano-Practice-Tool-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
       ],
-      "category": "public.app-category.music"
+      "category": "public.app-category.music",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Piano-Practice-Tool-${version}-mac.${ext}"
+    },
+    "dmg": {
+      "title": "Piano Practice Tool ${version}"
     },
     "linux": {
       "target": [
-        "AppImage"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "category": "Audio"
+      "category": "Audio",
+      "artifactName": "Piano-Practice-Tool-${version}-linux.${ext}"
     },
     "icon": "build/icon.png"
-  }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "author": "Piano Practice Tool"
 }

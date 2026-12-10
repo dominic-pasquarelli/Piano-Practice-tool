@@ -9,6 +9,8 @@ import { useTapTest } from './useTapTest';
 import { KeyboardSize } from './KeyboardSize';
 import { MidiControls } from './MidiControls';
 import { SustainPedal } from './SustainPedal';
+import { AppVersion } from './DesktopUpdates';
+import type { UpdateState } from '@ppt/ui';
 
 export interface SettingsProps {
   /** How many screens the number keys switch between. */
@@ -32,6 +34,8 @@ export interface SettingsProps {
   /** Daily practice goal in minutes; 0 for none. */
   goalMin: number;
   onGoal: (min: number) => void;
+  /** The desktop app's update state; null in a browser, where the card is left out. */
+  update?: UpdateState | null;
 }
 
 const LEVELS: [keyof AudioLevels, string][] = [['master', 'Volume'], ['click', 'Metronome click'], ['backing', 'Jam backing chords']];
@@ -56,7 +60,7 @@ const signed = (ms: number): string => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${M
 
 /** Settings: sound levels, theme, input check and the latency test. */
 export function Settings(props: SettingsProps): ReactElement {
-  const { screens, muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal, jumpTo, onJumped } = props;
+  const { screens, muted, onMuted, levels, onLevels, theme, onTheme, status, onRescan, offsetMs, onOffset, voice, onVoice, goalMin, onGoal, jumpTo, onJumped, update = null } = props;
   const sampleStatus = useSampleStatus();
   const set = audio.sampleSet;
   const [last, setLast] = useState<{ midi: number; velocity: number; source: string } | null>(null);
@@ -134,6 +138,8 @@ export function Settings(props: SettingsProps): ReactElement {
         </div>
         <p className="hint">Auto follows your system setting.</p>
       </section>
+
+      <AppVersion update={update} />
 
       <section className="card" aria-labelledby="set-input">
         <h2 id="set-input" className="eyebrow">Keyboard input</h2>

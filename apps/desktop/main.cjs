@@ -2,8 +2,10 @@
 //   pnpm desktop           build the web app and open it from disk
 //   pnpm desktop:dev       open the Vite dev server (run `pnpm dev` first)
 //   pnpm desktop:package   build an installer for this computer's system into apps/desktop/release
+// Releases are built and published by .github/workflows/release.yml; see docs/INSTALL.md.
 const { app, BrowserWindow, session, shell } = require('electron');
 const path = require('node:path');
+const { startUpdates } = require('./updates.cjs');
 
 const DEV = process.argv.includes('--dev');
 const DEV_URL = 'http://localhost:5173';
@@ -23,7 +25,8 @@ function createWindow() {
     backgroundColor: '#12151a',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),   // the window and taskbar icon on Linux and Windows
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    // The preload gives the page its version and updates (window.desktop); nothing else of Electron reaches it.
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
   // Links never navigate the app window; they open in the system browser.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
@@ -35,6 +38,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED.has(permission)));
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED.has(permission));
   createWindow();
+  startUpdates((state) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('update:state', state)));
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

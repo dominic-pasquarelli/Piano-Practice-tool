@@ -25,3 +25,5 @@ export * from './pedal';
 export * from './Disclosure';
 export * from './LockMark';
 export * from './Checklist';
+export * from './updateText';
+export * from './UpdateBanner';

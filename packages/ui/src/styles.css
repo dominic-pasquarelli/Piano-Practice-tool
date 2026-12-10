@@ -327,3 +327,8 @@
 .checklist-action { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .checklist-hide { justify-self: start; font-size: 13px; }
 @media (max-width: 520px) { .checklist-step { flex-wrap: wrap; } .checklist-action { margin-left: 36px; } }
+
+/* UpdateBanner: a new version of the desktop app. */
+.update-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 14px; padding: 8px 14px;
+  border: 1px solid var(--rh); border-radius: 10px; background: var(--rh-soft); color: var(--rh-ink); }
+.update-banner span { flex: 1; min-width: 12em; font-weight: 600; }
